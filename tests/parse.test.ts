@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { parseMermaid } from "@/core/parse/adapter";
+import { exportMermaid } from "@/core/parse/mermaid-export";
+import { docSchema } from "@/core/model/doc";
+
+const SAMPLE = `powermap
+title Карта влияния
+company Север
+legend on
+avatar 48
+link supporter color=#1a7f37 style=solid label=сторонник
+Директор [Иван Петров|Генеральный директор] role=D influence=L action=U attitude=++ counterpart=да gender=m
+Финансы [Ольга Орлова|Финансовый директор] role=A influence=M action=S attitude=+ counterpart=- gender=f
+Совет [Пётр Иванов|Член совета] role=E influence=S action=M attitude=0 gender=?
+Директор -> Финансы
+Директор -.-> Совет
+Финансы -supporter-> Директор label=бюджет
+Совет -enemy-> Финансы
+`;
+
+const TEAMS = `powermap
+title Команды
+team front "Front Office" fill=#f6f8fa stroke=#0969da
+team back "Back Office"
+teams row gap 28
+ceo [Анна|Директор] role=D team=front
+cfo [Илья|Финансы] role=A team=front
+cto [Пётр|Технологии] role=D team=back
+dev [Мария|Разработка] role=U team=back
+ceo -> cfo
+cto -> dev
+ceo -> cto
+cfo -supporter-> cto label=бюджет
+`;
+
+describe("parseMermaid → PowerMapDoc", () => {
+  it("разбирает базовую карту", () => {
+    const res = parseMermaid(SAMPLE);
+    expect(res.ok, res.errors.map((e) => e.message).join("; ")).toBe(true);
+    const doc = res.doc!;
+    expect(doc.people).toHaveLength(3);
+    expect(doc.relations).toHaveLength(4);
+    expect(doc.meta.title).toBe("Карта влияния");
+    expect(doc.meta.company).toBe("Север");
+    expect(doc.linkStyles[0]?.name).toBe("supporter");
+  });
+
+  it("переносит шкалы и полосу контрагента", () => {
+    const doc = parseMermaid(SAMPLE).doc!;
+    const dir = doc.people.find((p) => p.id === "Директор")!;
+    expect(dir.role).toBe("D");
+    expect(dir.influence).toBe("L");
+    expect(dir.action).toBe("U");
+    expect(dir.attitude).toBe("++");
+    expect(dir.counterpart).toBe("да");
+    const fin = doc.people.find((p) => p.id === "Финансы")!;
+    expect(fin.counterpart).toBeUndefined();
+  });
+
+  it("различает подчинение по стилю и влияние по имени связи", () => {
+    const doc = parseMermaid(SAMPLE).doc!;
+    const solid = doc.relations.find((r) => r.from === "Директор" && r.to === "Финансы")!;
+    expect(solid.kind).toBe("reports");
+    expect(solid.style).toBe("solid");
+    const dotted = doc.relations.find((r) => r.from === "Директор" && r.to === "Совет")!;
+    expect(dotted.style).toBe("dash");
+    const inf = doc.relations.find((r) => r.kind === "influence" && r.linkType === "supporter")!;
+    expect(inf.label).toBe("бюджет");
+  });
+
+  it("разбирает команды и вложенность", () => {
+    const res = parseMermaid(TEAMS);
+    expect(res.ok).toBe(true);
+    const doc = res.doc!;
+    expect(doc.teams.map((t) => t.id)).toEqual(["front", "back"]);
+    expect(doc.people.filter((p) => p.team === "front")).toHaveLength(2);
+  });
+
+  it("документ проходит схему", () => {
+    const doc = parseMermaid(SAMPLE).doc!;
+    expect(() => docSchema.parse(doc)).not.toThrow();
+  });
+
+  it("возвращает ошибки с координатами", () => {
+    const res = parseMermaid("powermap\nДиректор -unknown-> Финансы\n");
+    expect(res.ok).toBe(false);
+    expect(res.errors.length).toBeGreaterThan(0);
+    expect(res.errors[0]!.line).toBeGreaterThan(0);
+  });
+});
+
+describe("exportMermaid", () => {
+  it("делает round-trip по людям и связям", () => {
+    const doc = parseMermaid(SAMPLE).doc!;
+    const text = exportMermaid(doc);
+    const again = parseMermaid(text);
+    expect(again.ok, again.errors.map((e) => e.message).join("; ")).toBe(true);
+    expect(again.doc!.people.map((p) => p.id)).toEqual(doc.people.map((p) => p.id));
+    expect(again.doc!.relations).toHaveLength(doc.relations.length);
+  });
+
+  it("пишет пунктирное подчинение как -.->", () => {
+    const doc = parseMermaid(SAMPLE).doc!;
+    expect(exportMermaid(doc)).toContain("Директор -.-> Совет");
+  });
+});
