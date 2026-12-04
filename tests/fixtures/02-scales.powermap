@@ -1,0 +1,22 @@
+powermap
+title Все шкалы
+company Полный набор
+legend on
+avatar 40
+link supporter color=#1a7f37 style=solid label=сторонник
+link blocker color=#cf222e style=dash label=блокер
+e1 [Егор|Владелец] role=E influence=L action=U attitude=++ counterpart=да gender=m
+d1 [Дарья|Директор] role=D influence=L action=U attitude=+ counterpart=- gender=f
+a1 [Антон|Аналитик] role=A influence=M action=S attitude=0 counterpart=да gender=m
+u1 [Ульяна|Специалист] role=U influence=S action=M attitude=- gender=f
+c1 [Семён|Консультант] role=C influence=M action=U attitude=-- gender=?
+d2 [Дина|Директор направления] role=D influence=S action=S attitude=+ gender=f
+e1 -> d1
+e1 -> d2
+d1 -> a1
+d1 -> u1
+d2 -> c1
+d2 -> u1
+a1 -supporter-> d1 label=данные
+u1 -blocker-> d1 label=бюджет
+c1 -supporter-> e1

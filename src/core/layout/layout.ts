@@ -1,0 +1,196 @@
+import {
+  layoutOrgTree,
+  reportingElbowRoutes,
+  type PlacedTreeNode,
+  type ReportingElbow,
+} from "@/vendor/code2graph/engines/orgchart";
+import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
+
+export const CARD_MIN_W = 184;
+export const CARD_MAX_W = 340;
+export const CARD_PAD_X = 14;
+export const CARD_PAD_Y = 10;
+export const NAME_FONT = 14;
+export const TITLE_FONT = 12;
+export const ROW_GAP = 64;
+export const AVATAR = 40;
+
+/** Оценка ширины строки без canvas: кириллица ~0.56em, латиница ~0.52em. */
+function textWidth(text: string, fontSize: number): number {
+  let em = 0;
+  for (const ch of text) em += /[а-яёА-ЯЁ]/.test(ch) ? 0.56 : 0.52;
+  return Math.round(em * fontSize);
+}
+
+export interface CardMeasure {
+  width: number;
+  height: number;
+  lines: string[];
+}
+
+export function measureCard(person: Person): CardMeasure {
+  const name = person.name || person.id;
+  const title = person.title ?? "";
+  const lines = title ? [name, title] : [name];
+  const textW = Math.max(textWidth(name, NAME_FONT), textWidth(title, TITLE_FONT));
+  const width = Math.min(CARD_MAX_W, Math.max(CARD_MIN_W, textW + AVATAR + CARD_PAD_X * 3));
+  const height = CARD_PAD_Y * 2 + (title ? NAME_FONT + 4 + TITLE_FONT : NAME_FONT);
+  return { width, height, lines };
+}
+
+export interface PlacedCard {
+  id: string;
+  person: Person;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  depth: number;
+  pinned: boolean;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface InfluencePath {
+  relation: Relation;
+  d: string;
+  from: Point;
+  to: Point;
+  mid: Point;
+  color: string;
+  dashed: boolean;
+  both: boolean;
+}
+
+export interface LayoutResult {
+  cards: PlacedCard[];
+  width: number;
+  height: number;
+  elbows: ReportingElbow[];
+  influences: InfluencePath[];
+}
+
+const DEFAULT_LINK_COLORS: Record<string, string> = {
+  supporter: "#1a7f37",
+  blocker: "#cf222e",
+  mentor: "#0969da",
+  partner: "#8250df",
+  rival: "#bf3989",
+};
+
+export function linkColor(doc: PowerMapDoc, name: string | undefined): string {
+  const style = doc.linkStyles.find((l) => l.name === name);
+  return style?.color ?? DEFAULT_LINK_COLORS[name ?? ""] ?? "#6e7781";
+}
+
+export function linkDashed(doc: PowerMapDoc, name: string | undefined): boolean {
+  const style = doc.linkStyles.find((l) => l.name === name);
+  return style ? style.style !== "solid" : false;
+}
+
+function borderPoint(card: PlacedCard, toward: Point): Point {
+  const cx = card.x + card.width / 2;
+  const cy = card.y + card.height / 2;
+  const dx = toward.x - cx;
+  const dy = toward.y - cy;
+  if (dx === 0 && dy === 0) return { x: cx, y: cy };
+  const scale = Math.min(
+    Math.abs(dx) < 1e-6 ? Infinity : card.width / 2 / Math.abs(dx),
+    Math.abs(dy) < 1e-6 ? Infinity : card.height / 2 / Math.abs(dy),
+  );
+  return { x: cx + dx * scale, y: cy + dy * scale };
+}
+
+/** Кривая влияния: выходит из ближней кромки, входит в ближнюю, без узлов внутри карточек. */
+function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Relation): InfluencePath {
+  const a = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  const b = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+  const start = borderPoint(from, b);
+  const end = borderPoint(to, a);
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const bend = Math.max(24, Math.min(120, Math.abs(dx) * 0.35 + Math.abs(dy) * 0.15));
+  const c1 = { x: start.x + dx * 0.15, y: start.y + (dy >= 0 ? bend : -bend) };
+  const c2 = { x: end.x - dx * 0.15, y: end.y + (dy >= 0 ? -bend : bend) };
+  const d = `M ${round(start.x)} ${round(start.y)} C ${round(c1.x)} ${round(c1.y)}, ${round(c2.x)} ${round(c2.y)}, ${round(end.x)} ${round(end.y)}`;
+  return {
+    relation: r,
+    d,
+    from: start,
+    to: end,
+    mid: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - bend * 0.5 },
+    color: linkColor(doc, r.linkType),
+    dashed: linkDashed(doc, r.linkType),
+    both: r.both === true,
+  };
+}
+
+function round(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+export function computeLayout(doc: PowerMapDoc): LayoutResult {
+  const people = doc.people;
+  const reportEdges = doc.relations
+    .filter((r) => r.kind === "reports" && r.from !== r.to)
+    .map((r) => ({ from: r.from, to: r.to, style: (r.style === "solid" ? "solid" : "dotted") as
+      | "solid"
+      | "dotted" }));
+
+  const { placed } = layoutOrgTree(
+    people,
+    reportEdges,
+    true,
+    null,
+    (p) => measureCard(p),
+    ROW_GAP,
+  );
+
+  const minDepth = placed.reduce((m, pl) => Math.min(m, pl.depth), Number.POSITIVE_INFINITY);
+  const cards: PlacedCard[] = placed.map((pl: PlacedTreeNode<Person>) => {
+    const pin = doc.positions[pl.node.id];
+    return {
+      id: pl.node.id,
+      person: pl.node,
+      x: pin ? pin.x : pl.x,
+      y: pin ? pin.y : pl.y,
+      width: pl.width,
+      height: pl.height,
+      depth: Number.isFinite(minDepth) ? pl.depth - minDepth : 0,
+      pinned: Boolean(pin),
+    };
+  });
+
+  const elbows = reportingElbowRoutes(
+    placed.map((pl) => ({ ...pl, x: doc.positions[pl.node.id]?.x ?? pl.x, y: doc.positions[pl.node.id]?.y ?? pl.y })),
+    reportEdges,
+    0,
+    0,
+  );
+
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const influences: InfluencePath[] = [];
+  for (const r of doc.relations) {
+    if (r.kind !== "influence") continue;
+    const from = byId.get(r.from);
+    const to = byId.get(r.to);
+    if (!from || !to) continue;
+    influences.push(influencePath(doc, from, to, r));
+  }
+
+  const maxX = cards.reduce((m, c) => Math.max(m, c.x + c.width), 0);
+  const maxY = cards.reduce((m, c) => Math.max(m, c.y + c.height), 0);
+
+  return { cards, width: maxX, height: maxY, elbows, influences };
+}
+
+/** Пересчитать координаты карточек после перетаскивания, не трогая раскладку дерева. */
+export function withPinned(doc: PowerMapDoc, id: string, x: number, y: number): PowerMapDoc {
+  return {
+    ...doc,
+    positions: { ...doc.positions, [id]: { x: Math.round(x), y: Math.round(y), pinned: true } },
+  };
+}

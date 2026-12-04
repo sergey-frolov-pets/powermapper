@@ -1,0 +1,89 @@
+import { computed, ref } from "vue";
+
+export interface PanZoomState {
+  scale: number;
+  tx: number;
+  ty: number;
+}
+
+export function usePanZoom(initial: PanZoomState = { scale: 1, tx: 24, ty: 24 }) {
+  const scale = ref(initial.scale);
+  const tx = ref(initial.tx);
+  const ty = ref(initial.ty);
+
+  const MIN = 0.25;
+  const MAX = 2.5;
+
+  const transform = computed(() => `translate(${tx.value} ${ty.value}) scale(${scale.value})`);
+
+  function screenToWorld(x: number, y: number): { x: number; y: number } {
+    return { x: (x - tx.value) / scale.value, y: (y - ty.value) / scale.value };
+  }
+
+  /** Зум к точке под курсором: точка остаётся на месте. */
+  function zoomAt(x: number, y: number, factor: number): void {
+    const next = Math.min(MAX, Math.max(MIN, scale.value * factor));
+    if (next === scale.value) return;
+    const world = screenToWorld(x, y);
+    scale.value = next;
+    tx.value = x - world.x * next;
+    ty.value = y - world.y * next;
+  }
+
+  function onWheel(e: WheelEvent, origin: { left: number; top: number }): void {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+    zoomAt(e.clientX - origin.left, e.clientY - origin.top, factor);
+  }
+
+  let panning = false;
+  let start = { x: 0, y: 0, tx: 0, ty: 0 };
+
+  function startPan(e: PointerEvent): void {
+    panning = true;
+    start = { x: e.clientX, y: e.clientY, tx: tx.value, ty: ty.value };
+  }
+
+  function movePan(e: PointerEvent): void {
+    if (!panning) return;
+    tx.value = start.tx + (e.clientX - start.x);
+    ty.value = start.ty + (e.clientY - start.y);
+  }
+
+  function endPan(): void {
+    panning = false;
+  }
+
+  function fit(viewWidth: number, viewHeight: number, contentWidth: number, contentHeight: number): void {
+    if (contentWidth <= 0 || contentHeight <= 0) return;
+    const pad = 48;
+    const s = Math.min(
+      MAX,
+      Math.max(MIN, Math.min((viewWidth - pad * 2) / contentWidth, (viewHeight - pad * 2) / contentHeight)),
+    );
+    scale.value = s;
+    tx.value = (viewWidth - contentWidth * s) / 2;
+    ty.value = (viewHeight - contentHeight * s) / 2;
+  }
+
+  function reset(): void {
+    scale.value = 1;
+    tx.value = 24;
+    ty.value = 24;
+  }
+
+  return {
+    scale,
+    tx,
+    ty,
+    transform,
+    screenToWorld,
+    zoomAt,
+    onWheel,
+    startPan,
+    movePan,
+    endPan,
+    fit,
+    reset,
+  };
+}

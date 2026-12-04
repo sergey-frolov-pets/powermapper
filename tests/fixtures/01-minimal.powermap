@@ -1,0 +1,7 @@
+powermap
+title Минимум
+company Один офис
+legend on
+ceo [Анна Смирнова|Генеральный директор] role=D influence=L action=U attitude=++ gender=f
+cfo [Илья Ковалёв|Финансовый директор] role=A influence=M action=S attitude=+ gender=m
+ceo -> cfo

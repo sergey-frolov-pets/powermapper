@@ -1,0 +1,21 @@
+powermap
+title Команды
+company Холдинг
+legend on
+link supporter color=#1a7f37 style=solid label=сторонник
+link blocker color=#cf222e style=dash label=блокер
+team front "Front Office" fill=#f6f8fa stroke=#0969da
+team back "Back Office" fill=#fef6e7 stroke=#bf8700
+team core "Ядро" parent=back fill=#eef7ee stroke=#1a7f37
+teams row gap 32
+ceo [Ольга|CEO] role=E influence=L action=U attitude=++ gender=f team=front
+sales [Павел|Продажи] role=D influence=L action=U attitude=+ gender=m team=front
+cfo [Роман|Финансы] role=A influence=M action=S attitude=0 gender=m team=core
+ops [Татьяна|Операции] role=D influence=M action=S attitude=+ gender=f team=back
+dev [Мария|Разработка] role=U influence=S action=M attitude=+ gender=f team=back
+ceo -> sales
+ceo -> cfo
+ceo -> ops
+ops -> dev
+sales -supporter-> cfo label=сделки
+dev -blocker-> ops label=релиз

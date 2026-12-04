@@ -1,0 +1,150 @@
+powermap
+title Большая карта
+company 60 персон
+legend on
+link supporter color=#1a7f37 style=solid label=сторонник
+link blocker color=#cf222e style=dash label=блокер
+n1 [Сотрудник 1|Должность 1] role=D influence=M action=S attitude=+ gender=f team=ops
+n2 [Сотрудник 2|Должность 2] role=A influence=S action=M attitude=+ gender=? team=it
+n3 [Сотрудник 3|Должность 3] role=C influence=L action=U attitude=0 gender=m team=fin
+n4 [Сотрудник 4|Должность 4] role=U influence=M action=S attitude=- gender=f team=sales
+n5 [Сотрудник 5|Должность 5] role=E influence=S action=M attitude=+ gender=? team=ops
+n6 [Сотрудник 6|Должность 6] role=D influence=L action=U attitude=+ gender=m team=it
+n7 [Сотрудник 7|Должность 7] role=A influence=M action=S attitude=+ gender=f team=fin
+n8 [Сотрудник 8|Должность 8] role=C influence=S action=M attitude=0 gender=? team=sales
+n9 [Сотрудник 9|Должность 9] role=U influence=L action=U attitude=- gender=m team=ops
+n10 [Сотрудник 10|Должность 10] role=E influence=M action=S attitude=+ gender=f team=it
+n11 [Сотрудник 11|Должность 11] role=D influence=S action=M attitude=+ gender=? team=fin
+n12 [Сотрудник 12|Должность 12] role=A influence=L action=U attitude=+ gender=m team=sales
+n13 [Сотрудник 13|Должность 13] role=C influence=M action=S attitude=0 gender=f team=ops
+n14 [Сотрудник 14|Должность 14] role=U influence=S action=M attitude=- gender=? team=it
+n15 [Сотрудник 15|Должность 15] role=E influence=L action=U attitude=+ gender=m team=fin
+n16 [Сотрудник 16|Должность 16] role=D influence=M action=S attitude=+ gender=f team=sales
+n17 [Сотрудник 17|Должность 17] role=A influence=S action=M attitude=+ gender=? team=ops
+n18 [Сотрудник 18|Должность 18] role=C influence=L action=U attitude=0 gender=m team=it
+n19 [Сотрудник 19|Должность 19] role=U influence=M action=S attitude=- gender=f team=fin
+n20 [Сотрудник 20|Должность 20] role=E influence=S action=M attitude=+ gender=? team=sales
+n21 [Сотрудник 21|Должность 21] role=D influence=L action=U attitude=+ gender=m team=ops
+n22 [Сотрудник 22|Должность 22] role=A influence=M action=S attitude=+ gender=f team=it
+n23 [Сотрудник 23|Должность 23] role=C influence=S action=M attitude=0 gender=? team=fin
+n24 [Сотрудник 24|Должность 24] role=U influence=L action=U attitude=- gender=m team=sales
+n25 [Сотрудник 25|Должность 25] role=E influence=M action=S attitude=+ gender=f team=ops
+n26 [Сотрудник 26|Должность 26] role=D influence=S action=M attitude=+ gender=? team=it
+n27 [Сотрудник 27|Должность 27] role=A influence=L action=U attitude=+ gender=m team=fin
+n28 [Сотрудник 28|Должность 28] role=C influence=M action=S attitude=0 gender=f team=sales
+n29 [Сотрудник 29|Должность 29] role=U influence=S action=M attitude=- gender=? team=ops
+n30 [Сотрудник 30|Должность 30] role=E influence=L action=U attitude=+ gender=m team=it
+n31 [Сотрудник 31|Должность 31] role=D influence=M action=S attitude=+ gender=f team=fin
+n32 [Сотрудник 32|Должность 32] role=A influence=S action=M attitude=+ gender=? team=sales
+n33 [Сотрудник 33|Должность 33] role=C influence=L action=U attitude=0 gender=m team=ops
+n34 [Сотрудник 34|Должность 34] role=U influence=M action=S attitude=- gender=f team=it
+n35 [Сотрудник 35|Должность 35] role=E influence=S action=M attitude=+ gender=? team=fin
+n36 [Сотрудник 36|Должность 36] role=D influence=L action=U attitude=+ gender=m team=sales
+n37 [Сотрудник 37|Должность 37] role=A influence=M action=S attitude=+ gender=f team=ops
+n38 [Сотрудник 38|Должность 38] role=C influence=S action=M attitude=0 gender=? team=it
+n39 [Сотрудник 39|Должность 39] role=U influence=L action=U attitude=- gender=m team=fin
+n40 [Сотрудник 40|Должность 40] role=E influence=M action=S attitude=+ gender=f team=sales
+n41 [Сотрудник 41|Должность 41] role=D influence=S action=M attitude=+ gender=? team=ops
+n42 [Сотрудник 42|Должность 42] role=A influence=L action=U attitude=+ gender=m team=it
+n43 [Сотрудник 43|Должность 43] role=C influence=M action=S attitude=0 gender=f team=fin
+n44 [Сотрудник 44|Должность 44] role=U influence=S action=M attitude=- gender=? team=sales
+n45 [Сотрудник 45|Должность 45] role=E influence=L action=U attitude=+ gender=m team=ops
+n46 [Сотрудник 46|Должность 46] role=D influence=M action=S attitude=+ gender=f team=it
+n47 [Сотрудник 47|Должность 47] role=A influence=S action=M attitude=+ gender=? team=fin
+n48 [Сотрудник 48|Должность 48] role=C influence=L action=U attitude=0 gender=m team=sales
+n49 [Сотрудник 49|Должность 49] role=U influence=M action=S attitude=- gender=f team=ops
+n50 [Сотрудник 50|Должность 50] role=E influence=S action=M attitude=+ gender=? team=it
+n51 [Сотрудник 51|Должность 51] role=D influence=L action=U attitude=+ gender=m team=fin
+n52 [Сотрудник 52|Должность 52] role=A influence=M action=S attitude=+ gender=f team=sales
+n53 [Сотрудник 53|Должность 53] role=C influence=S action=M attitude=0 gender=? team=ops
+n54 [Сотрудник 54|Должность 54] role=U influence=L action=U attitude=- gender=m team=it
+n55 [Сотрудник 55|Должность 55] role=E influence=M action=S attitude=+ gender=f team=fin
+n56 [Сотрудник 56|Должность 56] role=D influence=S action=M attitude=+ gender=? team=sales
+n57 [Сотрудник 57|Должность 57] role=A influence=L action=U attitude=+ gender=m team=ops
+n58 [Сотрудник 58|Должность 58] role=C influence=M action=S attitude=0 gender=f team=it
+n59 [Сотрудник 59|Должность 59] role=U influence=S action=M attitude=- gender=? team=fin
+n60 [Сотрудник 60|Должность 60] role=E influence=L action=U attitude=+ gender=m team=sales
+team sales "Продажи"
+team ops "Операции"
+team it "ИТ"
+team fin "Финансы"
+n1 -> n2
+n1 -> n3
+n1 -> n4
+n1 -> n5
+n2 -> n6
+n2 -> n7
+n2 -> n8
+n3 -> n9
+n3 -> n10
+n3 -> n11
+n4 -> n12
+n4 -> n13
+n4 -> n14
+n5 -> n15
+n5 -> n16
+n5 -> n17
+n6 -> n18
+n6 -> n19
+n6 -> n20
+n7 -> n21
+n7 -> n22
+n7 -> n23
+n8 -> n24
+n8 -> n25
+n8 -> n26
+n9 -> n27
+n9 -> n28
+n9 -> n29
+n10 -> n30
+n10 -> n31
+n10 -> n32
+n11 -> n33
+n11 -> n34
+n11 -> n35
+n12 -> n36
+n12 -> n37
+n12 -> n38
+n13 -> n39
+n13 -> n40
+n13 -> n41
+n14 -> n42
+n14 -> n43
+n14 -> n44
+n15 -> n45
+n15 -> n46
+n15 -> n47
+n16 -> n48
+n16 -> n49
+n16 -> n50
+n17 -> n51
+n17 -> n52
+n17 -> n53
+n18 -> n54
+n18 -> n55
+n18 -> n56
+n19 -> n57
+n19 -> n58
+n19 -> n59
+n20 -> n60
+n2 -supporter-> n1
+n7 -supporter-> n6
+n12 -supporter-> n11
+n17 -supporter-> n16
+n22 -supporter-> n21
+n27 -supporter-> n26
+n32 -supporter-> n31
+n37 -supporter-> n36
+n42 -supporter-> n41
+n47 -supporter-> n46
+n52 -supporter-> n51
+n57 -supporter-> n56
+n3 -blocker-> n5 label=блок
+n10 -blocker-> n12 label=блок
+n17 -blocker-> n19 label=блок
+n24 -blocker-> n26 label=блок
+n31 -blocker-> n33 label=блок
+n38 -blocker-> n40 label=блок
+n45 -blocker-> n47 label=блок
+n52 -blocker-> n54 label=блок
+n59 -blocker-> n60 label=блок

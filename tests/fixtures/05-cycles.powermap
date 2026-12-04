@@ -1,0 +1,16 @@
+powermap
+title Циклы и висячие узлы
+company Петля
+legend on
+link supporter color=#1a7f37 style=solid label=сторонник
+link blocker color=#cf222e style=dash label=блокер
+a [Алёна|A] role=D influence=L action=U attitude=+ gender=f
+b [Борис|B] role=D influence=M action=S attitude=0 gender=m
+c [Вера|C] role=A influence=S action=M attitude=- gender=f
+d [Глеб|D] role=U influence=S action=M attitude=+ gender=m
+a -> b
+b -> c
+c -> d
+d -.-> b
+b -supporter-> a
+a -blocker-> c

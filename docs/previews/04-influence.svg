@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4294" height="228" viewBox="0 0 4294 228">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z" fill="#8c959f"/></marker></defs>
+  <g transform="translate(32 32)">
+  <path d="M 92 50 V 82 H 2014 V 114" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 92 50 V 82 H 2216 V 114" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2035.8 114 C 2046.3 77.6, 2095.2 70.4, 2105.7 34" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 2241.3 114 C 2253.5 73.7, 2310.1 74.3, 2322.3 34" fill="none" stroke="#0969da" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 386 24.7 C 696.8 -95.3, 2147.2 137.4, 2458 17.4" fill="none" stroke="#1a7f37" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 588 24.7 C 901.4 -95.3, 2363.7 137.4, 2677 17.4" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 790 24.7 C 1105.9 -95.3, 2580.1 137.3, 2896 17.3" fill="none" stroke="#0969da" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 992 24.7 C 1310.5 -95.3, 2796.6 137.3, 3115 17.3" fill="none" stroke="#1a7f37" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 1194 24.7 C 1515 -95.3, 3013 137.3, 3334 17.3" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 1396 24.7 C 1719.6 -95.3, 3229.5 137.4, 3553 17.4" fill="none" stroke="#0969da" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 1598 24.7 C 1925.3 -95.3, 3452.7 137.4, 3780 17.4" fill="none" stroke="#1a7f37" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 1800 24.7 C 2132.1 -95.3, 3681.9 137.4, 4014 17.4" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 1932.8 50 C 1941.6 80, 1982.4 84, 1991.2 114" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <g transform="translate(0 0)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П1</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 1</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 1</text>
+  </g>
+  <g transform="translate(202 0)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П4</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 4</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 4</text>
+  </g>
+  <g transform="translate(404 0)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П5</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 5</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 5</text>
+  </g>
+  <g transform="translate(606 0)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П6</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 6</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 6</text>
+  </g>
+  <g transform="translate(808 0)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П7</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 7</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 7</text>
+  </g>
+  <g transform="translate(1010 0)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П8</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 8</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 8</text>
+  </g>
+  <g transform="translate(1212 0)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П9</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 9</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 9</text>
+  </g>
+  <g transform="translate(1414 0)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П1</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 10</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 10</text>
+  </g>
+  <g transform="translate(1616 0)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П1</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 11</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 11</text>
+  </g>
+  <g transform="translate(1818 0)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П1</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 12</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 12</text>
+  </g>
+  <g transform="translate(2020 0)">
+    <rect width="201" height="34" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="22" rx="1.5" fill="#d0d7de"/>
+    <rect x="12" y="3" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="21" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">PL</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">p3 label=канал 2</text>
+    
+  </g>
+  <g transform="translate(2239 0)">
+    <rect width="201" height="34" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="22" rx="1.5" fill="#d0d7de"/>
+    <rect x="12" y="3" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="21" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">PL</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">p4 label=канал 3</text>
+    
+  </g>
+  <g transform="translate(2458 0)">
+    <rect width="201" height="34" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="22" rx="1.5" fill="#d0d7de"/>
+    <rect x="12" y="3" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="21" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">PL</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">p5 label=канал 4</text>
+    
+  </g>
+  <g transform="translate(2677 0)">
+    <rect width="201" height="34" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="22" rx="1.5" fill="#d0d7de"/>
+    <rect x="12" y="3" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="21" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">PL</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">p6 label=канал 5</text>
+    
+  </g>
+  <g transform="translate(2896 0)">
+    <rect width="201" height="34" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="22" rx="1.5" fill="#d0d7de"/>
+    <rect x="12" y="3" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="21" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">PL</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">p7 label=канал 6</text>
+    
+  </g>
+  <g transform="translate(3115 0)">
+    <rect width="201" height="34" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="22" rx="1.5" fill="#d0d7de"/>
+    <rect x="12" y="3" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="21" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">PL</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">p8 label=канал 7</text>
+    
+  </g>
+  <g transform="translate(3334 0)">
+    <rect width="201" height="34" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="22" rx="1.5" fill="#d0d7de"/>
+    <rect x="12" y="3" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="21" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">PL</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">p9 label=канал 8</text>
+    
+  </g>
+  <g transform="translate(3553 0)">
+    <rect width="209" height="34" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="22" rx="1.5" fill="#d0d7de"/>
+    <rect x="12" y="3" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="21" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">PL</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">p10 label=канал 9</text>
+    
+  </g>
+  <g transform="translate(3780 0)">
+    <rect width="216" height="34" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="22" rx="1.5" fill="#d0d7de"/>
+    <rect x="12" y="3" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="21" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">PL</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">p11 label=канал 10</text>
+    
+  </g>
+  <g transform="translate(4014 0)">
+    <rect width="216" height="34" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="22" rx="1.5" fill="#d0d7de"/>
+    <rect x="12" y="3" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="21" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">PL</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">p12 label=канал 11</text>
+    
+  </g>
+  <g transform="translate(1922 114)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П2</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 2</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 2</text>
+  </g>
+  <g transform="translate(2124 114)">
+    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">П3</text>
+    <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Персона 3</text>
+    <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Роль 3</text>
+  </g>
+  </g>
+</svg>
