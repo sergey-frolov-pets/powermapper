@@ -51,13 +51,22 @@ export function renderSvg(doc: PowerMapDoc): string {
     (p) =>
       `  <path d="${p.d}" fill="none" stroke="${p.color}" stroke-width="1.8"${p.dashed ? ' stroke-dasharray="6 4"' : ""} marker-end="url(#arrow)"/>` +
       (p.relation.label
-        ? `\n  <text x="${p.mid.x}" y="${p.mid.y}" text-anchor="middle" font-family="system-ui" font-size="11" fill="${p.color}" paint-order="stroke" stroke="#fff" stroke-width="3">${esc(p.relation.label)}</text>`
+        ? `\n  <text x="${p.mid.x}" y="${p.mid.y}" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">${esc(p.relation.label)}</text>` +
+          `\n  <text x="${p.mid.x}" y="${p.mid.y}" text-anchor="middle" font-family="system-ui" font-size="11" fill="${p.color}">${esc(p.relation.label)}</text>`
         : ""),
   );
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <rect width="100%" height="100%" fill="#ffffff"/>
   <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z" fill="#8c959f"/></marker></defs>
   <g transform="translate(${pad} ${pad})">
+${layout.frames
+  .map(
+    (f) =>
+      `  <rect x="${f.x}" y="${f.y}" width="${f.width}" height="${f.height}" rx="14" fill="${f.fill}" fill-opacity="0.55" stroke="${f.stroke}" stroke-dasharray="4 3"/>` +
+      `\n  <text x="${f.x + 14}" y="${f.y + 15}" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">${esc(f.label)}</text>` +
+      `\n  <text x="${f.x + 14}" y="${f.y + 15}" font-family="system-ui" font-size="11" font-weight="600" fill="${f.stroke}">${esc(f.label)}</text>`,
+  )
+  .join("\n")}
 ${[...reportPaths, ...influencePaths].join("\n")}
 ${layout.cards.map(card).join("\n")}
   </g>

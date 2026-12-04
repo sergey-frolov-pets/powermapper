@@ -65,12 +65,24 @@ export interface InfluencePath {
   both: boolean;
 }
 
+export interface TeamFrame {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fill: string;
+  stroke: string;
+}
+
 export interface LayoutResult {
   cards: PlacedCard[];
   width: number;
   height: number;
   elbows: ReportingElbow[];
   influences: InfluencePath[];
+  frames: TeamFrame[];
 }
 
 const DEFAULT_LINK_COLORS: Record<string, string> = {
@@ -104,24 +116,48 @@ function borderPoint(card: PlacedCard, toward: Point): Point {
   return { x: cx + dx * scale, y: cy + dy * scale };
 }
 
-/** Кривая влияния: выходит из ближней кромки, входит в ближнюю, без узлов внутри карточек. */
+/** Кривая влияния: дуга в одну сторону; у соседних карточек — обход снизу, чтобы не было петли. */
 function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Relation): InfluencePath {
-  const a = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
-  const b = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
-  const start = borderPoint(from, b);
-  const end = borderPoint(to, a);
+  const ca = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  const cb = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+  let start = borderPoint(from, cb);
+  let end = borderPoint(to, ca);
   const dx = end.x - start.x;
   const dy = end.y - start.y;
-  const bend = Math.max(24, Math.min(120, Math.abs(dx) * 0.35 + Math.abs(dy) * 0.15));
-  const c1 = { x: start.x + dx * 0.15, y: start.y + (dy >= 0 ? bend : -bend) };
-  const c2 = { x: end.x - dx * 0.15, y: end.y + (dy >= 0 ? -bend : bend) };
+  const len = Math.hypot(dx, dy) || 1;
+  let c1: Point;
+  let c2: Point;
+
+  const sameRow = Math.abs(dy) < 40;
+  if (len < 90 && sameRow) {
+    const below = Math.max(from.y + from.height, to.y + to.height) + 26;
+    start = { x: from.x + from.width / 2, y: from.y + from.height };
+    end = { x: to.x + to.width / 2, y: to.y + to.height };
+    c1 = { x: start.x, y: below };
+    c2 = { x: end.x, y: below };
+  } else {
+    const nx = -dy / len;
+    const ny = dx / len;
+    const bend = Math.max(18, Math.min(64, len * 0.22));
+    c1 = { x: start.x + dx * 0.25 + nx * bend, y: start.y + dy * 0.25 + ny * bend };
+    c2 = { x: start.x + dx * 0.75 + nx * bend, y: start.y + dy * 0.75 + ny * bend };
+  }
+
+  const bez = (t: number) => {
+    const u = 1 - t;
+    return {
+      x: u * u * u * start.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * end.x,
+      y: u * u * u * start.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * end.y,
+    };
+  };
+  const mid = bez(0.5);
   const d = `M ${round(start.x)} ${round(start.y)} C ${round(c1.x)} ${round(c1.y)}, ${round(c2.x)} ${round(c2.y)}, ${round(end.x)} ${round(end.y)}`;
   return {
     relation: r,
     d,
     from: start,
     to: end,
-    mid: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - bend * 0.5 },
+    mid: { x: round(mid.x), y: round(mid.y + 14) },
     color: linkColor(doc, r.linkType),
     dashed: linkDashed(doc, r.linkType),
     both: r.both === true,
@@ -181,10 +217,40 @@ export function computeLayout(doc: PowerMapDoc): LayoutResult {
     influences.push(influencePath(doc, from, to, r));
   }
 
-  const maxX = cards.reduce((m, c) => Math.max(m, c.x + c.width), 0);
-  const maxY = cards.reduce((m, c) => Math.max(m, c.y + c.height), 0);
+  const frames = computeTeamFrames(doc, cards);
+  const maxX = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.x + c.width), 0);
+  const maxY = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.y + c.height), 0);
 
-  return { cards, width: maxX, height: maxY, elbows, influences };
+  return { cards, width: maxX, height: maxY, elbows, influences, frames };
+}
+
+const FRAME_PAD = 18;
+const FRAME_HEADER = 20;
+
+/** Рамки команд: bounding box участников с отступом и заголовком. Без переукладки дерева. */
+export function computeTeamFrames(doc: PowerMapDoc, cards: PlacedCard[]): TeamFrame[] {
+  if (doc.teams.length === 0) return [];
+  const frames: TeamFrame[] = [];
+  for (const team of doc.teams) {
+    const members = cards.filter((c) => c.person.team === team.id);
+    if (members.length === 0) continue;
+    const x = Math.min(...members.map((c) => c.x)) - FRAME_PAD;
+    const y = Math.min(...members.map((c) => c.y)) - FRAME_PAD - FRAME_HEADER;
+    const right = Math.max(...members.map((c) => c.x + c.width)) + FRAME_PAD;
+    const bottom = Math.max(...members.map((c) => c.y + c.height)) + FRAME_PAD;
+    frames.push({
+      id: team.id,
+      label: team.label ?? team.id,
+      x,
+      y,
+      width: right - x,
+      height: bottom - y,
+      fill: team.fill ?? "#f6f8fa",
+      stroke: team.stroke ?? "#d0d7de",
+    });
+  }
+  // Вложенные команды рисуем поверх внешних: сортировка по площади, большие первыми.
+  return frames.sort((a, b) => b.width * b.height - a.width * a.height);
 }
 
 /** Пересчитать координаты карточек после перетаскивания, не трогая раскладку дерева. */

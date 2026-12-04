@@ -18,6 +18,14 @@ const pan = usePanZoom();
 
 const dragging = ref<{ id: string; dx: number; dy: number } | null>(null);
 
+const ATTITUDE: Record<string, string> = {
+  "++": "#1a7f37",
+  "+": "#4ac26b",
+  "0": "#8c959f",
+  "-": "#f0883e",
+  "--": "#cf222e",
+};
+
 let observer: ResizeObserver | null = null;
 
 onMounted(() => {
@@ -121,6 +129,22 @@ defineExpose({ fit });
         </marker>
       </defs>
       <g :transform="pan.transform.value">
+        <g class="frames">
+          <g v-for="f in layout.frames" :key="f.id">
+            <rect
+              :x="f.x"
+              :y="f.y"
+              :width="f.width"
+              :height="f.height"
+              rx="14"
+              :fill="f.fill"
+              fill-opacity="0.55"
+              :stroke="f.stroke"
+              stroke-dasharray="4 3"
+            />
+            <text :x="f.x + 14" :y="f.y + 15" :fill="f.stroke" class="frame-label">{{ f.label }}</text>
+          </g>
+        </g>
         <g class="edges">
           <path
             v-for="(p, i) in reportPaths"
@@ -153,6 +177,11 @@ defineExpose({ fit });
         />
       </g>
     </svg>
+    <div v-if="doc.people.some((p) => p.attitude)" class="legend">
+      <span v-for="(color, key) in ATTITUDE" :key="key" class="chip">
+        <i :style="{ background: color }" />{{ key }}
+      </span>
+    </div>
     <div class="tools">
       <button type="button" @click="fit">Вписать</button>
       <button type="button" @click="pan.reset()">100%</button>
@@ -213,6 +242,33 @@ button {
   border-radius: 6px;
   background: #f6f8fa;
   cursor: pointer;
+}
+.frame-label {
+  font: 600 11px system-ui, sans-serif;
+}
+.legend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 10px;
+  background: rgb(255 255 255 / 92%);
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: 11px system-ui, sans-serif;
+  color: #57606a;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.chip i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
 }
 .zoom {
   font: 12px ui-monospace, monospace;

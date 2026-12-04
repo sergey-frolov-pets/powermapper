@@ -1,15 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="652" height="342" viewBox="0 0 652 342">
+<svg xmlns="http://www.w3.org/2000/svg" width="670" height="360" viewBox="0 0 670 360">
   <rect width="100%" height="100%" fill="#ffffff"/>
   <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z" fill="#8c959f"/></marker></defs>
   <g transform="translate(32 32)">
+  <rect x="-18" y="-38" width="422" height="220" rx="14" fill="#f6f8fa" fill-opacity="0.55" stroke="#0969da" stroke-dasharray="4 3"/>
+  <text x="-4" y="-23" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">Front Office</text>
+  <text x="-4" y="-23" font-family="system-ui" font-size="11" font-weight="600" fill="#0969da">Front Office</text>
+  <rect x="184" y="76" width="422" height="220" rx="14" fill="#fef6e7" fill-opacity="0.55" stroke="#bf8700" stroke-dasharray="4 3"/>
+  <text x="198" y="91" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">Back Office</text>
+  <text x="198" y="91" font-family="system-ui" font-size="11" font-weight="600" fill="#bf8700">Back Office</text>
+  <rect x="184" y="76" width="220" height="106" rx="14" fill="#eef7ee" fill-opacity="0.55" stroke="#1a7f37" stroke-dasharray="4 3"/>
+  <text x="198" y="91" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">Ядро</text>
+  <text x="198" y="91" font-family="system-ui" font-size="11" font-weight="600" fill="#1a7f37">Ядро</text>
   <path d="M 294 50 V 82 H 92 V 114" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
   <path d="M 294 50 V 82 H 294 V 114" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
   <path d="M 294 50 V 82 H 496 V 114" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
   <path d="M 496 164 V 196 H 294 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 184 139 C 186.7 163, 199.3 115, 202 139" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <text x="193" y="127" text-anchor="middle" font-family="system-ui" font-size="11" fill="#1a7f37" paint-order="stroke" stroke="#fff" stroke-width="3">сделки</text>
-  <path d="M 338.3 228 C 355.3 178.7, 434.7 213.3, 451.7 164" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
-  <text x="395" y="171.35438596491227" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e" paint-order="stroke" stroke="#fff" stroke-width="3">релиз</text>
+  <path d="M 92 164 C 92 190, 294 190, 294 164" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="193" y="197.5" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">сделки</text>
+  <text x="193" y="197.5" text-anchor="middle" font-family="system-ui" font-size="11" fill="#1a7f37">сделки</text>
+  <path d="M 338.3 228 C 380.7 236.9, 437.4 204.9, 451.7 164" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="405.6" y="228.7" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">релиз</text>
+  <text x="405.6" y="228.7" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">релиз</text>
   <g transform="translate(202 0)">
     <rect width="184" height="50" rx="10" fill="#fff" stroke="#1a7f37" stroke-width="1.4"/>
     <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#1a7f37"/>

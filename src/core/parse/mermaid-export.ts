@@ -14,6 +14,10 @@ function personLine(p: Person): string {
   return [head, ...attrs].join(" ");
 }
 
+function quoteLabel(text: string): string {
+  return /[\s"]/.test(text) ? `"${text.replace(/"/g, '\\"')}"` : text;
+}
+
 function relationLine(r: Relation): string {
   if (r.kind === "reports") {
     const arrow = r.style === "dash" || r.style === "dot" || r.style === "dashdot" ? "-.->" : "->";
@@ -21,7 +25,7 @@ function relationLine(r: Relation): string {
   }
   const name = r.linkType ?? "supporter";
   const arrow = r.both ? `<-${name}->` : `-${name}->`;
-  const label = r.label ? ` label=${r.label}` : "";
+  const label = r.label ? ` label=${quoteLabel(r.label)}` : "";
   return `${r.from} ${arrow} ${r.to}${label}`;
 }
 
