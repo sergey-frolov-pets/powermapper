@@ -6,6 +6,7 @@ import {
 } from "@/vendor/code2graph/engines/orgchart";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import type { Theme } from "@/core/theme";
+import { orthogonalRoute, polylineMidpoint, polylinePath } from "./route";
 
 export const CARD_MIN_W = 184;
 export const CARD_MAX_W = 340;
@@ -87,6 +88,11 @@ export interface RenderedEdge {
   d: string;
   points: Point[];
   dashed: boolean;
+  /** Концы ребра на кромках карточек — нужны для вставки изгиба и предпросмотра. */
+  from?: Point;
+  to?: Point;
+  /** Ручные изгибы, если заданы: по ним рисуем предпросмотр при драге карточки. */
+  via?: Point[];
 }
 
 export interface LayoutResult {
@@ -140,8 +146,29 @@ function borderPoint(card: PlacedCard, toward: Point): Point {
 function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Relation, theme?: Theme): InfluencePath {
   const ca = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
   const cb = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
-  let start = borderPoint(from, cb);
-  let end = borderPoint(to, ca);
+  const via = r.via ?? [];
+  // Кромки карточек смотрим на первую/последнюю опорную точку, а не на центр пары.
+  let start = borderPoint(from, via.length ? via[0] : cb);
+  let end = borderPoint(to, via.length ? via[via.length - 1] : ca);
+
+  if (via.length) {
+    // Ручные изгибы отключают авто-кривую: ведём ортогональную ломаную через точки.
+    const points = orthogonalRoute([start, ...via, end]);
+    const mid = polylineMidpoint(points);
+    return {
+      id: r.id,
+      relation: r,
+      d: polylinePath(points),
+      from: start,
+      to: end,
+      mid: { x: round(mid.x), y: round(mid.y - 12) },
+      color: linkColor(doc, r.linkType, theme),
+      dashed: linkDashed(doc, r.linkType),
+      both: r.both === true,
+      points,
+    };
+  }
+
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const len = Math.hypot(dx, dy) || 1;
@@ -233,14 +260,48 @@ export function reportEdges(doc: PowerMapDoc, layout: LayoutResult): RenderedEdg
   return layout.elbows.map((e, index) => {
     const key = `${e.from ?? ""}\u0000${e.to ?? ""}`;
     const id = idByPair.get(key) ?? `reports:${e.from ?? index}>${e.to ?? index}`;
-    const style = doc.relations.find((r) => r.id === id)?.style ?? "solid";
+    const relation = doc.relations.find((r) => r.id === id);
+    const style = relation?.style ?? "solid";
+    const via = relation?.via ?? [];
+    if (via.length) {
+      // Ручные изгибы: концы смотрим на крайние опорные точки, путь — ортогональный.
+      const from = e.from ? layout.cards.find((c) => c.id === e.from) : undefined;
+      const to = e.to ? layout.cards.find((c) => c.id === e.to) : undefined;
+      const start = from ? borderPoint(from, via[0]) : { x: e.x1, y: e.y1 };
+      const end = to ? borderPoint(to, via[via.length - 1]) : { x: e.x2, y: e.y2 };
+      const points = orthogonalRoute([start, ...via, end]);
+      return {
+        id,
+        d: polylinePath(points),
+        points,
+        dashed: style !== "solid",
+        from: start,
+        to: end,
+        via,
+      };
+    }
     return {
       id,
       d: elbowPath(e.x1, e.y1, e.x2, e.y2, e.midY, e.midX),
       points: elbowPolyline(e),
       dashed: style !== "solid",
+      from: { x: e.x1, y: e.y1 },
+      to: { x: e.x2, y: e.y2 },
     };
   });
+}
+
+/** Пересчёт одной кривой влияния по текущим позициям — для предпросмотра драга изгиба. */
+export function computeInfluence(
+  doc: PowerMapDoc,
+  layout: LayoutResult,
+  relation: Relation,
+  theme?: Theme,
+): InfluencePath | null {
+  const from = layout.cards.find((c) => c.id === relation.from);
+  const to = layout.cards.find((c) => c.id === relation.to);
+  if (!from || !to) return null;
+  return influencePath(doc, from, to, relation, theme);
 }
 
 export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {

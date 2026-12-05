@@ -37,6 +37,8 @@ export const relationSchema = z
     label: z.string().optional(),
     width: z.number().positive().optional(),
     both: z.boolean().optional(),
+    /** Ручные изгибы связи: мировые координаты опорных точек. Пусто — авто-роутинг. */
+    via: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
   })
   .passthrough();
 

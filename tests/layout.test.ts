@@ -3,7 +3,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
-import { withUnpinned, computeLayout, measureCard, withPinned } from "@/core/layout/layout";
+import {
+  withUnpinned,
+  computeLayout,
+  measureCard,
+  withPinned,
+  reportEdges,
+} from "@/core/layout/layout";
 
 const DIR = join(__dirname, "fixtures");
 const fixtureFiles = readdirSync(DIR).filter((f) => f.endsWith(".powermap")).sort();
@@ -148,5 +154,47 @@ describe("computeLayout", () => {
     expect(backCard.x).toBe(auto.x);
     expect(backCard.y).toBe(auto.y);
     expect("sales" in withUnpinned(moved, "sales").positions).toBe(false);
+  });
+});
+
+describe("ручные изгибы связи", () => {
+  it("reportEdges ведёт ребро через via и помечает его для предпросмотра", () => {
+    const doc = parseMermaid(load(fixtureFiles[0])).doc!;
+    const relation = doc.relations.find((r) => r.kind === "reports");
+    expect(relation).toBeTruthy();
+    const layout = computeLayout(doc);
+    const plain = reportEdges(doc, layout).find((e) => e.id === relation!.id)!;
+    expect(plain.via).toBeUndefined();
+
+    const via = [{ x: plain.points[0].x, y: plain.points[1].y - 120 }];
+    const bent = reportEdges(
+      { ...doc, relations: doc.relations.map((r) => (r.id === relation!.id ? { ...r, via } : r)) },
+      layout,
+    ).find((e) => e.id === relation!.id)!;
+
+    expect(bent.via).toEqual(via);
+    // Изгиб попадает в ломаную и каждый сегмент ортогонален.
+    expect(bent.points.some((p) => p.x === via[0].x && p.y === via[0].y)).toBe(true);
+    for (let i = 0; i < bent.points.length - 1; i += 1) {
+      const dx = Math.abs(bent.points[i + 1].x - bent.points[i].x);
+      const dy = Math.abs(bent.points[i + 1].y - bent.points[i].y);
+      expect(dx < 0.5 || dy < 0.5).toBe(true);
+    }
+    expect(bent.d).toContain("L");
+  });
+
+  it("влияние с via отдаёт ломаную вместо кривой", () => {
+    const doc = parseMermaid(load(fixtureFiles[0])).doc!;
+    const relation = doc.relations.find((r) => r.kind === "influence");
+    if (!relation) return;
+    const withVia = {
+      ...doc,
+      relations: doc.relations.map((r) =>
+        r.id === relation.id ? { ...r, via: [{ x: 0, y: 0 }, { x: 500, y: 0 }] } : r,
+      ),
+    };
+    const path = computeLayout(withVia).influences.find((p) => p.id === relation.id)!;
+    expect(path.points.length).toBeGreaterThan(2);
+    expect(path.d).not.toContain("C ");
   });
 });
