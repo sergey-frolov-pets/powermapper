@@ -88,6 +88,13 @@ function onMove(id: string, x: number, y: number): void {
   doc.value = withPinned(doc.value, id, x, y);
 }
 
+function onMoveMany(moves: { id: string; x: number; y: number }[]): void {
+  if (!doc.value) return;
+  let next = doc.value;
+  for (const m of moves) next = withPinned(next, m.id, m.x, m.y);
+  doc.value = next;
+}
+
 function onPick(target: Target | null, additive: boolean): void {
   selection.value = additive && target ? toggleTarget(selection.value, target) : setSingle(target);
 }
@@ -211,6 +218,7 @@ void refreshDocs();
         :layout="layout"
         :selection="selection"
         @move="onMove"
+        @move-many="onMoveMany"
         @pick="onPick"
         @marquee="onMarquee"
       />

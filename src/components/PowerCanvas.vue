@@ -10,7 +10,9 @@ import MiniMap from "./canvas/MiniMap.vue";
 import CommsTable from "./canvas/CommsTable.vue";
 import { usePanZoom } from "@/composables/usePanZoom";
 import { buildComms, COMMS_GAP } from "@/core/render/comms";
-import { elbowPolyline, reportEdges, type LayoutResult, type Point } from "@/core/layout/layout";
+import { elbowPolyline, reportEdges, type LayoutResult, type Point, type RenderedEdge } from "@/core/layout/layout";
+import { snapCard, type Guide } from "@/core/layout/snap";
+import { previewBridge } from "@/core/layout/preview";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
   emptySelection,
@@ -28,6 +30,8 @@ const emit = defineEmits<{
   marquee: [selection: Selection, additive: boolean];
   /** Перетаскивание закончено — только здесь меняем документ. */
   move: [id: string, x: number, y: number];
+  /** Сдвиг команды целиком. */
+  moveMany: [moves: { id: string; x: number; y: number }[]];
 }>();
 
 const host = ref<HTMLElement | null>(null);
@@ -36,16 +40,19 @@ const size = ref({ w: 800, h: 600 });
 const pan = usePanZoom();
 
 interface DragState {
-  id: string;
-  /** Смещение курсора от левого верхнего угла карточки, в мировых координатах. */
+  /** Движимые карточки и их позиции до перетаскивания (одна — карточка, много — команда). */
+  items: { id: string; x: number; y: number }[];
+  /** Если тянем команду — её рамка едет вместе с участниками. */
+  frameId?: string;
+  /** Смещение курсора от левого верхнего угла первой карточки, в мировых координатах. */
   dx: number;
   dy: number;
   /** Экранная точка нажатия — для порога «это ещё клик». */
   start: Point;
-  /** Позиция карточки до перетаскивания. */
-  origin: Point;
   /** Накопленное смещение в мировых координатах — предпросмотр, без пересчёта раскладки. */
   offset: Point;
+  /** Направляющие снапа: рисуем, пока тянем. */
+  guides: Guide[];
   moved: boolean;
 }
 
@@ -135,7 +142,43 @@ function pathOf(points: Point[]): string {
   return points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
 }
 
-const reportEdgesList = computed(() => reportEdges(props.doc, props.layout));
+/** Движимые карточки так, как они выглядят во время драга. */
+const previewCards = computed(() => {
+  const drag = dragging.value;
+  const map = new Map<string, { id: string; x: number; y: number; width: number; height: number }>();
+  if (!drag) return map;
+  for (const it of drag.items) {
+    const card = props.layout.cards.find((c) => c.id === it.id);
+    if (!card) continue;
+    map.set(it.id, { ...card, x: it.x + drag.offset.x, y: it.y + drag.offset.y });
+  }
+  return map;
+});
+
+/**
+ * Cheap-режим: рёбра перетаскиваемой карточки — прямая от кромки до кромки,
+ * остальные остаются на месте. Полный роутинг — на отпускании.
+ */
+const reportEdgesList = computed(() => {
+  const list = reportEdges(props.doc, props.layout);
+  const moved = previewCards.value;
+  if (moved.size === 0) return list;
+  // reportEdges идут в порядке layout.elbows — по нему и находим концы связи.
+  return list.map((edge, i) => {
+    const elbow = props.layout.elbows[i];
+    const from = elbow?.from ? moved.get(elbow.from) : undefined;
+    const to = elbow?.to ? moved.get(elbow.to) : undefined;
+    if (from && !to) {
+      const other = props.layout.cards.find((c) => c.id === elbow!.to);
+      return other ? previewBridge(edge, from, other) : edge;
+    }
+    if (to && !from) {
+      const other = props.layout.cards.find((c) => c.id === elbow!.from);
+      return other ? previewBridge(edge, to, other) : edge;
+    }
+    return edge;
+  });
+});
 
 const influenceEdges = computed(() => props.layout.influences);
 const comms = computed(() => buildComms(props.doc, props.layout));
@@ -152,6 +195,23 @@ const hitContext = computed<HitContext>(() => {
 });
 
 const marqueeRect = computed(() => (marquee.value ? normalizeRect(marquee.value.from, marquee.value.current) : null));
+
+/** Перетаскиваемая карточка рисуется поверх остальных. */
+/** Рамка перетаскиваемой команды смещается вместе с карточками. */
+const previewFrames = computed(() => {
+  const drag = dragging.value;
+  if (!drag?.frameId) return props.layout.frames;
+  return props.layout.frames.map((f) =>
+    f.id === drag.frameId ? { ...f, x: f.x + drag.offset.x, y: f.y + drag.offset.y } : f,
+  );
+});
+
+const orderedCards = computed(() => {
+  const drag = dragging.value;
+  if (!drag) return props.layout.cards;
+  const ids = new Set(drag.items.map((i) => i.id));
+  return [...props.layout.cards].sort((a, b) => Number(ids.has(a.id)) - Number(ids.has(b.id)));
+});
 
 function onBackgroundDown(e: PointerEvent): void {
   const wantPan = e.button === 1 || spaceDown.value;
@@ -178,14 +238,22 @@ function onCardDown(e: PointerEvent, id: string): void {
   if (additive) return;
   const card = props.layout.cards.find((c) => c.id === id);
   if (!card) return;
+  startDrag(e, [{ id, x: card.x, y: card.y }]);
+}
+
+/** Общий старт перетаскивания: одна карточка или вся команда. */
+function startDrag(e: PointerEvent, items: { id: string; x: number; y: number }[], frameId?: string): void {
+  if (items.length === 0) return;
   const w = clientToWorld(e);
+  const first = items[0];
   dragging.value = {
-    id,
-    dx: w.x - card.x,
-    dy: w.y - card.y,
+    items,
+    frameId,
+    dx: w.x - first.x,
+    dy: w.y - first.y,
     start: { x: e.clientX, y: e.clientY },
-    origin: { x: card.x, y: card.y },
     offset: { x: 0, y: 0 },
+    guides: [],
     moved: false,
   };
   svg.value?.setPointerCapture(e.pointerId);
@@ -200,7 +268,19 @@ function onEdgeDown(e: PointerEvent, id: string): void {
 function onFrameDown(e: PointerEvent, id: string): void {
   if (e.button !== 0) return;
   e.stopPropagation();
-  emit("pick", { kind: "team", id }, isAdditive(e));
+  const additive = isAdditive(e);
+  emit("pick", { kind: "team", id }, additive);
+  if (spaceDown.value) {
+    pan.startPan(e);
+    svg.value?.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (additive) return;
+  // Рамка тянет всю команду: участники двигаются вместе, рамка и подпись — за ними.
+  const members = props.layout.cards
+    .filter((c) => c.person.team === id)
+    .map((c) => ({ id: c.id, x: c.x, y: c.y }));
+  startDrag(e, members, id);
 }
 
 function onPointerMove(e: PointerEvent): void {
@@ -214,7 +294,19 @@ function onPointerMove(e: PointerEvent): void {
     }
     const w = clientToWorld(e);
     // Только предпросмотр: раскладку пересчитываем на отпускании, иначе карта дёргается.
-    drag.offset = { x: w.x - drag.dx - drag.origin.x, y: w.y - drag.dy - drag.origin.y };
+    const rawX = w.x - drag.dx;
+    const rawY = w.y - drag.dy;
+    const first = drag.items[0];
+    // Снап — только для одиночной карточки: у группы центров и краёв слишком много.
+    const card = drag.items.length === 1 ? props.layout.cards.find((c) => c.id === first.id) : undefined;
+    if (card && !e.altKey) {
+      const snapped = snapCard(props.layout.cards, first.id, rawX, rawY, card.width, card.height);
+      drag.offset = { x: snapped.x - first.x, y: snapped.y - first.y };
+      drag.guides = snapped.guides;
+    } else {
+      drag.offset = { x: rawX - first.x, y: rawY - first.y };
+      drag.guides = [];
+    }
     return;
   }
   if (marquee.value) {
@@ -234,8 +326,15 @@ function onPointerUp(): void {
   }
   const drag = dragging.value;
   if (drag?.moved) {
-    emit("move", drag.id, drag.origin.x + drag.offset.x, drag.origin.y + drag.offset.y);
+    const moves = drag.items.map((it) => ({
+      id: it.id,
+      x: it.x + drag.offset.x,
+      y: it.y + drag.offset.y,
+    }));
+    if (moves.length === 1) emit("move", moves[0].id, moves[0].x, moves[0].y);
+    else emit("moveMany", moves);
   }
+  if (drag) drag.guides = [];
   dragging.value = null;
   pan.endPan();
 }
@@ -273,7 +372,7 @@ defineExpose({ fit, isDragging });
       <g :transform="pan.transform.value">
         <g class="frames">
           <TeamFrameNode
-            v-for="f in layout.frames"
+            v-for="f in previewFrames"
             :key="f.id"
             :frame="f"
             :selected="selectedTeams.has(f.id)"
@@ -300,12 +399,22 @@ defineExpose({ fit, isDragging });
           @press="onEdgeDown"
         />
         <CommsTable v-if="comms" :block="comms" :y="commsY" />
+        <g v-if="dragging && dragging.guides.length" class="guides" aria-hidden="true">
+          <line
+            v-for="g in dragging.guides"
+            :key="`${g.axis}-${g.at}`"
+            :x1="g.axis === 'x' ? g.at : g.from"
+            :y1="g.axis === 'x' ? g.from : g.at"
+            :x2="g.axis === 'x' ? g.at : g.to"
+            :y2="g.axis === 'x' ? g.to : g.at"
+          />
+        </g>
         <PersonCard
-          v-for="card in layout.cards"
+          v-for="card in orderedCards"
           :key="card.id"
           :card="card"
           :selected="selectedCards.has(card.id)"
-          :drag="dragging?.id === card.id ? dragging.offset : null"
+          :drag="dragging && dragging.items.some((i) => i.id === card.id) ? dragging.offset : null"
           @pointerdown="onCardDown($event, card.id)"
         />
         <rect
@@ -339,6 +448,12 @@ defineExpose({ fit, isDragging });
 </template>
 
 <style scoped>
+.guides line {
+  stroke: var(--pm-guide, #0969da);
+  stroke-width: 1;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
 .canvas-host {
   position: absolute;
   inset: 0;
