@@ -40,6 +40,8 @@ const emit = defineEmits<{
   spot: [point: Point, team?: string];
   /** Протянули связь от одной карточки к другой. */
   link: [from: string, to: string];
+  /** Повторный тап по уже выбранному элементу — открыть свойства (тач). */
+  inspect: [target: Target];
 }>();
 
 const host = ref<HTMLElement | null>(null);
@@ -65,16 +67,42 @@ interface DragState {
 }
 
 const DRAG_THRESHOLD = 3;
-/** Тач: долгое нажатие на карточку начинает перетаскивание, обычное касание — только выделение. */
-const LONG_PRESS_MS = 300;
-const TOUCH_SLOP = 10;
+/**
+ * Тач (BL-122, правка UX): карточка тянется сразу, с первого касания — как в Figma/Miro.
+ * Долгое нажатие без сдвига открывает контекстное меню, а не начинает драг.
+ */
+const LONG_PRESS_MS = 480;
+const TOUCH_SLOP = 8;
 let pressTimer: ReturnType<typeof setTimeout> | null = null;
 let press: { x: number; y: number; id: string; pointerId: number } | null = null;
+/**
+ * Тап по уже выбранному элементу открывает свойства. Решаем на отпускании:
+ * сдвинул палец — это драг, панель не всплывает.
+ */
+let tapCandidate: { target: Target; x: number; y: number; reopen: boolean; moved: boolean } | null = null;
 
 function clearPress(): void {
   if (pressTimer) clearTimeout(pressTimer);
   pressTimer = null;
   press = null;
+}
+
+function clearTap(): void {
+  tapCandidate = null;
+}
+
+/** Выделен ровно один элемент, и это именно он? */
+function isOnlySelected(target: Target): boolean {
+  const sel = selection.value;
+  if (sel.cards.length + sel.edges.length + sel.teams.length !== 1) return false;
+  if (target.kind === "card") return sel.cards[0] === target.id;
+  if (target.kind === "edge") return sel.edges[0] === target.id;
+  return sel.teams[0] === target.id;
+}
+
+/** Тач и перо ведут себя одинаково: палец может тапнуть или потащить. */
+function isDirectPointer(e: PointerEvent): boolean {
+  return e.pointerType === "touch" || e.pointerType === "pen";
 }
 
 const dragging = ref<DragState | null>(null);
@@ -278,6 +306,7 @@ function onCanvasTouchDown(e: PointerEvent): void {
   touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (touchPoints.size === 2) {
     clearPress();
+    clearTap();
     dragging.value = null;
     marquee.value = null;
     touchTap = null;
@@ -332,6 +361,9 @@ function onCardDown(e: PointerEvent, id: string): void {
   if (e.button !== 0) return;
   e.stopPropagation();
   const additive = isAdditive(e);
+  const direct = isDirectPointer(e);
+  // Повторный тап по выбранной карточке — свойства; драг её по-прежнему двигает.
+  const reopen = direct && !additive && isOnlySelected({ kind: "card", id });
   emit("pick", { kind: "card", id }, additive);
   if (spaceDown.value) {
     pan.startPan(e);
@@ -341,23 +373,24 @@ function onCardDown(e: PointerEvent, id: string): void {
   if (additive) return;
   const card = props.layout.cards.find((c) => c.id === id);
   if (!card) return;
-  // Тач: не приклеиваем карточку к пальцу сразу — иначе холст некуда панорамировать.
-  // Короткое касание = выделение, долгое (300 мс) = перетаскивание.
-  if (e.pointerType === "touch") {
-    clearPress();
-    press = { x: e.clientX, y: e.clientY, id, pointerId: e.pointerId };
-    svg.value?.setPointerCapture(e.pointerId);
-    pressTimer = setTimeout(() => {
-      pressTimer = null;
-      const p = press;
-      press = null;
-      if (!p) return;
-      navigator.vibrate?.(8);
-      startDragAt(p.x, p.y, p.pointerId, [{ id, x: card.x, y: card.y }]);
-    }, LONG_PRESS_MS);
-    return;
-  }
   startDrag(e, [{ id, x: card.x, y: card.y }]);
+  if (!direct) return;
+  // Тач: драг уже начался; ждём отпускания, чтобы отличить тап от перетаскивания,
+  // и параллельно держим таймер меню — сдвиг его отменяет.
+  tapCandidate = { target: { kind: "card", id }, x: e.clientX, y: e.clientY, reopen, moved: false };
+  clearPress();
+  press = { x: e.clientX, y: e.clientY, id, pointerId: e.pointerId };
+  pressTimer = setTimeout(() => {
+    pressTimer = null;
+    const p = press;
+    press = null;
+    if (!p) return;
+    navigator.vibrate?.(8);
+    cancelDrag();
+    tapCandidate = null;
+    const point = clientToWorld({ clientX: p.x, clientY: p.y });
+    emit("context", { kind: "card", id }, point, { x: p.x, y: p.y });
+  }, LONG_PRESS_MS);
 }
 
 /** Общий старт перетаскивания: одна карточка или вся команда. */
@@ -392,7 +425,18 @@ function startDragAt(
 function onEdgeDown(e: PointerEvent, id: string): void {
   if (e.button !== 0) return;
   e.stopPropagation();
-  emit("pick", { kind: "edge", id }, isAdditive(e));
+  const additive = isAdditive(e);
+  // Связь не тянется: тап выделяет, повторный тап — открывает её свойства.
+  if (isDirectPointer(e)) {
+    tapCandidate = {
+      target: { kind: "edge", id },
+      x: e.clientX,
+      y: e.clientY,
+      reopen: !additive && isOnlySelected({ kind: "edge", id }),
+      moved: false,
+    };
+  }
+  emit("pick", { kind: "edge", id }, additive);
 }
 
 function onFrameDown(e: PointerEvent, id: string): void {
@@ -411,6 +455,20 @@ function onFrameDown(e: PointerEvent, id: string): void {
     .filter((c) => c.person.team === id)
     .map((c) => ({ id: c.id, x: c.x, y: c.y }));
   startDrag(e, members, id);
+  if (!isDirectPointer(e)) return;
+  // Долгое нажатие на рамке — контекстное меню команды.
+  clearPress();
+  press = { x: e.clientX, y: e.clientY, id, pointerId: e.pointerId };
+  pressTimer = setTimeout(() => {
+    pressTimer = null;
+    const p = press;
+    press = null;
+    if (!p) return;
+    navigator.vibrate?.(8);
+    cancelDrag();
+    const point = clientToWorld({ clientX: p.x, clientY: p.y });
+    emit("context", { kind: "team", id }, point, { x: p.x, y: p.y });
+  }, LONG_PRESS_MS);
 }
 
 function onPointerMove(e: PointerEvent): void {
@@ -418,16 +476,17 @@ function onPointerMove(e: PointerEvent): void {
     updateLink(clientToWorld(e));
     return;
   }
-  // Палец ещё держит карточку без движения: ждём до long-press, но не блокируем холст —
-  // сдвиг больше порога отменяет перетаскивание и превращается в панораму.
+  // Тап-кандидат: сдвиг больше порога превращает касание в драг — свойства на отпускании не открываем.
+  if (tapCandidate) {
+    if (Math.hypot(e.clientX - tapCandidate.x, e.clientY - tapCandidate.y) > TOUCH_SLOP) {
+      tapCandidate.moved = true;
+    }
+  }
+  // Долгое нажатие: сдвиг отменяет таймер меню, драг при этом продолжается.
   if (press) {
     const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
-    if (moved > TOUCH_SLOP) {
-      clearPress();
-      pan.startPan(e);
-      return;
-    }
-    return;
+    if (moved > TOUCH_SLOP) clearPress();
+    else return;
   }
   if (e.pointerType === "touch" && touchPoints.has(e.pointerId)) {
     touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -480,6 +539,8 @@ function onPointerMove(e: PointerEvent): void {
 
 function onPointerUp(e?: PointerEvent): void {
   clearPress();
+  const tap = tapCandidate;
+  tapCandidate = null;
   if (linking.value) {
     finishLink();
     return;
@@ -510,6 +571,24 @@ function onPointerUp(e?: PointerEvent): void {
   }
   if (drag) drag.guides = [];
   dragging.value = null;
+  pan.endPan();
+  // Тап по уже выбранному элементу — «открыть свойства». Драг сюда не попадает.
+  if (tap && tap.reopen && !tap.moved && !drag?.moved && e?.type === "pointerup") {
+    emit("inspect", tap.target);
+  }
+}
+
+/** Прерванный жест (системный скролл, звонок): ничего не применяем и панель не открываем. */
+function onPointerCancel(e: PointerEvent): void {
+  clearPress();
+  clearTap();
+  if (e.pointerType === "touch") {
+    touchPoints.delete(e.pointerId);
+    if (touchPoints.size < 2) pinch = null;
+    touchTap = null;
+  }
+  marquee.value = null;
+  cancelDrag();
   pan.endPan();
 }
 
@@ -551,7 +630,7 @@ defineExpose({ fit, isDragging });
       @pointerdown="onBackgroundDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
-      @pointercancel="onPointerUp"
+      @pointercancel="onPointerCancel"
     >
       <defs>
         <marker id="pm-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
@@ -650,7 +729,8 @@ defineExpose({ fit, isDragging });
       <button type="button" @click="pan.reset()">100%</button>
       <span class="zoom">{{ Math.round(pan.scale.value * 100) }}%</span>
     </div>
-    <p class="hint">рамка — выделение · Shift — добавить · пробел или средняя кнопка — панорама</p>
+    <p class="hint hint-mouse">рамка — выделение · Shift — добавить · пробел или средняя кнопка — панорама</p>
+    <p class="hint hint-touch">тап — выделить · второй тап — свойства · тяните карточку · два пальца — зум</p>
   </div>
 </template>
 
@@ -775,6 +855,9 @@ button {
     display: none;
   }
 }
+.hint-touch {
+  display: none;
+}
 
 /* --- Пальцы (телефон/планшет): крупный тулбар и никаких «системных» жестов на холсте --- */
 @media (pointer: coarse), (max-width: 900px) {
@@ -797,6 +880,18 @@ button {
   }
   .zoom {
     display: none;
+  }
+  /* Подсказка под палец: короткая и переносимая, внизу над тулбаром. */
+  .hint-mouse {
+    display: none;
+  }
+  .hint-touch {
+    display: block;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    max-width: min(92%, 420px);
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
   }
 }
 </style>
