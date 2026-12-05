@@ -4,14 +4,27 @@ import PowerCanvas from "@/components/PowerCanvas.vue";
 import { parseMermaid } from "@/core/parse/adapter";
 import type { ExtParseError } from "@/vendor/code2graph/types";
 import ImportDialog from "@/components/ImportDialog.vue";
+import InspectorPanel from "@/components/InspectorPanel.vue";
+import ContextMenu from "@/components/ContextMenu.vue";
+import type { MenuItem } from "@/components/context-menu";
+import {
+  addPerson,
+  addRelation,
+  assignTeam,
+  duplicatePeople,
+  removePeople,
+  removeRelations,
+  updatePerson,
+  updateRelation,
+} from "@/core/edit/ops";
 import { exportMermaid } from "@/core/parse/mermaid-export";
-import { computeLayout, withPinned } from "@/core/layout/layout";
+import { computeLayout, withPinned, withUnpinned } from "@/core/layout/layout";
 import { renderSvg } from "@/core/render/svg";
 import { listDocs, loadDoc, saveDoc } from "@/data/idb/store";
 import { DocHistory } from "@/core/history";
 import { ShortcutRegistry } from "@/core/shortcuts";
 import { applyTheme, resolveTheme, THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
-import type { PowerMapDoc } from "@/core/model/doc";
+import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import { SAMPLE_TEAMS } from "@/samples";
 import {
   describeSelection,
@@ -155,6 +168,123 @@ function redo(): void {
   historyTick.value += 1;
 }
 
+const inspectorRef = ref<InstanceType<typeof InspectorPanel> | null>(null);
+
+const inspectorPeople = computed(() => {
+  if (!doc.value) return [] as Person[];
+  return doc.value.people.filter((p) => selection.value.cards.includes(p.id));
+});
+
+const inspectorRelation = computed<Relation | null>(() => {
+  if (!doc.value) return null;
+  if (inspectorPeople.value.length) return null;
+  if (selection.value.edges.length !== 1) return null;
+  return doc.value.relations.find((r) => r.id === selection.value.edges[0]) ?? null;
+});
+
+/** Положение единственной выбранной карточки — для блока «Положение». */
+const inspectorAt = computed(() => {
+  if (inspectorPeople.value.length !== 1 || !layout.value) return null;
+  const card = layout.value.cards.find((c) => c.id === inspectorPeople.value[0].id);
+  return card ? { x: card.x, y: card.y } : null;
+});
+
+function patchPerson(id: string, patch: Partial<Person>): void {
+  if (!doc.value) return;
+  const next = updatePerson(doc.value, id, patch);
+  if (next !== doc.value) applyDoc(next, "правка карточки");
+}
+
+function patchMany(ids: string[], patch: Partial<Person>): void {
+  if (!doc.value) return;
+  const next = patch.team ? assignTeam(doc.value, ids, patch.team) : doc.value;
+  if (next !== doc.value) applyDoc(next, ids.length > 1 ? `правка ${ids.length} карточек` : "правка карточки");
+}
+
+function patchRelation(id: string, patch: Partial<Relation>): void {
+  if (!doc.value) return;
+  const next = updateRelation(doc.value, id, patch);
+  if (next !== doc.value) applyDoc(next, "правка связи");
+}
+
+/** Что уйдёт при удалении: связанные рёбра убираем вместе с карточками. */
+function deleteTargets(): { cards: string[]; edges: string[] } {
+  const cards = [...selection.value.cards];
+  const edges = new Set(selection.value.edges);
+  if (doc.value && cards.length) {
+    for (const r of doc.value.relations) {
+      if (cards.includes(r.from) || cards.includes(r.to)) edges.add(r.id);
+    }
+  }
+  return { cards, edges: [...edges] };
+}
+
+const pendingDelete = ref<{ cards: string[]; edges: string[] } | null>(null);
+let deleteTimer: ReturnType<typeof setTimeout> | undefined;
+
+function askDelete(): void {
+  const targets = deleteTargets();
+  if (!targets.cards.length && !targets.edges.length) return;
+  pendingDelete.value = targets;
+  if (deleteTimer) clearTimeout(deleteTimer);
+  deleteTimer = setTimeout(() => (pendingDelete.value = null), 6000);
+}
+
+function doDelete(): void {
+  const targets = pendingDelete.value;
+  pendingDelete.value = null;
+  if (deleteTimer) clearTimeout(deleteTimer);
+  if (!doc.value || !targets) return;
+  let next = doc.value;
+  if (targets.edges.length) next = removeRelations(next, targets.edges);
+  if (targets.cards.length) next = removePeople(next, targets.cards);
+  if (next === doc.value) return;
+  applyDoc(next, targets.cards.length ? `удаление карточек (${targets.cards.length})` : "удаление связей");
+  clearSelection();
+}
+
+/** Убрать связи, не трогая выделение: панель карточки остаётся открытой. */
+function deleteRelationsOnly(ids: string[]): void {
+  if (!doc.value || !ids.length) return;
+  const next = removeRelations(doc.value, ids);
+  if (next === doc.value) return;
+  applyDoc(next, ids.length > 1 ? `удаление связей (${ids.length})` : "удаление связи");
+  selection.value = { ...selection.value, edges: [] };
+}
+
+function duplicateSelection(): void {
+  if (!doc.value || !selection.value.cards.length) return;
+  const positions: Record<string, { x: number; y: number }> = {};
+  for (const card of layout.value?.cards ?? []) positions[card.id] = { x: card.x, y: card.y };
+  const res = duplicatePeople(doc.value, selection.value.cards, { positions });
+  if (res.doc === doc.value) return;
+  applyDoc(res.doc, `дублирование (${res.ids.length})`);
+  selection.value = { cards: res.ids, edges: [], teams: [] };
+}
+
+async function createAt(point: { x: number; y: number }, team?: string): Promise<void> {
+  if (!doc.value) return;
+  const res = addPerson(doc.value, { name: "Новая карточка", at: point, team });
+  applyDoc(res.doc, "новая карточка");
+  selection.value = { cards: [res.id], edges: [], teams: [] };
+  await nextTick();
+  inspectorRef.value?.focusId();
+}
+
+function addLink(from: string, to: string, kind: Relation["kind"]): void {
+  if (!doc.value) return;
+  const res = addRelation(doc.value, { from, to, kind });
+  if (!res) return;
+  applyDoc(res.doc, "новая связь");
+  selection.value = { cards: [], edges: [res.id], teams: [] };
+}
+
+function unpin(id: string): void {
+  if (!doc.value) return;
+  const next = withUnpinned(doc.value, id);
+  if (next !== doc.value) applyDoc(next, "возврат в раскладку");
+}
+
 function onPick(target: Target | null, additive: boolean): void {
   selection.value = additive && target ? toggleTarget(selection.value, target) : setSingle(target);
 }
@@ -167,18 +297,69 @@ function clearSelection(): void {
   selection.value = emptySelection();
 }
 
+const ctxMenu = ref<{ x: number; y: number; target: Target | null; point: { x: number; y: number } } | null>(null);
+
+function onContext(target: Target | null, point: { x: number; y: number }, screen: { x: number; y: number }): void {
+  if (target) onPick(target, false);
+  ctxMenu.value = { x: screen.x, y: screen.y, target, point };
+}
+
+const ctxItems = computed<MenuItem[]>(() => {
+  const target = ctxMenu.value?.target;
+  if (target?.kind === "card") {
+    return [
+      { id: "duplicate", label: "Дублировать" },
+      { id: "delete", label: "Удалить карточку" },
+      { id: "new", label: "Новая карточка здесь", before: true },
+    ];
+  }
+  if (target?.kind === "edge") {
+    return [
+      { id: "delete-edge", label: "Удалить связь" },
+      { id: "new", label: "Новая карточка здесь", before: true },
+    ];
+  }
+  return [
+    { id: "new", label: "Новая карточка здесь" },
+    { id: "fit", label: "Вписать в окно", before: true },
+  ];
+});
+
+function onCtxPick(id: string): void {
+  const at = ctxMenu.value?.point;
+  ctxMenu.value = null;
+  if (id === "duplicate") duplicateSelection();
+  else if (id === "delete") askDelete();
+  else if (id === "delete-edge") {
+    pendingDelete.value = { cards: [], edges: [...selection.value.edges] };
+    doDelete();
+  } else if (id === "new" && at) void createAt(at);
+  else if (id === "fit") canvasRef.value?.fit();
+}
+
 /** Горячие клавиши: одно место регистрации, дубли и сочетания браузера реестр отсекает. */
 const shortcuts = new ShortcutRegistry();
 shortcuts.register({ id: "undo", label: "Отменить", combo: "Ctrl+Z", run: () => undo() });
 shortcuts.register({ id: "redo", label: "Повторить", combo: "Ctrl+Shift+Z", run: () => redo() });
 shortcuts.register({ id: "redo-alt", label: "Повторить (альтернатива)", combo: "Ctrl+Y", run: () => redo() });
+shortcuts.register({ id: "delete", label: "Удалить выбранное", combo: "Delete", run: () => askDelete() });
+shortcuts.register({ id: "delete-backspace", label: "Удалить выбранное", combo: "Backspace", run: () => askDelete() });
+shortcuts.register({ id: "duplicate", label: "Дублировать карточку", combo: "Ctrl+D", run: () => duplicateSelection() });
 shortcuts.register({
   id: "escape",
   label: "Снять выделение / закрыть импорт",
   combo: "Escape",
   run: () => {
+    if (ctxMenu.value) {
+      ctxMenu.value = null;
+      return;
+    }
     if (importOpen.value) {
       importOpen.value = false;
+      return;
+    }
+    if (pendingDelete.value) {
+      pendingDelete.value = null;
       return;
     }
     selection.value = emptySelection();
@@ -301,26 +482,66 @@ void refreshDocs();
     </aside>
 
     <section class="stage">
-      <PowerCanvas
-        ref="canvasRef"
-        v-if="doc && layout"
+      <div class="canvas-wrap">
+        <PowerCanvas
+          ref="canvasRef"
+          v-if="doc && layout"
+          :doc="doc"
+          :layout="layout"
+          :selection="selection"
+          @move="onMove"
+          @move-many="onMoveMany"
+          @pick="onPick"
+          @marquee="onMarquee"
+          @context="onContext"
+          @spot="createAt"
+          @link="(from, to) => addLink(from, to, 'influence')"
+        />
+        <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
+          <span>{{ describeSelection(selection) }}</span>
+          <button type="button" @click="clearSelection">Снять</button>
+        </div>
+        <div v-if="pendingDelete" class="confirm-bar">
+          <span>
+            Удалить{{ pendingDelete.cards.length ? ` карточек: ${pendingDelete.cards.length}` : "" }}{{ pendingDelete.cards.length && pendingDelete.edges.length ? " и" : "" }}{{ pendingDelete.edges.length ? ` связей: ${pendingDelete.edges.length}` : "" }}?
+          </span>
+          <button type="button" class="danger" @click="doDelete">Удалить</button>
+          <button type="button" @click="pendingDelete = null">Отмена</button>
+        </div>
+        <div v-if="!doc" class="empty">
+          <p>Карта не загружена.</p>
+          <button type="button" class="primary" @click="startSample">Открыть пример</button>
+        </div>
+      </div>
+
+      <InspectorPanel
+        ref="inspectorRef"
+        v-if="doc && (inspectorPeople.length || inspectorRelation)"
         :doc="doc"
-        :layout="layout"
-        :selection="selection"
-        @move="onMove"
-        @move-many="onMoveMany"
-        @pick="onPick"
-        @marquee="onMarquee"
+        :people="inspectorPeople"
+        :relation="inspectorRelation"
+        :at="inspectorAt"
+        @patch="patchPerson"
+        @patch-many="patchMany"
+        @relation-patch="patchRelation"
+        @select-relation="(id) => (selection = { cards: [], edges: [id], teams: [] })"
+        @delete-relations="deleteRelationsOnly"
+        @delete="askDelete"
+        @duplicate="duplicateSelection"
+        @unpin="unpin"
+        @add-relation="addLink"
+        @close="clearSelection"
       />
-      <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
-        <span>{{ describeSelection(selection) }}</span>
-        <button type="button" @click="clearSelection">Снять</button>
-      </div>
-      <div v-if="!doc" class="empty">
-        <p>Карта не загружена.</p>
-        <button type="button" class="primary" @click="startSample">Открыть пример</button>
-      </div>
     </section>
+
+    <ContextMenu
+      v-if="ctxMenu"
+      :x="ctxMenu.x"
+      :y="ctxMenu.y"
+      :items="ctxItems"
+      @pick="onCtxPick"
+      @close="ctxMenu = null"
+    />
 
     <ImportDialog
       :open="importOpen"
@@ -419,10 +640,46 @@ button.primary {
   margin-bottom: 4px;
 }
 .stage {
-  position: relative;
+  display: flex;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  gap: 10px;
+}
+.canvas-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.confirm-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: #fff;
+  border: 1px solid rgba(207, 34, 46, 0.45);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(31, 35, 40, 0.16);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.confirm-bar button {
+  font: 11.5px system-ui, sans-serif;
+  padding: 4px 9px;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+.confirm-bar button.danger {
+  background: #cf222e;
+  border-color: #cf222e;
+  color: #fff;
 }
 .selection-bar {
   position: absolute;

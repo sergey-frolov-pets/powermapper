@@ -1,0 +1,633 @@
+<script setup lang="ts">
+/**
+ * Панель свойств (BL-98): карточка со всеми атрибутами, связи, позиция.
+ *
+ * Правки идут черновиком: поле с ошибкой в документ не попадает, остальные
+ * применяются сразу — предпросмотр на холсте живой, история пишет шаги.
+ */
+import { computed, nextTick, ref, watch } from "vue";
+import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
+import { relationsOf, validatePerson } from "@/core/edit/ops";
+
+const props = defineProps<{
+  doc: PowerMapDoc;
+  people: Person[];
+  relation: Relation | null;
+  /** Позиция выбранной карточки на холсте — для блока «положение». */
+  at: { x: number; y: number } | null;
+}>();
+
+const emit = defineEmits<{
+  (e: "patch", id: string, patch: Partial<Person>): void;
+  (e: "patch-many", ids: string[], patch: Partial<Person>): void;
+  (e: "relation-patch", id: string, patch: Partial<Relation>): void;
+  (e: "select-relation", id: string): void;
+  (e: "delete-relations", ids: string[]): void;
+  (e: "delete"): void;
+  (e: "duplicate"): void;
+  (e: "unpin", id: string): void;
+  (e: "new-relation"): void;
+  (e: "add-relation", from: string, to: string, kind: Relation["kind"]): void;
+  (e: "close"): void;
+}>();
+
+const draft = ref<Person | null>(null);
+const dirty = ref(false);
+/** Второй клик по «Удалить» — подтверждение, живёт 3 секунды. */
+const confirmDelete = ref(false);
+const confirmTimer = ref<ReturnType<typeof setTimeout>>();
+
+const single = computed(() => (props.people.length === 1 ? props.people[0] : null));
+const multi = computed(() => props.people.length > 1);
+
+const issues = computed(() =>
+  draft.value ? validatePerson(props.doc, draft.value, single.value?.id) : { errors: {}, warnings: {} },
+);
+const errorCount = computed(() => Object.keys(issues.value.errors).length);
+
+const nameOf = (id: string): string => props.doc.people.find((p) => p.id === id)?.name ?? id;
+const links = computed(() => (single.value ? relationsOf(props.doc, single.value.id) : []));
+/** Ручная позиция есть — предложение «вернуть в раскладку» уместно. */
+const isPinned = computed(() => Boolean(single.value && props.doc.positions[single.value.id]));
+const teams = computed(() => props.doc.teams.map((t) => ({ id: t.id, label: t.label || t.id })));
+
+/** Человек в документе мог смениться извне (undo) — тогда черновик перечитываем. */
+watch(
+  () => [single.value?.id, JSON.stringify(single.value)] as const,
+  ([id, json]) => {
+    if (!id) {
+      draft.value = null;
+      dirty.value = false;
+      return;
+    }
+    const current = draft.value ? JSON.stringify(draft.value) : "";
+    if (!dirty.value || current !== json) {
+      draft.value = single.value ? { ...single.value } : null;
+      dirty.value = false;
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  () => props.people.map((p) => p.id).join(","),
+  () => {
+    confirmDelete.value = false;
+    dirty.value = false;
+  },
+);
+
+const applyTimer = ref<ReturnType<typeof setTimeout>>();
+
+/** Поле без ошибки уходит в документ сразу, но не чаще раза в 150 мс. */
+function set<K extends keyof Person>(key: K, value: Person[K]): void {
+  if (!draft.value) return;
+  draft.value = { ...draft.value, [key]: value };
+  if (issues.value.errors[key as string]) return;
+  dirty.value = true;
+  if (applyTimer.value) clearTimeout(applyTimer.value);
+  applyTimer.value = setTimeout(flushDraft, 150);
+}
+
+function flushDraft(): void {
+  if (applyTimer.value) clearTimeout(applyTimer.value);
+  applyTimer.value = undefined;
+  const person = draft.value;
+  if (!person || !single.value) return;
+  const patch: Partial<Person> = {};
+  const original = single.value as unknown as Record<string, unknown>;
+  const typed = person as unknown as Record<string, unknown>;
+  for (const key of Object.keys(person)) {
+    if (JSON.stringify(typed[key]) !== JSON.stringify(original[key])) {
+      (patch as Record<string, unknown>)[key] = typed[key];
+    }
+  }
+  if (Object.keys(patch).length) emit("patch", single.value.id, patch);
+  dirty.value = false;
+}
+
+function onField(key: keyof Person, event: Event): void {
+  const el = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  const value = el.value;
+  set(key, (value === "" ? undefined : value) as Person[typeof key]);
+}
+
+function onCheck(key: keyof Person, event: Event): void {
+  const el = event.target as HTMLInputElement;
+  set(key, (el.checked ? true : undefined) as Person[typeof key]);
+}
+
+function askDelete(): void {
+  if (!confirmDelete.value) {
+    confirmDelete.value = true;
+    if (confirmTimer.value) clearTimeout(confirmTimer.value);
+    confirmTimer.value = setTimeout(() => (confirmDelete.value = false), 3000);
+    return;
+  }
+  confirmDelete.value = false;
+  emit("delete");
+}
+
+async function focusId(): Promise<void> {
+  await nextTick();
+  const el = document.querySelector<HTMLInputElement>("#insp-id");
+  el?.focus();
+  el?.select();
+}
+
+const newFrom = ref("");
+const newTo = ref("");
+const newKind = ref<Relation["kind"]>("influence");
+
+watch(
+  () => props.people.map((p) => p.id).join(","),
+  () => {
+    newFrom.value = props.people[0]?.id ?? "";
+    newTo.value = "";
+  },
+  { immediate: true },
+);
+
+function addRelation(): void {
+  if (!newFrom.value || !newTo.value) return;
+  emit("add-relation", newFrom.value, newTo.value, newKind.value);
+  newTo.value = "";
+}
+
+defineExpose({ focusId });
+</script>
+
+<template>
+  <aside v-if="draft || relation || multi" class="inspector" @keydown.esc.stop="emit('close')">
+    <header>
+      <h2>
+        {{ !draft && !multi ? "Связь" : multi ? `Выбрано карточек: ${people.length}` : "Карточка" }}
+      </h2>
+      <button type="button" class="icon" title="Закрыть (Esc)" @click="emit('close')">×</button>
+    </header>
+
+    <div v-if="multi" class="bulk">
+      <label>
+        Команда
+        <select @change="(e) => emit('patch-many', people.map((p) => p.id), { team: (e.target as HTMLSelectElement).value || undefined })">
+          <option value="">— без команды —</option>
+          <option v-for="t in teams" :key="t.id" :value="t.id">{{ t.label }}</option>
+        </select>
+      </label>
+      <div class="row">
+        <button type="button" @click="emit('duplicate')">Дублировать</button>
+        <button type="button" class="danger" :class="{ confirm: confirmDelete }" @click="askDelete">
+          {{ confirmDelete ? "Точно удалить?" : "Удалить" }}
+        </button>
+      </div>
+      <p class="hint">Правка полей доступна при выборе одной карточки.</p>
+    </div>
+
+    <template v-if="draft && !multi">
+      <section>
+        <h3>Основное</h3>
+
+        <label class="f" :class="{ bad: issues.errors.id }">
+          <span>id</span>
+          <input id="insp-id" :value="draft.id" @input="onField('id', $event)" />
+          <small v-if="issues.errors.id">{{ issues.errors.id }}</small>
+        </label>
+
+        <label class="f" :class="{ bad: issues.errors.name }">
+          <span>Имя</span>
+          <input :value="draft.name" @input="onField('name', $event)" @keydown.enter="flushDraft" />
+          <small v-if="issues.errors.name">{{ issues.errors.name }}</small>
+          <small v-else-if="issues.warnings.name" class="warn">{{ issues.warnings.name }}</small>
+        </label>
+
+        <label class="f">
+          <span>Должность</span>
+          <input :value="draft.title ?? ''" @input="onField('title', $event)" @keydown.enter="flushDraft" />
+          <small v-if="issues.warnings.title" class="warn">{{ issues.warnings.title }}</small>
+        </label>
+
+        <div class="grid2">
+          <label class="f">
+            <span>Роль</span>
+            <select :value="draft.role ?? ''" @change="onField('role', $event)">
+              <option value="">—</option>
+              <option v-for="v in ['E', 'D', 'A', 'U', 'C']" :key="v" :value="v">{{ v }}</option>
+            </select>
+          </label>
+          <label class="f">
+            <span>Влияние</span>
+            <select :value="draft.influence ?? ''" @change="onField('influence', $event)">
+              <option value="">—</option>
+              <option v-for="v in ['L', 'M', 'S']" :key="v" :value="v">{{ v }}</option>
+            </select>
+          </label>
+          <label class="f">
+            <span>Действие</span>
+            <select :value="draft.action ?? ''" @change="onField('action', $event)">
+              <option value="">—</option>
+              <option v-for="v in ['U', 'S', 'M']" :key="v" :value="v">{{ v }}</option>
+            </select>
+          </label>
+          <label class="f">
+            <span>Отношение</span>
+            <select :value="draft.attitude ?? ''" @change="onField('attitude', $event)">
+              <option value="">—</option>
+              <option v-for="v in ['++', '+', '0', '-', '--']" :key="v" :value="v">{{ v }}</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid2">
+          <label class="f">
+            <span>Пол</span>
+            <select :value="draft.gender ?? ''" @change="onField('gender', $event)">
+              <option value="">—</option>
+              <option value="m">муж</option>
+              <option value="f">жен</option>
+              <option value="?">?</option>
+            </select>
+          </label>
+          <label class="f">
+            <span>Команда</span>
+            <select :value="draft.team ?? ''" @change="onField('team', $event)">
+              <option value="">—</option>
+              <option v-for="t in teams" :key="t.id" :value="t.id">{{ t.label }}</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="f" :class="{ bad: issues.errors.counterpart }">
+          <span>Визави</span>
+          <input
+            :value="draft.counterpart ?? ''"
+            list="people-ids"
+            placeholder="id или имя"
+            @input="onField('counterpart', $event)"
+          />
+          <datalist id="people-ids">
+            <option v-for="p in doc.people" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </datalist>
+          <small v-if="issues.warnings.counterpart" class="warn">{{ issues.warnings.counterpart }}</small>
+        </label>
+      </section>
+
+      <section>
+        <h3>Оформление</h3>
+        <div class="grid2">
+          <label class="f" :class="{ bad: issues.errors.color }">
+            <span>Цвет</span>
+            <span class="color-row">
+              <input
+                type="color"
+                :value="draft.color ?? '#ffffff'"
+                @input="onField('color', $event)"
+              />
+              <input :value="draft.color ?? ''" placeholder="#rrggbb" @input="onField('color', $event)" />
+            </span>
+            <small v-if="issues.errors.color">{{ issues.errors.color }}</small>
+          </label>
+        </div>
+
+        <label class="f" :class="{ bad: issues.errors.photoUrl }">
+          <span>Фото (ссылка)</span>
+          <input :value="draft.photoUrl ?? ''" placeholder="https://…" @input="onField('photoUrl', $event)" />
+          <small v-if="issues.errors.photoUrl">{{ issues.errors.photoUrl }}</small>
+          <small v-else-if="draft.photo" class="warn">Загруженный файл: {{ draft.photo.assetId }}</small>
+        </label>
+
+        <label class="f">
+          <span>Заметки</span>
+          <textarea rows="3" :value="draft.notes ?? ''" @input="onField('notes', $event)" />
+          <small v-if="issues.warnings.notes" class="warn">{{ issues.warnings.notes }}</small>
+        </label>
+      </section>
+
+      <section>
+        <h3>Положение</h3>
+        <div class="pos">
+          <span v-if="at">{{ Math.round(at.x) }}, {{ Math.round(at.y) }}</span>
+          <span v-else class="hint">авто-раскладка</span>
+          <button v-if="draft && at && isPinned" type="button" @click="emit('unpin', draft.id)">
+            Вернуть в раскладку
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h3>Связи ({{ links.length }})</h3>
+        <ul class="links">
+          <li v-for="r in links" :key="r.id">
+            <button type="button" class="link" @click="emit('select-relation', r.id)">
+              <span class="kind">{{ r.kind === "reports" ? "подчинение" : "влияние" }}</span>
+              <span class="dir">{{ r.from === draft.id ? "→" : "←" }} {{ r.from === draft.id ? nameOf(r.to) : nameOf(r.from) }}</span>
+              <span v-if="r.label" class="lbl">{{ r.label }}</span>
+            </button>
+            <button type="button" class="icon" title="Удалить связь" @click="emit('delete-relations', [r.id])">×</button>
+          </li>
+        </ul>
+        <div class="new-link">
+          <select v-model="newFrom">
+            <option v-for="p in doc.people" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </select>
+          <select v-model="newKind">
+            <option value="influence">влияние</option>
+            <option value="reports">подчинение</option>
+          </select>
+          <select v-model="newTo">
+            <option value="">— кому —</option>
+            <option v-for="p in doc.people" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </select>
+          <button type="button" class="primary" :disabled="!newFrom || !newTo" @click="addRelation">+</button>
+        </div>
+      </section>
+
+      <footer>
+        <button type="button" @click="emit('duplicate')">Дублировать</button>
+        <button type="button" class="danger" :class="{ confirm: confirmDelete }" @click="askDelete">
+          {{ confirmDelete ? "Точно удалить?" : "Удалить" }}
+        </button>
+      </footer>
+      <p v-if="errorCount" class="hint bad-hint">Исправьте поля с ошибкой — правка не сохраняется.</p>
+    </template>
+
+      <section v-else-if="relation">
+        <h3>Связь</h3>
+        <label class="f">
+          <span>Откуда → Куда</span>
+          <div class="ends">
+            <select :value="relation.from" @change="emit('relation-patch', relation.id, { from: (($event.target as HTMLSelectElement).value) })">
+              <option v-for="p in doc.people" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+            <span>→</span>
+            <select :value="relation.to" @change="emit('relation-patch', relation.id, { to: (($event.target as HTMLSelectElement).value) })">
+              <option v-for="p in doc.people" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+          </div>
+        </label>
+        <div class="grid2">
+          <label class="f">
+            <span>Тип</span>
+            <select :value="relation.kind" @change="emit('relation-patch', relation.id, { kind: (($event.target as HTMLSelectElement).value) as Relation['kind'] })">
+              <option value="influence">влияние</option>
+              <option value="reports">подчинение</option>
+            </select>
+          </label>
+          <label class="f">
+            <span>Стиль</span>
+            <select :value="relation.style ?? ''" @change="emit('relation-patch', relation.id, { style: ((($event.target as HTMLSelectElement).value) || undefined) as Relation['style'] })">
+              <option value="">по умолчанию</option>
+              <option value="solid">сплошная</option>
+              <option value="dash">пунктир</option>
+              <option value="dot">точки</option>
+              <option value="dashdot">штрих-пунктир</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid2">
+          <label class="f">
+            <span>Подпись</span>
+            <input :value="relation.label ?? ''" @input="emit('relation-patch', relation.id, { label: ((($event.target as HTMLInputElement).value) || undefined) })" />
+          </label>
+          <label class="f">
+            <span>Толщина</span>
+            <input
+              :value="relation.width ?? ''"
+              inputmode="decimal"
+              placeholder="1"
+              @input="emit('relation-patch', relation.id, { width: Number(($event.target as HTMLInputElement).value) || undefined })"
+            />
+          </label>
+        </div>
+        <label class="check">
+          <input
+            type="checkbox"
+            :checked="relation.both === true"
+            @change="emit('relation-patch', relation.id, { both: ($event.target as HTMLInputElement).checked || undefined })"
+          />
+          <span>Стрелка в обе стороны</span>
+        </label>
+        <button type="button" class="danger" @click="emit('delete-relations', [relation.id])">
+          Удалить связь
+        </button>
+      </section>
+
+  </aside>
+</template>
+
+<style scoped>
+.inspector {
+  width: 300px;
+  flex: none;
+  overflow: auto;
+  padding: 12px 14px 20px;
+  background: var(--pm-panel, #fff);
+  border-left: 1px solid var(--pm-card-stroke, #d0d7de);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+h3 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pm-ink-muted, #57606a);
+}
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.f {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.f > span:first-child {
+  color: var(--pm-ink-muted, #57606a);
+  font-size: 11px;
+}
+input,
+select,
+textarea {
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--pm-ink, #1f2328);
+  width: 100%;
+  box-sizing: border-box;
+}
+textarea {
+  resize: vertical;
+}
+.f.bad input,
+.f.bad select {
+  border-color: #cf222e;
+  background: rgba(207, 34, 46, 0.04);
+}
+small {
+  color: #cf222e;
+}
+small.warn {
+  color: #9a6700;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.color-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.color-row input[type="color"] {
+  width: 30px;
+  padding: 0;
+  height: 24px;
+  flex: none;
+}
+.row {
+  display: flex;
+  gap: 6px;
+}
+.row > * {
+  flex: 1;
+}
+button {
+  font: 11.5px system-ui, sans-serif;
+  padding: 5px 9px;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--pm-ink, #1f2328);
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button.primary {
+  background: #1f6feb;
+  border-color: #1f6feb;
+  color: #fff;
+}
+button.danger {
+  border-color: rgba(207, 34, 46, 0.45);
+  color: #cf222e;
+}
+button.danger.confirm {
+  background: #cf222e;
+  border-color: #cf222e;
+  color: #fff;
+}
+button.icon {
+  border: none;
+  background: none;
+  padding: 0 4px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--pm-ink-muted, #57606a);
+}
+.pos {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.links li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.link {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  text-align: left;
+  border-color: transparent;
+  padding: 3px 5px;
+}
+.link:hover,
+.link:focus-visible {
+  border-color: var(--pm-card-stroke, #d0d7de);
+  background: rgba(31, 111, 235, 0.06);
+}
+.kind {
+  color: var(--pm-ink-muted, #57606a);
+  flex: none;
+}
+.dir {
+  font-weight: 500;
+}
+.lbl {
+  color: var(--pm-ink-muted, #57606a);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.new-link {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto;
+  gap: 4px;
+  align-items: center;
+}
+footer {
+  display: flex;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--pm-card-stroke, #d0d7de);
+}
+footer > * {
+  flex: 1;
+}
+.hint {
+  color: var(--pm-ink-muted, #57606a);
+  font-size: 11px;
+  margin: 0;
+}
+.bad-hint {
+  color: #cf222e;
+}
+.ends {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 4px;
+  align-items: center;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.check input {
+  width: auto;
+}
+.bulk {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+</style>
