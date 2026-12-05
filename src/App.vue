@@ -554,8 +554,14 @@ void refreshDocs();
           <button type="button" @click="pendingDelete = null">Отмена</button>
         </div>
         <div v-if="!doc" class="empty">
-          <p>Карта не загружена.</p>
-          <button type="button" class="btn btn-primary" @click="startSample">Открыть пример</button>
+          <div class="empty-card">
+            <p class="empty-title">Карта не загружена</p>
+            <p class="empty-note">Откройте пример или вставьте Mermaid-схему во вкладке импорта.</p>
+            <div class="empty-actions">
+              <button type="button" class="btn btn-primary" @click="startSample">Открыть пример</button>
+              <button type="button" class="btn" @click="importOpen = true">Импорт</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -861,6 +867,7 @@ h1 {
 }
 .canvas-wrap {
   position: relative;
+  container-type: inline-size;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -932,19 +939,36 @@ h1 {
 .empty {
   height: 100%;
   display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: var(--ui-s3);
-  margin: var(--ui-s4);
+  place-items: center;
   padding: var(--ui-s5);
-  border: 1px dashed var(--ui-border-strong);
-  border-radius: var(--ui-r-md);
-  color: var(--ui-ink-2);
   text-align: center;
 }
-.empty p {
+.empty-card {
+  max-width: 340px;
+  display: grid;
+  justify-items: center;
+  gap: var(--ui-s2);
+  padding: var(--ui-s4) var(--ui-s5);
+  border: 1px dashed var(--ui-border-strong);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface-2);
+}
+.empty-title {
   margin: 0;
   font-size: var(--ui-text-md);
+  font-weight: 600;
+  color: var(--ui-ink);
+}
+.empty-note {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-ink-muted);
+  line-height: 1.45;
+}
+.empty-actions {
+  display: flex;
+  gap: var(--ui-s2);
+  margin-top: var(--ui-s1);
 }
 
 /* --- Исходник Mermaid внизу --- */

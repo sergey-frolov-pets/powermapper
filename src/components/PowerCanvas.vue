@@ -687,11 +687,22 @@ button {
 }
 .hint {
   position: absolute;
-  left: 10px;
-  top: 8px;
+  left: 50%;
+  bottom: 52px;
+  transform: translateX(-50%);
   margin: 0;
-  font: 11px system-ui, sans-serif;
-  color: var(--pm-edge, #8c959f);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-surface) 92%, transparent);
+  border: 1px solid var(--ui-border);
+  font: 11px/1.4 system-ui, sans-serif;
+  color: var(--ui-ink-muted);
+  white-space: nowrap;
   pointer-events: none;
+}
+@container (max-width: 760px) {
+  .hint {
+    display: none;
+  }
 }
 </style>
