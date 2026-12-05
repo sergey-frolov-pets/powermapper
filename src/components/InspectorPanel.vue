@@ -31,6 +31,33 @@ const emit = defineEmits<{
   (e: "close"): void;
 }>();
 
+/** Нижний лист на телефоне: свайп вниз закрывает, подложка тоже. */
+const sheetDy = ref(0);
+let swipe: { y: number; id: number; at: number } | null = null;
+const sheetStyle = computed(() =>
+  sheetDy.value ? { transform: `translateY(${sheetDy.value}px)`, transition: "none" } : undefined,
+);
+
+function onGripDown(e: PointerEvent): void {
+  if (e.pointerType === "mouse") return;
+  swipe = { y: e.clientY, id: e.pointerId, at: Date.now() };
+  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+}
+
+function onGripMove(e: PointerEvent): void {
+  if (!swipe || e.pointerId !== swipe.id) return;
+  sheetDy.value = Math.max(0, e.clientY - swipe.y);
+}
+
+function onGripUp(e: PointerEvent): void {
+  if (!swipe || e.pointerId !== swipe.id) return;
+  const dy = sheetDy.value;
+  const fast = Date.now() - swipe.at < 260;
+  swipe = null;
+  sheetDy.value = 0;
+  if (dy > 96 || (fast && dy > 36)) emit("close");
+}
+
 const draft = ref<Person | null>(null);
 const dirty = ref(false);
 /** Второй клик по «Удалить» — подтверждение, живёт 3 секунды. */
@@ -158,7 +185,21 @@ defineExpose({ focusId });
 </script>
 
 <template>
-  <aside v-if="draft || relation || multi" class="inspector" @keydown.esc.stop="emit('close')">
+  <div class="sheet-backdrop" aria-hidden="true" @click="emit('close')" />
+  <aside
+    v-if="draft || relation || multi"
+    class="inspector"
+    :style="sheetStyle"
+    @keydown.esc.stop="emit('close')"
+  >
+    <div
+      class="grip"
+      aria-hidden="true"
+      @pointerdown="onGripDown"
+      @pointermove="onGripMove"
+      @pointerup="onGripUp"
+      @pointercancel="onGripUp"
+    />
     <header>
       <div class="head-main">
         <h2>
@@ -709,6 +750,11 @@ footer > * {
   gap: var(--ui-s2);
 }
 
+.grip,
+.sheet-backdrop {
+  display: none;
+}
+
 /* --- Телефон (≤900 px): панель свойств — нижний лист поверх холста --- */
 @media (max-width: 900px) {
   .inspector {
@@ -718,8 +764,9 @@ footer > * {
     bottom: 0;
     top: auto;
     width: auto;
-    max-height: min(78dvh, 640px);
+    max-height: min(70dvh, 560px);
     z-index: 45;
+    transition: transform 180ms ease;
     padding: 0 calc(var(--ui-s3) + env(safe-area-inset-right)) calc(var(--ui-s4) + env(safe-area-inset-bottom))
       calc(var(--ui-s3) + env(safe-area-inset-left));
     border-radius: var(--ui-r-lg) var(--ui-r-lg) 0 0;
@@ -731,16 +778,31 @@ footer > * {
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
-  /* Ручка-«хват» сверху листа — намекает, что панель выезжает снизу. */
-  .inspector::before {
-    content: "";
+  /* Ручка-«хват» сверху листа: за неё лист тянется вниз и закрывается. */
+  .grip {
+    display: flex;
     flex: none;
-    align-self: center;
+    justify-content: center;
+    align-items: center;
+    height: 24px;
+    margin: -10px 0 -4px;
+    touch-action: none;
+    cursor: grab;
+  }
+  .grip::before {
+    content: "";
     width: 44px;
     height: 4px;
-    margin: 8px 0 2px;
     border-radius: 2px;
     background: var(--ui-border-strong);
+  }
+  /* Подложка: тап мимо листа закрывает его, холст под ней виден, но не ловит касания. */
+  .sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 44;
+    background: rgba(13, 17, 23, 0.28);
   }
   header {
     position: sticky;

@@ -41,6 +41,17 @@ import {
 const doc = shallowRef<PowerMapDoc | null>(null);
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
 const selection = ref<Selection>(emptySelection());
+/**
+ * Панель свойств. На мыши открывается сама при выборе (привычно), на тач-экране —
+ * только вторым тапом, кнопкой «Свойства» или после долгого нажатия-меню.
+ * Иначе нижний лист накрывает холст и перетаскивать нечем.
+ */
+const panelOpen = ref(false);
+const coarsePointer = ref(false);
+const coarseMq = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(pointer: coarse)") : null;
+function syncCoarse(): void {
+  coarsePointer.value = Boolean(coarseMq?.matches);
+}
 const issues = ref<ExtParseError[]>([]);
 const importOpen = ref(false);
 /** Мобильный режим: сайдбар выезжает поверх холста (≤900 px). */
@@ -304,6 +315,36 @@ function onPick(target: Target | null, additive: boolean): void {
   selection.value = additive && target ? toggleTarget(selection.value, target) : setSingle(target);
 }
 
+/** Мышь — панель по выбору; тач — только по явному запросу (иначе лист закрывает холст). */
+watch([selection, coarsePointer], () => {
+  if (isSelectionEmpty(selection.value)) panelOpen.value = false;
+  else if (!coarsePointer.value) panelOpen.value = true;
+});
+
+/** Единственный выделенный объект, у которого есть свойства. */
+const inspectTarget = computed<Target | null>(() => {
+  const s = selection.value;
+  if (s.teams.length || s.cards.length + s.edges.length !== 1) return null;
+  if (s.cards.length === 1) return { kind: "card", id: s.cards[0] };
+  return { kind: "edge", id: s.edges[0] };
+});
+
+function openInspector(): void {
+  if (inspectTarget.value) panelOpen.value = true;
+}
+
+/** Второй тап по выбранному элементу и кнопка «Свойства» приходят сюда. */
+function openInspectorFor(target: Target | null): void {
+  if (!target) return;
+  onPick(target, false);
+  panelOpen.value = true;
+}
+
+function closeInspector(): void {
+  panelOpen.value = false;
+  clearSelection();
+}
+
 function onMarquee(found: Selection, additive: boolean): void {
   selection.value = additive ? mergeSelection(selection.value, found) : found;
 }
@@ -392,7 +433,11 @@ function onKeyDown(e: KeyboardEvent): void {
   shortcuts.handle(e);
 }
 
-onMounted(() => window.addEventListener("keydown", onKeyDown));
+onMounted(() => {
+  window.addEventListener("keydown", onKeyDown);
+  syncCoarse();
+  coarseMq?.addEventListener("change", syncCoarse);
+});
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -414,6 +459,7 @@ watch(
 onBeforeUnmount(() => {
   if (saveTimer) clearTimeout(saveTimer);
   window.removeEventListener("keydown", onKeyDown);
+  coarseMq?.removeEventListener("change", syncCoarse);
 });
 
 async function refreshDocs(): Promise<void> {
@@ -558,6 +604,7 @@ void refreshDocs();
           @move="onMove"
           @move-many="onMoveMany"
           @pick="onPick"
+          @inspect="openInspectorFor"
           @marquee="onMarquee"
           @context="onContext"
           @spot="createAt"
@@ -565,6 +612,9 @@ void refreshDocs();
         />
         <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
           <span>{{ describeSelection(selection) }}</span>
+          <button v-if="inspectTarget" type="button" :class="{ primary: coarsePointer }" @click="openInspector">
+            Свойства
+          </button>
           <button type="button" @click="clearSelection">Снять</button>
         </div>
         <div v-if="pendingDelete" class="confirm-bar">
@@ -588,7 +638,7 @@ void refreshDocs();
 
       <InspectorPanel
         ref="inspectorRef"
-        v-if="doc && (inspectorPeople.length || inspectorRelation)"
+        v-if="doc && panelOpen && (inspectorPeople.length || inspectorRelation)"
         :doc="doc"
         :people="inspectorPeople"
         :relation="inspectorRelation"
@@ -602,7 +652,7 @@ void refreshDocs();
         @duplicate="duplicateSelection"
         @unpin="unpin"
         @add-relation="addLink"
-        @close="clearSelection"
+        @close="closeInspector"
       />
     </section>
 
@@ -963,6 +1013,12 @@ h1 {
 }
 .selection-bar button:hover {
   background: var(--ui-surface-3);
+}
+/* На телефоне «Свойства» — главное действие плашки: панель сама больше не всплывает. */
+.selection-bar button.primary {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: #fff;
 }
 
 /* --- Пустое состояние --- */
