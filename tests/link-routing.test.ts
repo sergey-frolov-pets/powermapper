@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout, type LayoutResult, type LinkPath } from "@/core/layout/layout";
+import { routePatch } from "@/core/edit/ops";
 import type { Rect } from "@/core/layout/ortho";
 
 const DIR = join(__dirname, "fixtures");
@@ -136,5 +137,36 @@ describe("трассировка связей", () => {
     expect(link.shape).toBe("elbow");
     expect(link.points.length).toBeGreaterThan(2);
     expect(badSegments(link, res)).toEqual([]);
+  });
+});
+
+describe("изгиб прямой связи", () => {
+  it("первый изгиб делает из прямой ортогональную ломаную через узел", () => {
+    const doc = loadDoc(FILES[0]);
+    const relation = doc.relations.find((r) => r.kind === "influence") ?? doc.relations[0];
+    const base = computeLayout(doc);
+    const a = base.cards.find((c) => c.id === relation.from)!;
+    const b = base.cards.find((c) => c.id === relation.to)!;
+    const via = [{ x: Math.round(a.x + a.width + 80), y: Math.round((a.y + b.y) / 2) }];
+    const source = {
+      ...doc,
+      relations: doc.relations.map((r) => (r.id === relation.id ? { ...r, line: "straight" as const } : r)),
+    };
+    expect(computeLayout(source).links.find((l) => l.id === relation.id)!.shape).toBe("straight");
+
+    const patch = routePatch(source.relations.find((r) => r.id === relation.id)!, via);
+    expect(patch.line).toBe("elbow");
+    const bumped = {
+      ...source,
+      relations: source.relations.map((r) => (r.id === relation.id ? { ...r, ...patch } : r)),
+    };
+    const link = computeLayout(bumped).links.find((l) => l.id === relation.id)!;
+    expect(link.shape).toBe("elbow");
+    expect(link.points.some((p) => Math.abs(p.x - via[0].x) < 1 && Math.abs(p.y - via[0].y) < 1)).toBe(true);
+    for (let i = 0; i < link.points.length - 1; i += 1) {
+      const dx = Math.abs(link.points[i + 1].x - link.points[i].x);
+      const dy = Math.abs(link.points[i + 1].y - link.points[i].y);
+      expect(dx < 0.6 || dy < 0.6).toBe(true);
+    }
   });
 });

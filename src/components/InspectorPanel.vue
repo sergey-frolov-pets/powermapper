@@ -15,12 +15,16 @@ const props = defineProps<{
   relation: Relation | null;
   /** Позиция выбранной карточки на холсте — для блока «положение». */
   at: { x: number; y: number } | null;
+  /** Выделенный узел связи (индекс в relation.via); null — узел не выбран. */
+  waypoint?: number | null;
 }>();
 
 const emit = defineEmits<{
   (e: "patch", id: string, patch: Partial<Person>): void;
   (e: "patch-many", ids: string[], patch: Partial<Person>): void;
   (e: "relation-patch", id: string, patch: Partial<Relation>): void;
+  (e: "waypoint-pick", index: number): void;
+  (e: "waypoint-remove", index: number): void;
   (e: "select-relation", id: string): void;
   (e: "delete-relations", ids: string[]): void;
   (e: "delete"): void;
@@ -464,6 +468,25 @@ defineExpose({ focusId });
           />
           <span>Стрелка в обе стороны</span>
         </label>
+        <div v-if="relation.via?.length" class="wp-block">
+          <span class="wp-title">Узлы связи: {{ relation.via.length }}</span>
+          <ul class="wp-list">
+            <li v-for="(p, i) in relation.via" :key="i" :class="{ picked: waypoint === i }">
+              <button type="button" class="wp-name" @click="emit('waypoint-pick', i)">
+                Узел {{ i + 1 }} · {{ Math.round(p.x) }}, {{ Math.round(p.y) }}
+              </button>
+              <button type="button" class="wp-del" @click="emit('waypoint-remove', i)">Удалить</button>
+            </li>
+          </ul>
+        </div>
+        <button
+          v-if="waypoint != null"
+          type="button"
+          class="danger"
+          @click="emit('waypoint-remove', waypoint)"
+        >
+          Удалить узел {{ waypoint + 1 }}
+        </button>
         <button type="button" class="danger" @click="emit('delete-relations', [relation.id])">
           Удалить связь
         </button>
@@ -473,6 +496,53 @@ defineExpose({ focusId });
 </template>
 
 <style scoped>
+.wp-block {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 2px;
+}
+.wp-title {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+.wp-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wp-list li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border-radius: 8px;
+  padding: 2px;
+}
+.wp-list li.picked {
+  background: color-mix(in srgb, var(--pm-selection, #0969da) 12%, transparent);
+}
+.wp-name {
+  flex: 1;
+  min-height: 32px;
+  text-align: left;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  background: transparent;
+  cursor: pointer;
+}
+.wp-del {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.wp-list li.picked .wp-name {
+  font-weight: 600;
+}
+
 /* Панель свойств — на токенах обвязки (BL-161), тёмная тема работает вместе с холстом. */
 .inspector {
   width: 288px;

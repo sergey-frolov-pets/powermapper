@@ -126,6 +126,22 @@ export function updateRelation(
   return { ...doc, relations };
 }
 
+/** Тип изгибов связи: точки в мировых координатах. */
+type Waypoints = NonNullable<Relation["via"]>;
+
+/**
+ * Правка маршрута связи после перетаскивания линии.
+ *
+ * «Прямая» не умеет обходить карточки, поэтому первый изгиб переводит её в
+ * «ломаную»: иначе линия режет карточки насквозь. Остальные стили не трогаем —
+ * кривая и ломаная изгибы поддерживают как есть.
+ */
+export function routePatch(relation: Relation, via: Waypoints): Partial<Relation> {
+  const patch: Partial<Relation> = { via: via.length ? via : undefined };
+  if (via.length && relation.line === "straight") patch.line = "elbow";
+  return patch;
+}
+
 function relationId(doc: PowerMapDoc, from: string, to: string, kind: Relation["kind"]): string {
   const base = `${from}-${kind}-${to}`;
   if (!doc.relations.some((r) => r.id === base)) return base;

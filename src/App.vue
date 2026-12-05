@@ -14,6 +14,7 @@ import {
   duplicatePeople,
   removePeople,
   removeRelations,
+  routePatch,
   updatePerson,
   updateRelation,
 } from "@/core/edit/ops";
@@ -46,6 +47,8 @@ const appVersionTitle = `сборка ${__APP_BUILD__.build} · коммит ${_
 
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
 const selection = ref<Selection>(emptySelection());
+/** Выделенный узел связи: связь остаётся выбранной, узел подсвечен в панели. */
+const pickedWaypoint = ref<{ edge: string; index: number } | null>(null);
 /**
  * Панель свойств. На мыши открывается сама при выборе (привычно), на тач-экране —
  * только вторым тапом, кнопкой «Свойства» или после долгого нажатия-меню.
@@ -165,7 +168,8 @@ function onMoveMany(moves: { id: string; x: number; y: number }[]): void {
 
 /** Ручные изгибы связи: пустой массив убирает поле из документа и возвращает авто-роутинг. */
 function onRoute(id: string, via: { x: number; y: number }[]): void {
-  patchRelation(id, { via: via.length ? via : undefined });
+  const relation = doc.value?.relations.find((r) => r.id === id);
+  patchRelation(id, relation ? routePatch(relation, via) : { via: via.length ? via : undefined });
 }
 
 /** Правка документа с записью шага в историю. */
@@ -204,6 +208,14 @@ const inspectorRelation = computed<Relation | null>(() => {
   if (inspectorPeople.value.length) return null;
   if (selection.value.edges.length !== 1) return null;
   return doc.value.relations.find((r) => r.id === selection.value.edges[0]) ?? null;
+});
+
+/** Индекс выбранного узла у открытой связи; null — узел не выбран. */
+const inspectorWaypoint = computed<number | null>(() => {
+  const picked = pickedWaypoint.value;
+  const relation = inspectorRelation.value;
+  if (!picked || !relation || picked.edge !== relation.id) return null;
+  return picked.index < (relation.via?.length ?? 0) ? picked.index : null;
 });
 
 /** Положение единственной выбранной карточки — для блока «Положение». */
@@ -322,7 +334,25 @@ function unpin(id: string): void {
 }
 
 function onPick(target: Target | null, additive: boolean): void {
+  pickedWaypoint.value = null;
   selection.value = additive && target ? toggleTarget(selection.value, target) : setSingle(target);
+}
+
+/** Клик по узлу связи: выделяем связь и сам узел — в панели появляется его блок. */
+function onWaypointPick(edge: string, index: number): void {
+  selection.value = setSingle({ kind: "edge", id: edge });
+  pickedWaypoint.value = { edge, index };
+  panelOpen.value = true;
+}
+
+/** Удаление узла из панели свойств (и двойным кликом по холсту). */
+function onWaypointDelete(edge: string, index: number): void {
+  const relation = doc.value?.relations.find((r) => r.id === edge);
+  if (!relation?.via?.length) return;
+  const via = relation.via.filter((_, i) => i !== index);
+  patchRelation(edge, routePatch(relation, via));
+  const left = pickedWaypoint.value;
+  pickedWaypoint.value = left && left.edge === edge ? (via.length ? { edge, index: Math.min(index, via.length - 1) } : null) : left;
 }
 
 /** Мышь — панель по выбору; тач — только по явному запросу (иначе лист закрывает холст). */
@@ -361,6 +391,7 @@ function onMarquee(found: Selection, additive: boolean): void {
 
 function clearSelection(): void {
   selection.value = emptySelection();
+  pickedWaypoint.value = null;
 }
 
 const ctxMenu = ref<{ x: number; y: number; target: Target | null; point: { x: number; y: number } } | null>(null);
@@ -637,6 +668,8 @@ void refreshDocs();
           @spot="createAt"
           @link="(from, to) => addLink(from, to, 'influence')"
           @route="onRoute"
+          @waypoint="onWaypointPick"
+          @waypoint-remove="onWaypointDelete"
         />
         <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
           <span>{{ describeSelection(selection) }}</span>
@@ -671,9 +704,12 @@ void refreshDocs();
         :people="inspectorPeople"
         :relation="inspectorRelation"
         :at="inspectorAt"
+        :waypoint="inspectorWaypoint"
         @patch="patchPerson"
         @patch-many="patchMany"
         @relation-patch="patchRelation"
+        @waypoint-remove="(i) => inspectorRelation && onWaypointDelete(inspectorRelation.id, i)"
+        @waypoint-pick="(i) => inspectorRelation && onWaypointPick(inspectorRelation.id, i)"
         @select-relation="(id) => (selection = { cards: [], edges: [id], teams: [] })"
         @delete-relations="deleteRelationsOnly"
         @delete="askDelete"
