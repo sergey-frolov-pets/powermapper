@@ -37,6 +37,8 @@ export const relationSchema = z
     label: z.string().optional(),
     width: z.number().positive().optional(),
     both: z.boolean().optional(),
+    /** Стиль линии: прямая, ортогональная ломаная или кривая. Пусто — по типу связи. */
+    line: z.enum(["straight", "elbow", "curve"]).optional(),
     /** Ручные изгибы связи: мировые координаты опорных точек. Пусто — авто-роутинг. */
     via: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
   })

@@ -419,6 +419,18 @@ defineExpose({ focusId });
             </select>
           </label>
           <label class="f">
+            <span>Линия</span>
+            <select
+              :value="relation.line ?? ''"
+              @change="emit('relation-patch', relation.id, { line: ((($event.target as HTMLSelectElement).value) || undefined) as Relation['line'] })"
+            >
+              <option value="">по типу связи</option>
+              <option value="straight">прямая</option>
+              <option value="elbow">ломаная</option>
+              <option value="curve">кривая</option>
+            </select>
+          </label>
+          <label class="f">
             <span>Стиль</span>
             <select :value="relation.style ?? ''" @change="emit('relation-patch', relation.id, { style: ((($event.target as HTMLSelectElement).value) || undefined) as Relation['style'] })">
               <option value="">по умолчанию</option>

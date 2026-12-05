@@ -7,6 +7,8 @@ import {
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import type { Theme } from "@/core/theme";
 import { orthogonalRoute, polylineMidpoint, polylinePath } from "./route";
+import { borderPoint, geometryPath, linkGeometry, linkShape, type LinkShape } from "./link";
+import { inflate, type Rect as ObstacleRect } from "./ortho";
 
 export const CARD_MIN_W = 184;
 export const CARD_MAX_W = 340;
@@ -71,6 +73,11 @@ export interface InfluencePath {
   points: Point[];
 }
 
+/** Связь с готовой геометрией: надмножество InfluencePath плюс стиль линии. */
+export interface LinkPath extends InfluencePath {
+  shape: LinkShape;
+}
+
 export interface TeamFrame {
   id: string;
   label: string;
@@ -93,6 +100,10 @@ export interface RenderedEdge {
   to?: Point;
   /** Ручные изгибы, если заданы: по ним рисуем предпросмотр при драге карточки. */
   via?: Point[];
+  /** Карточки-концы: по ним предпросмотр находит, что именно движется. */
+  fromId?: string;
+  toId?: string;
+  shape?: LinkShape;
 }
 
 export interface LayoutResult {
@@ -101,6 +112,11 @@ export interface LayoutResult {
   height: number;
   elbows: ReportingElbow[];
   influences: InfluencePath[];
+  /** Все связи документа с готовой геометрией (три стиля линии). */
+  links: LinkPath[];
+  /** Препятствия трассировки: карточки и подписи, уже с зазором. */
+  obstacles: ObstacleRect[];
+  viaObstacles: ObstacleRect[];
   frames: TeamFrame[];
   /** Левый верхний угол содержимого: рамка команды может уходить в минус, viewBox начинается с него. */
   origin: { x: number; y: number };
@@ -129,93 +145,83 @@ export function linkDashed(doc: PowerMapDoc, name: string | undefined): boolean 
   return style ? style.style !== "solid" : false;
 }
 
-function borderPoint(card: PlacedCard, toward: Point): Point {
-  const cx = card.x + card.width / 2;
-  const cy = card.y + card.height / 2;
-  const dx = toward.x - cx;
-  const dy = toward.y - cy;
-  if (dx === 0 && dy === 0) return { x: cx, y: cy };
-  const scale = Math.min(
-    Math.abs(dx) < 1e-6 ? Infinity : card.width / 2 / Math.abs(dx),
-    Math.abs(dy) < 1e-6 ? Infinity : card.height / 2 / Math.abs(dy),
+/** Зазор между связью и карточкой (и подписью). */
+export const LINK_GAP = 12;
+
+/** Зазор для трассы через ручные изгибы: они стоят вплотную к кромке карточки. */
+const VIA_GAP = 2;
+
+/** Препятствия трассировки: карточки с зазором и подписи рамок команд. */
+export function linkObstacles(
+  cards: PlacedCard[],
+  frames: TeamFrame[],
+  gap = LINK_GAP,
+): ObstacleRect[] {
+  const out: ObstacleRect[] = cards.map((c) =>
+    inflate({ x: c.x, y: c.y, width: c.width, height: c.height }, gap),
   );
-  return { x: cx + dx * scale, y: cy + dy * scale };
+  for (const f of frames) {
+    // Подпись рамки стоит над её верхней кромкой (см. renderFrames: x+12, y-6).
+    const label: ObstacleRect = {
+      x: f.x + 10,
+      y: f.y - 24,
+      width: textWidth(f.label, 12) + 4,
+      height: 20,
+    };
+    out.push(inflate(label, 4));
+  }
+  return out;
 }
 
-/** Кривая влияния: дуга в одну сторону; у соседних карточек — обход снизу, чтобы не было петли. */
-function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Relation, theme?: Theme): InfluencePath {
-  const ca = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
-  const cb = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
-  const via = r.via ?? [];
-  // Кромки карточек смотрим на первую/последнюю опорную точку, а не на центр пары.
-  let start = borderPoint(from, via.length ? via[0] : cb);
-  let end = borderPoint(to, via.length ? via[via.length - 1] : ca);
-
-  if (via.length) {
-    // Ручные изгибы отключают авто-кривую: ведём ортогональную ломаную через точки.
-    const points = orthogonalRoute([start, ...via, end]);
-    const mid = polylineMidpoint(points);
-    return {
-      id: r.id,
-      relation: r,
-      d: polylinePath(points),
-      from: start,
-      to: end,
-      mid: { x: round(mid.x), y: round(mid.y - 12) },
-      color: linkColor(doc, r.linkType, theme),
-      dashed: linkDashed(doc, r.linkType),
-      both: r.both === true,
-      points,
-    };
-  }
-
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const len = Math.hypot(dx, dy) || 1;
-  let c1: Point;
-  let c2: Point;
-
-  const sameRow = Math.abs(dy) < 40;
-  if (len < 90 && sameRow) {
-    const below = Math.max(from.y + from.height, to.y + to.height) + 26;
-    start = { x: from.x + from.width / 2, y: from.y + from.height };
-    end = { x: to.x + to.width / 2, y: to.y + to.height };
-    c1 = { x: start.x, y: below };
-    c2 = { x: end.x, y: below };
-  } else {
-    const nx = -dy / len;
-    const ny = dx / len;
-    const bend = Math.max(18, Math.min(64, len * 0.22));
-    c1 = { x: start.x + dx * 0.25 + nx * bend, y: start.y + dy * 0.25 + ny * bend };
-    c2 = { x: start.x + dx * 0.75 + nx * bend, y: start.y + dy * 0.75 + ny * bend };
-  }
-
-  const bez = (t: number) => {
-    const u = 1 - t;
-    return {
-      x: u * u * u * start.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * end.x,
-      y: u * u * u * start.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * end.y,
-    };
-  };
-  const mid = bez(0.5);
-  const normal = { x: -dy / len, y: dx / len };
-  const points: Point[] = [];
-  for (let i = 0; i <= 16; i += 1) points.push(bez(i / 16));
-  const d = `M ${round(start.x)} ${round(start.y)} C ${round(c1.x)} ${round(c1.y)}, ${round(c2.x)} ${round(c2.y)}, ${round(end.x)} ${round(end.y)}`;
+/**
+ * Геометрия одной связи: стиль линии (прямая/ломаная/кривая), скользящие порты
+ * по периметру карточек, обязательные ручные изгибы.
+ */
+export function buildLinkPath(
+  doc: PowerMapDoc,
+  cards: Map<string, PlacedCard>,
+  relation: Relation,
+  obstacles: readonly ObstacleRect[],
+  theme?: Theme,
+  viaObstacles?: readonly ObstacleRect[],
+): LinkPath | null {
+  const from = cards.get(relation.from);
+  const to = cards.get(relation.to);
+  if (!from || !to || relation.from === relation.to) return null;
+  const shape = linkShape(relation);
+  const geometry = linkGeometry({
+    from,
+    to,
+    shape,
+    via: relation.via ?? [],
+    obstacles,
+    viaObstacles,
+    gap: LINK_GAP,
+  });
+  const points = geometry.points;
+  const anchor = points[Math.floor((points.length - 1) / 2)] ?? points[0];
+  const color =
+    relation.kind === "reports"
+      ? theme?.edge ?? "#6e7781"
+      : linkColor(doc, relation.linkType, theme);
+  const dashed =
+    relation.kind === "reports"
+      ? relation.style !== undefined && relation.style !== "solid"
+      : linkDashed(doc, relation.linkType);
   return {
-    id: r.id,
-    relation: r,
-    d,
-    from: start,
-    to: end,
-    mid: { x: round(mid.x + normal.x * 10), y: round(mid.y + normal.y * 10) },
-    color: linkColor(doc, r.linkType, theme),
-    dashed: linkDashed(doc, r.linkType),
-    both: r.both === true,
+    id: relation.id,
+    relation,
+    shape,
+    d: geometryPath(geometry, shape),
+    from: geometry.from,
+    to: geometry.to,
+    mid: { x: round(anchor.x), y: round(anchor.y - 12) },
+    color,
+    dashed,
+    both: relation.both === true,
     points,
   };
 }
-
 /** Ломаная ортогонального ребра подчинения — та же геометрия, что в SVG-пути. */
 export function elbowPolyline(e: ReportingElbow): Point[] {
   if (e.midX !== undefined) {
@@ -251,57 +257,61 @@ export function elbowPath(
   return `M ${x1} ${y1} V ${midY} H ${x2} V ${y2}`;
 }
 
-/** Рёбра подчинения с id и стилем: один источник для холста и SVG-рендера. */
+/**
+ * Рёбра подчинения по переданному документу: берём связи из `doc`, а места
+ * карточек — из готовой раскладки. Нужно для предпросмотра, где документ
+ * отличается от того, по которому считалась раскладка.
+ */
 export function reportEdges(doc: PowerMapDoc, layout: LayoutResult): RenderedEdge[] {
-  const idByPair = new Map<string, string>();
-  for (const r of doc.relations) {
-    if (r.kind === "reports") idByPair.set(`${r.from}\u0000${r.to}`, r.id);
+  const cards = new Map(layout.cards.map((c) => [c.id, c]));
+  const out: RenderedEdge[] = [];
+  for (const relation of doc.relations) {
+    if (relation.kind !== "reports") continue;
+    const link = buildLinkPath(
+      doc,
+      cards,
+      relation,
+      layout.obstacles,
+      undefined,
+      layout.viaObstacles,
+    );
+    if (!link) continue;
+    out.push({
+      id: link.id,
+      d: link.d,
+      points: link.points,
+      dashed: link.dashed,
+      from: link.from,
+      to: link.to,
+      ...(relation.via?.length ? { via: relation.via } : {}),
+      fromId: relation.from,
+      toId: relation.to,
+      shape: link.shape,
+    });
   }
-  return layout.elbows.map((e, index) => {
-    const key = `${e.from ?? ""}\u0000${e.to ?? ""}`;
-    const id = idByPair.get(key) ?? `reports:${e.from ?? index}>${e.to ?? index}`;
-    const relation = doc.relations.find((r) => r.id === id);
-    const style = relation?.style ?? "solid";
-    const via = relation?.via ?? [];
-    if (via.length) {
-      // Ручные изгибы: концы смотрим на крайние опорные точки, путь — ортогональный.
-      const from = e.from ? layout.cards.find((c) => c.id === e.from) : undefined;
-      const to = e.to ? layout.cards.find((c) => c.id === e.to) : undefined;
-      const start = from ? borderPoint(from, via[0]) : { x: e.x1, y: e.y1 };
-      const end = to ? borderPoint(to, via[via.length - 1]) : { x: e.x2, y: e.y2 };
-      const points = orthogonalRoute([start, ...via, end]);
-      return {
-        id,
-        d: polylinePath(points),
-        points,
-        dashed: style !== "solid",
-        from: start,
-        to: end,
-        via,
-      };
-    }
-    return {
-      id,
-      d: elbowPath(e.x1, e.y1, e.x2, e.y2, e.midY, e.midX),
-      points: elbowPolyline(e),
-      dashed: style !== "solid",
-      from: { x: e.x1, y: e.y1 },
-      to: { x: e.x2, y: e.y2 },
-    };
-  });
+  return out;
 }
 
 /** Пересчёт одной кривой влияния по текущим позициям — для предпросмотра драга изгиба. */
+/** Пересчёт геометрии одной связи по текущему документу — для предпросмотра драга. */
+export function computeLink(
+  doc: PowerMapDoc,
+  layout: LayoutResult,
+  relation: Relation,
+  theme?: Theme,
+): LinkPath | null {
+  const cards = new Map(layout.cards.map((c) => [c.id, c]));
+  return buildLinkPath(doc, cards, relation, layout.obstacles, theme, layout.viaObstacles);
+}
+
+/** Старое имя для кривых влияния: оставлено для совместимости вызовов. */
 export function computeInfluence(
   doc: PowerMapDoc,
   layout: LayoutResult,
   relation: Relation,
   theme?: Theme,
-): InfluencePath | null {
-  const from = layout.cards.find((c) => c.id === relation.from);
-  const to = layout.cards.find((c) => c.id === relation.to);
-  if (!from || !to) return null;
-  return influencePath(doc, from, to, relation, theme);
+): LinkPath | null {
+  return computeLink(doc, layout, relation, theme);
 }
 
 export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
@@ -361,14 +371,15 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
   );
 
   const byId = new Map(placedCards.map((c) => [c.id, c]));
-  const influences: InfluencePath[] = [];
+  const obstacles = linkObstacles(placedCards, frames);
+  const viaObstacles = linkObstacles(placedCards, frames, VIA_GAP);
+  const links: LinkPath[] = [];
   for (const r of doc.relations) {
-    if (r.kind !== "influence") continue;
-    const from = byId.get(r.from);
-    const to = byId.get(r.to);
-    if (!from || !to) continue;
-    influences.push(influencePath(doc, from, to, r, theme));
+    const link = buildLinkPath(doc, byId, r, obstacles, theme, viaObstacles);
+    if (link) links.push(link);
   }
+  // Таблица коммуникаций и старые потребители смотрят на связи влияния.
+  const influences = links.filter((l) => l.relation.kind === "influence");
 
   const maxX = placedCards.concat(frames as never).reduce((m, c) => Math.max(m, c.x + c.width), 0);
   const maxY = placedCards.concat(frames as never).reduce((m, c) => Math.max(m, c.y + c.height), 0);
@@ -379,6 +390,9 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
     height: maxY - minY,
     elbows,
     influences,
+    links,
+    obstacles,
+    viaObstacles,
     frames,
     origin: { x: minX, y: minY },
   };

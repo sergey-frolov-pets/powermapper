@@ -195,6 +195,8 @@ describe("ручные изгибы связи", () => {
     };
     const path = computeLayout(withVia).influences.find((p) => p.id === relation.id)!;
     expect(path.points.length).toBeGreaterThan(2);
-    expect(path.d).not.toContain("C ");
+    // Кривая с изгибами — сплайн через опорные точки, а не дуга по умолчанию.
+    expect(path.d).toContain("C ");
+    expect(path.d).toContain("500");
   });
 });
