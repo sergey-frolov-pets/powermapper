@@ -859,6 +859,7 @@ h1 {
 
 /* --- Сцена: холст и боковая панель свойств --- */
 .stage {
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -997,5 +998,35 @@ h1 {
   font-family: var(--ui-font-mono);
   font-size: var(--ui-text-xs);
   line-height: 1.55;
+}
+
+/* --- Адаптив обвязки (остаток BL-161) ---
+   Тесно становится раньше, чем «мобильно»: сайдбар уже, инспектор — поверх холста. */
+@media (max-width: 1280px) {
+  .app {
+    grid-template-columns: 244px 1fr;
+    gap: var(--ui-s2);
+    padding: var(--ui-s2);
+  }
+}
+@media (max-width: 1100px) {
+  .app {
+    grid-template-columns: 224px 1fr;
+  }
+  /* Три кнопки в ряд перестают влезать в узкий сайдбар — пусть переносятся по ширине текста. */
+  .actions {
+    flex-wrap: wrap;
+  }
+  .actions .btn {
+    flex: 0 1 auto;
+  }
+  /* Инспектор — выезжающая панель над холстом: холст не сжимается до нечитаемого. */
+  .stage > .inspector {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(320px, calc(100% - var(--ui-s2)));
+    z-index: 30;
+    box-shadow: var(--ui-shadow-2);
+  }
 }
 </style>

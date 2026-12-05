@@ -160,9 +160,18 @@ defineExpose({ focusId });
 <template>
   <aside v-if="draft || relation || multi" class="inspector" @keydown.esc.stop="emit('close')">
     <header>
-      <h2>
-        {{ !draft && !multi ? "Связь" : multi ? `Выбрано карточек: ${people.length}` : "Карточка" }}
-      </h2>
+      <div class="head-main">
+        <h2>
+          {{ !draft && !multi ? "Связь" : multi ? `Выбрано карточек: ${people.length}` : "Карточка" }}
+        </h2>
+        <p v-if="draft && !multi" class="head-sub">
+          <span v-if="at" class="pos-val">x {{ Math.round(at.x) }} · y {{ Math.round(at.y) }}</span>
+          <span v-else class="hint">авто-раскладка</span>
+          <button v-if="at && isPinned" type="button" class="mini" @click="emit('unpin', draft.id)">
+            В раскладку
+          </button>
+        </p>
+      </div>
       <button type="button" class="icon" title="Закрыть (Esc)" @click="emit('close')">×</button>
     </header>
 
@@ -185,7 +194,7 @@ defineExpose({ focusId });
 
     <template v-if="draft && !multi">
       <section>
-        <h3>Основное</h3>
+        <h3>Карточка</h3>
 
         <label class="f" :class="{ bad: issues.errors.id }">
           <span>id</span>
@@ -205,6 +214,10 @@ defineExpose({ focusId });
           <input :value="draft.title ?? ''" @input="onField('title', $event)" @keydown.enter="flushDraft" />
           <small v-if="issues.warnings.title" class="warn">{{ issues.warnings.title }}</small>
         </label>
+      </section>
+
+      <section>
+        <h3>Круг</h3>
 
         <div class="grid2">
           <label class="f">
@@ -236,6 +249,10 @@ defineExpose({ focusId });
             </select>
           </label>
         </div>
+      </section>
+
+      <section>
+        <h3>Принадлежность</h3>
 
         <div class="grid2">
           <label class="f">
@@ -273,20 +290,19 @@ defineExpose({ focusId });
 
       <section>
         <h3>Оформление</h3>
-        <div class="grid2">
-          <label class="f" :class="{ bad: issues.errors.color }">
-            <span>Цвет</span>
-            <span class="color-row">
-              <input
-                type="color"
-                :value="draft.color ?? '#ffffff'"
-                @input="onField('color', $event)"
-              />
-              <input :value="draft.color ?? ''" placeholder="#rrggbb" @input="onField('color', $event)" />
-            </span>
-            <small v-if="issues.errors.color">{{ issues.errors.color }}</small>
-          </label>
-        </div>
+
+        <label class="f" :class="{ bad: issues.errors.color }">
+          <span>Цвет</span>
+          <span class="color-row">
+            <input
+              type="color"
+              :value="draft.color ?? '#ffffff'"
+              @input="onField('color', $event)"
+            />
+            <input :value="draft.color ?? ''" placeholder="#rrggbb" @input="onField('color', $event)" />
+          </span>
+          <small v-if="issues.errors.color">{{ issues.errors.color }}</small>
+        </label>
 
         <label class="f" :class="{ bad: issues.errors.photoUrl }">
           <span>Фото (ссылка)</span>
@@ -303,27 +319,16 @@ defineExpose({ focusId });
       </section>
 
       <section>
-        <h3>Положение</h3>
-        <div class="pos">
-          <span v-if="at">{{ Math.round(at.x) }}, {{ Math.round(at.y) }}</span>
-          <span v-else class="hint">авто-раскладка</span>
-          <button v-if="draft && at && isPinned" type="button" @click="emit('unpin', draft.id)">
-            Вернуть в раскладку
-          </button>
-        </div>
-      </section>
-
-      <section>
         <h3>Связи ({{ links.length }})</h3>
         <ul class="links">
-          <li v-for="r in links" :key="r.id">
-            <button type="button" class="link" @click="emit('select-relation', r.id)">
-              <span class="kind">{{ r.kind === "reports" ? "подчинение" : "влияние" }}</span>
+          <li v-for="r in links" :key="r.id" class="chip">
+            <button type="button" class="link" :title="r.label || undefined" @click="emit('select-relation', r.id)">
               <span class="dir">{{ r.from === draft.id ? "→" : "←" }} {{ r.from === draft.id ? nameOf(r.to) : nameOf(r.from) }}</span>
-              <span v-if="r.label" class="lbl">{{ r.label }}</span>
+              <span class="kind">{{ r.kind === "reports" ? "подч." : "влияние" }}</span>
             </button>
-            <button type="button" class="icon" title="Удалить связь" @click="emit('delete-relations', [r.id])">×</button>
+            <button type="button" class="icon chip-x" title="Удалить связь" @click.stop="emit('delete-relations', [r.id])">×</button>
           </li>
+          <li v-if="!links.length" class="chip-empty">связей нет</li>
         </ul>
         <div class="new-link">
           <select v-model="newFrom">
@@ -417,7 +422,8 @@ defineExpose({ focusId });
 <style scoped>
 /* Панель свойств — на токенах обвязки (BL-161), тёмная тема работает вместе с холстом. */
 .inspector {
-  width: 300px;
+  width: 288px;
+  min-width: 0;
   flex: none;
   overflow: auto;
   padding: var(--ui-s3) var(--ui-s3) var(--ui-s5);
@@ -433,11 +439,35 @@ defineExpose({ focusId });
 }
 header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--ui-s2);
   padding-bottom: var(--ui-s2);
   border-bottom: 1px solid var(--ui-border);
+}
+.head-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.head-sub {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-s1);
+  font-size: var(--ui-text-xs);
+  color: var(--ui-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+button.mini {
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border-color: var(--ui-border);
+  background: var(--ui-surface-2);
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-xs);
 }
 h2 {
   margin: 0;
@@ -573,52 +603,67 @@ button.icon:hover {
   color: var(--ui-ink);
   background: none;
 }
-.pos {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
-}
 .links {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.links li {
-  display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: var(--ui-s1);
 }
+.links li.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface-2);
+  overflow: hidden;
+}
+.links li.chip:hover,
+.links li.chip:focus-within {
+  border-color: var(--ui-border-strong);
+  background: var(--ui-accent-soft);
+}
 .link {
-  flex: 1;
-  display: flex;
-  gap: 6px;
-  text-align: left;
-  border-color: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  border: none;
+  border-radius: 0;
   background: transparent;
-  padding: 2px 5px;
+  padding: 1px 4px 1px 9px;
+  text-align: left;
 }
 .link:hover,
 .link:focus-visible {
-  border-color: var(--ui-border);
-  background: var(--ui-accent-soft);
+  border: none;
+  background: none;
+}
+button.icon.chip-x {
+  flex: none;
+  padding: 0 7px 0 2px;
+  color: var(--ui-ink-3);
+}
+button.icon.chip-x:hover {
+  color: var(--ui-danger);
 }
 .kind {
   color: var(--ui-ink-3);
+  font-size: var(--ui-text-xs);
   flex: none;
 }
 .dir {
   font-weight: 500;
-}
-.lbl {
-  color: var(--ui-ink-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.chip-empty {
+  color: var(--ui-ink-3);
+  font-size: var(--ui-text-xs);
+  padding: 2px 0;
 }
 .new-link {
   display: grid;
