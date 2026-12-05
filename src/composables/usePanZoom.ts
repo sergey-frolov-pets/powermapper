@@ -54,7 +54,13 @@ export function usePanZoom(initial: PanZoomState = { scale: 1, tx: 24, ty: 24 })
     panning = false;
   }
 
-  function fit(viewWidth: number, viewHeight: number, contentWidth: number, contentHeight: number): void {
+  function fit(
+    viewWidth: number,
+    viewHeight: number,
+    contentWidth: number,
+    contentHeight: number,
+    origin: { x: number; y: number } = { x: 0, y: 0 },
+  ): void {
     if (contentWidth <= 0 || contentHeight <= 0) return;
     const pad = 48;
     const s = Math.min(
@@ -62,8 +68,9 @@ export function usePanZoom(initial: PanZoomState = { scale: 1, tx: 24, ty: 24 })
       Math.max(MIN, Math.min((viewWidth - pad * 2) / contentWidth, (viewHeight - pad * 2) / contentHeight)),
     );
     scale.value = s;
-    tx.value = (viewWidth - contentWidth * s) / 2;
-    ty.value = (viewHeight - contentHeight * s) / 2;
+    // Содержимое может начинаться с отрицательных координат — компенсируем origin.
+    tx.value = (viewWidth - contentWidth * s) / 2 - origin.x * s;
+    ty.value = (viewHeight - contentHeight * s) / 2 - origin.y * s;
   }
 
   function reset(): void {

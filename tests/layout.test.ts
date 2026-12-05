@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
-import { computeLayout, measureCard, withPinned } from "@/core/layout/layout";
+import { withUnpinned, computeLayout, measureCard, withPinned } from "@/core/layout/layout";
 
 const DIR = join(__dirname, "fixtures");
 const fixtureFiles = readdirSync(DIR).filter((f) => f.endsWith(".powermap")).sort();
@@ -105,9 +105,9 @@ describe("computeLayout", () => {
     const moved = withPinned(doc, "sales", 500, 40);
     const layout = computeLayout(moved);
     const card = layout.cards.find((c) => c.id === "sales")!;
-    // Координаты пина сохраняются относительно карты: сдвиг нормализации общий для всех.
-    expect(card.x).toBe(500 + layout.offset.x);
-    expect(card.y).toBe(40 + layout.offset.y);
+    // Карточки не сдвигаются: пин лежит ровно там, куда его поставили.
+    expect(card.x).toBe(500);
+    expect(card.y).toBe(40);
     expect(card.pinned).toBe(true);
   });
 
@@ -134,5 +134,19 @@ describe("computeLayout", () => {
     const ms = performance.now() - t0;
     expect(layout.cards).toHaveLength(60);
     expect(ms).toBeLessThan(300);
+  });
+
+  it("снятие закрепления возвращает карточку к авто-раскладке", () => {
+    const auto = computeLayout(doc).cards.find((c) => c.id === "sales")!;
+    const moved = withPinned(doc, "sales", 900, 500);
+    const shifted = computeLayout(moved);
+    const movedCard = shifted.cards.find((c) => c.id === "sales")!;
+    expect(movedCard.x).not.toBe(auto.x);
+
+    const back = computeLayout(withUnpinned(moved, "sales"));
+    const backCard = back.cards.find((c) => c.id === "sales")!;
+    expect(backCard.x).toBe(auto.x);
+    expect(backCard.y).toBe(auto.y);
+    expect("sales" in withUnpinned(moved, "sales").positions).toBe(false);
   });
 });

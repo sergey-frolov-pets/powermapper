@@ -6,6 +6,8 @@
 export interface MinimapInput {
   layoutWidth: number;
   layoutHeight: number;
+  /** Левый верхний угол содержимого: может быть отрицательным (рамка команды). */
+  origin?: { x: number; y: number };
   /** Ширина обзора в пикселях. */
   width: number;
   scale: number;
@@ -26,8 +28,10 @@ export function minimapBox(input: MinimapInput): MinimapBox {
   const k = input.width / Math.max(1, input.layoutWidth);
   const height = Math.max(24, input.layoutHeight * k);
   const s = input.scale > 0 ? input.scale : 1;
-  const left = -input.tx / s;
-  const top = -input.ty / s;
+  const ox = input.origin?.x ?? 0;
+  const oy = input.origin?.y ?? 0;
+  const left = -input.tx / s - ox;
+  const top = -input.ty / s - oy;
   const x0 = Math.max(0, Math.min(input.layoutWidth, left));
   const y0 = Math.max(0, Math.min(input.layoutHeight, top));
   const x1 = Math.max(0, Math.min(input.layoutWidth, left + input.viewWidth / s));

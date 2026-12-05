@@ -84,8 +84,8 @@ function renderStyle(theme: Theme): string {
   ].join("");
 }
 
-function renderBackground(theme: Theme, width: number, height: number): string {
-  return `<rect class="background" x="0" y="0" width="${n(width)}" height="${n(height)}" fill="${theme.surface}"/>`;
+function renderBackground(theme: Theme, x: number, y: number, width: number, height: number): string {
+  return `<rect class="background" x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" fill="${theme.surface}"/>`;
 }
 
 export function renderFrames(layout: LayoutResult, theme: Theme, selection?: Selection): string {
@@ -249,12 +249,16 @@ export function renderParts(
   const selection = options.selection;
   const padding = options.padding ?? 0;
   const comms = buildComms(doc, layout);
+  const origin = layout.origin ?? { x: 0, y: 0 };
   const width = Math.max(layout.width, comms?.width ?? 0) + padding * 2;
   const height = layout.height + (comms ? COMMS_GAP + comms.height : 0) + padding * 2;
   return {
     defs: renderDefs(),
     style: renderStyle(theme),
-    background: options.background === false ? "" : renderBackground(theme, width, height),
+    background:
+      options.background === false
+        ? ""
+        : renderBackground(theme, origin.x - padding, origin.y - padding, width, height),
     frames: renderFrames(layout, theme, selection),
     edges: renderEdges(doc, layout, theme, selection),
     cards: renderCards(layout, theme, selection),
@@ -271,18 +275,21 @@ export function renderSvg(
   const padding = options.padding ?? 0;
   const parts = renderParts(doc, layout, options);
   const comms = buildComms(doc, layout);
+  const origin = layout.origin ?? { x: 0, y: 0 };
   const width = Math.max(layout.width, comms?.width ?? 0) + padding * 2;
   const height = layout.height + (comms ? COMMS_GAP + comms.height : 0) + padding * 2;
   const table = parts.comms
-    ? `<g transform="translate(0 ${n(layout.height + COMMS_GAP)})">${parts.comms}</g>`
+    ? `<g transform="translate(0 ${n(origin.y + layout.height + COMMS_GAP)})">${parts.comms}</g>`
     : "";
   const content = [parts.frames, parts.edges, parts.cards, table].join("");
+  const viewBox = `${n(origin.x - padding)} ${n(origin.y - padding)} ${n(width)} ${n(height)}`;
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(width)}" height="${n(height)}" viewBox="0 0 ${n(width)} ${n(height)}" data-theme="${theme.name}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(width)}" height="${n(height)}" viewBox="${viewBox}" data-theme="${theme.name}">`,
     parts.defs,
     parts.style,
     parts.background,
-    padding > 0 ? `<g transform="translate(${n(padding)} ${n(padding)})">${content}</g>` : content,
+    content,
     "</svg>",
   ].join("");
 }
+

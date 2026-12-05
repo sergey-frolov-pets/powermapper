@@ -96,8 +96,8 @@ export interface LayoutResult {
   elbows: ReportingElbow[];
   influences: InfluencePath[];
   frames: TeamFrame[];
-  /** Сдвиг нормализации: на столько карта сдвинута, чтобы рамки команд не обрезались. */
-  offset: { x: number; y: number };
+  /** Левый верхний угол содержимого: рамка команды может уходить в минус, viewBox начинается с него. */
+  origin: { x: number; y: number };
 }
 
 const DEFAULT_LINK_COLORS: Record<string, string> = {
@@ -277,28 +277,17 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
 
   const frames = computeTeamFrames(doc, cards, theme);
 
-  // Рамка команды выходит за карточку вверх и влево (отступ + заголовок).
-  // Сдвигаем всю карту в положительные координаты, иначе холст обрежет рамку.
+  // Рамка команды выходит вверх и влево за карточку (отступ + заголовок), поэтому
+  // содержимое может начинаться с отрицательных координат. Карточки не двигаем —
+  // иначе перетаскивание теряет точность; холст и экспорт начинаются с origin.
   const minX = Math.min(0, ...cards.map((c) => c.x), ...frames.map((f) => f.x));
   const minY = Math.min(0, ...cards.map((c) => c.y), ...frames.map((f) => f.y));
-  const dx = minX < 0 ? -minX : 0;
-  const dy = minY < 0 ? -minY : 0;
-  if (dx > 0 || dy > 0) {
-    for (const c of cards) {
-      c.x += dx;
-      c.y += dy;
-    }
-    for (const f of frames) {
-      f.x += dx;
-      f.y += dy;
-    }
-  }
 
   const elbows = reportingElbowRoutes(
     placed.map((pl) => ({ ...pl, x: doc.positions[pl.node.id]?.x ?? pl.x, y: doc.positions[pl.node.id]?.y ?? pl.y })),
     reportEdges,
-    dx,
-    dy,
+    0,
+    0,
   );
 
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -314,7 +303,15 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
   const maxX = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.x + c.width), 0);
   const maxY = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.y + c.height), 0);
 
-  return { cards, width: maxX, height: maxY, elbows, influences, frames, offset: { x: dx, y: dy } };
+  return {
+    cards,
+    width: maxX - minX,
+    height: maxY - minY,
+    elbows,
+    influences,
+    frames,
+    origin: { x: minX, y: minY },
+  };
 }
 
 const FRAME_PAD = 18;
@@ -347,6 +344,14 @@ export function computeTeamFrames(doc: PowerMapDoc, cards: PlacedCard[], theme?:
 }
 
 /** Пересчитать координаты карточек после перетаскивания, не трогая раскладку дерева. */
+/** Убрать ручную позицию: карточка возвращается к авто-раскладке. */
+export function withUnpinned(doc: PowerMapDoc, id: string): PowerMapDoc {
+  if (!(id in doc.positions)) return doc;
+  const positions = { ...doc.positions };
+  delete positions[id];
+  return { ...doc, positions };
+}
+
 export function withPinned(doc: PowerMapDoc, id: string, x: number, y: number): PowerMapDoc {
   return {
     ...doc,

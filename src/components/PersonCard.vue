@@ -2,7 +2,12 @@
 import { computed } from "vue";
 import type { PlacedCard } from "@/core/layout/layout";
 
-const props = defineProps<{ card: PlacedCard; selected?: boolean }>();
+const props = defineProps<{
+  card: PlacedCard;
+  selected?: boolean;
+  /** Смещение предпросмотра: карточку тянут, но раскладка ещё не пересчитана. */
+  drag?: { x: number; y: number } | null;
+}>();
 
 const ATTITUDE_VAR: Record<string, string> = {
   "++": "var(--pm-attitude-plusplus, #1a7f37)",
@@ -26,7 +31,11 @@ const initials = computed(() =>
 </script>
 
 <template>
-  <g :transform="`translate(${card.x} ${card.y})`" class="card" :class="{ selected }">
+  <g
+    :transform="`translate(${card.x + (drag?.x ?? 0)} ${card.y + (drag?.y ?? 0)})`"
+    class="card"
+    :class="{ selected, dragging: Boolean(drag) }"
+  >
     <rect
       :width="card.width"
       :height="card.height"
@@ -57,7 +66,8 @@ const initials = computed(() =>
 .card {
   cursor: grab;
 }
-.card:active {
+.card:active,
+.card.dragging {
   cursor: grabbing;
 }
 .avatar {

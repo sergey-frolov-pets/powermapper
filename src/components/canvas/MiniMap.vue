@@ -26,6 +26,7 @@ const box = computed(() =>
   minimapBox({
     layoutWidth: props.layout.width,
     layoutHeight: props.layout.height,
+    origin: props.layout.origin,
     width: props.width,
     scale: props.scale,
     tx: props.tx,
@@ -39,13 +40,16 @@ const height = computed(() => box.value.height);
 const view = computed(() => box.value.view);
 
 const dragging = ref(false);
+const origin = computed(() => props.layout.origin ?? { x: 0, y: 0 });
 
 function moveTo(event: PointerEvent): void {
   const host = event.currentTarget as SVGSVGElement | null;
   if (!host) return;
   const r = host.getBoundingClientRect();
-  const worldX = Math.min(props.layout.width, Math.max(0, (event.clientX - r.left) / k.value));
-  const worldY = Math.min(props.layout.height, Math.max(0, (event.clientY - r.top) / k.value));
+  const toWorldX = Math.min(props.layout.width, Math.max(0, (event.clientX - r.left) / k.value));
+  const toWorldY = Math.min(props.layout.height, Math.max(0, (event.clientY - r.top) / k.value));
+  const worldX = toWorldX + origin.value.x;
+  const worldY = toWorldY + origin.value.y;
   const next = centerOn(worldX, worldY, props.scale, props.viewWidth, props.viewHeight);
   emit("navigate", next.tx, next.ty);
 }
@@ -83,8 +87,8 @@ function onUp(): void {
       <rect
         v-for="f in layout.frames"
         :key="f.id"
-        :x="f.x * k"
-        :y="f.y * k"
+        :x="(f.x - origin.x) * k"
+        :y="(f.y - origin.y) * k"
         :width="f.width * k"
         :height="f.height * k"
         rx="2"
@@ -98,8 +102,8 @@ function onUp(): void {
       <rect
         v-for="c in layout.cards"
         :key="c.id"
-        :x="c.x * k"
-        :y="c.y * k"
+        :x="(c.x - origin.x) * k"
+        :y="(c.y - origin.y) * k"
         :width="Math.max(1.5, c.width * k)"
         :height="Math.max(1.5, c.height * k)"
         rx="1"

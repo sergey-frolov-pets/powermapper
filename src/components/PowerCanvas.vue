@@ -24,9 +24,10 @@ import {
 
 const props = defineProps<{ doc: PowerMapDoc; layout: LayoutResult; selection?: Selection }>();
 const emit = defineEmits<{
-  move: [id: string, x: number, y: number];
   pick: [target: Target | null, additive: boolean];
   marquee: [selection: Selection, additive: boolean];
+  /** Перетаскивание закончено — только здесь меняем документ. */
+  move: [id: string, x: number, y: number];
 }>();
 
 const host = ref<HTMLElement | null>(null);
@@ -34,7 +35,22 @@ const svg = ref<SVGSVGElement | null>(null);
 const size = ref({ w: 800, h: 600 });
 const pan = usePanZoom();
 
-const dragging = ref<{ id: string; dx: number; dy: number } | null>(null);
+interface DragState {
+  id: string;
+  /** Смещение курсора от левого верхнего угла карточки, в мировых координатах. */
+  dx: number;
+  dy: number;
+  /** Экранная точка нажатия — для порога «это ещё клик». */
+  start: Point;
+  /** Позиция карточки до перетаскивания. */
+  origin: Point;
+  /** Накопленное смещение в мировых координатах — предпросмотр, без пересчёта раскладки. */
+  offset: Point;
+  moved: boolean;
+}
+
+const DRAG_THRESHOLD = 3;
+const dragging = ref<DragState | null>(null);
 const marquee = ref<{ from: Point; current: Point; additive: boolean } | null>(null);
 const spaceDown = ref(false);
 
@@ -71,7 +87,19 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
 }
 
+/** Esc: бросаем предпросмотр, документ не менялся — карточка остаётся на месте. */
+function cancelDrag(): void {
+  dragging.value = null;
+}
+
 function onKeyDown(e: KeyboardEvent): void {
+  if (e.key === "Escape") {
+    if (dragging.value) {
+      cancelDrag();
+      e.stopPropagation();
+      return;
+    }
+  }
   if (e.key === " " && !isTypingTarget(e.target)) spaceDown.value = true;
 }
 
@@ -111,7 +139,9 @@ const reportEdgesList = computed(() => reportEdges(props.doc, props.layout));
 
 const influenceEdges = computed(() => props.layout.influences);
 const comms = computed(() => buildComms(props.doc, props.layout));
-const commsY = computed(() => props.layout.height + COMMS_GAP);
+const commsY = computed(
+  () => (props.layout.origin?.y ?? 0) + props.layout.height + COMMS_GAP,
+);
 
 const hitContext = computed<HitContext>(() => {
   const edges: EdgeGeometry[] = [
@@ -149,7 +179,15 @@ function onCardDown(e: PointerEvent, id: string): void {
   const card = props.layout.cards.find((c) => c.id === id);
   if (!card) return;
   const w = clientToWorld(e);
-  dragging.value = { id, dx: w.x - card.x, dy: w.y - card.y };
+  dragging.value = {
+    id,
+    dx: w.x - card.x,
+    dy: w.y - card.y,
+    start: { x: e.clientX, y: e.clientY },
+    origin: { x: card.x, y: card.y },
+    offset: { x: 0, y: 0 },
+    moved: false,
+  };
   svg.value?.setPointerCapture(e.pointerId);
 }
 
@@ -167,8 +205,16 @@ function onFrameDown(e: PointerEvent, id: string): void {
 
 function onPointerMove(e: PointerEvent): void {
   if (dragging.value) {
+    const drag = dragging.value;
+    if (!drag.moved) {
+      const dx = e.clientX - drag.start.x;
+      const dy = e.clientY - drag.start.y;
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      drag.moved = true;
+    }
     const w = clientToWorld(e);
-    emit("move", dragging.value.id, w.x - dragging.value.dx, w.y - dragging.value.dy);
+    // Только предпросмотр: раскладку пересчитываем на отпускании, иначе карта дёргается.
+    drag.offset = { x: w.x - drag.dx - drag.origin.x, y: w.y - drag.dy - drag.origin.y };
     return;
   }
   if (marquee.value) {
@@ -186,15 +232,24 @@ function onPointerUp(): void {
     else emit("marquee", targetsInRect(hitContext.value, rect), marquee.value.additive);
     marquee.value = null;
   }
+  const drag = dragging.value;
+  if (drag?.moved) {
+    emit("move", drag.id, drag.origin.x + drag.offset.x, drag.origin.y + drag.offset.y);
+  }
   dragging.value = null;
   pan.endPan();
 }
 
 function fit(): void {
-  pan.fit(size.value.w, size.value.h, props.layout.width, props.layout.height);
+  pan.fit(size.value.w, size.value.h, props.layout.width, props.layout.height, props.layout.origin);
 }
 
-defineExpose({ fit });
+/** Идёт ли перетаскивание: родитель по Esc не сбрасывает выделение, пока тянем карточку. */
+function isDragging(): boolean {
+  return Boolean(dragging.value?.moved);
+}
+
+defineExpose({ fit, isDragging });
 </script>
 
 <template>
@@ -250,6 +305,7 @@ defineExpose({ fit });
           :key="card.id"
           :card="card"
           :selected="selectedCards.has(card.id)"
+          :drag="dragging?.id === card.id ? dragging.offset : null"
           @pointerdown="onCardDown($event, card.id)"
         />
         <rect

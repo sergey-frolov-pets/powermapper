@@ -101,7 +101,10 @@ function clearSelection(): void {
 }
 
 function onKeyDown(e: KeyboardEvent): void {
-  if (e.key === "Escape") clearSelection();
+  if (e.key !== "Escape") return;
+  // Идёт перетаскивание — отменяет его холст, выделение не трогаем.
+  if (canvasRef.value?.isDragging()) return;
+  clearSelection();
 }
 
 onMounted(() => window.addEventListener("keydown", onKeyDown));
