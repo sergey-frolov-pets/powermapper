@@ -17,7 +17,7 @@ const props = withDefaults(
     viewHeight: number;
     width?: number;
   }>(),
-  { width: 180 },
+  { width: 150 },
 );
 
 const emit = defineEmits<{ navigate: [tx: number, ty: number] }>();
@@ -121,6 +121,12 @@ function onUp(): void {
   cursor: crosshair;
   touch-action: none;
   border-radius: 6px;
+  opacity: 0.85;
+  transition: opacity 120ms ease;
+}
+.minimap:hover,
+.minimap:focus-within {
+  opacity: 1;
 }
 .paper {
   fill: color-mix(in srgb, var(--pm-surface, #fff) 90%, transparent);
@@ -135,5 +141,10 @@ function onUp(): void {
   stroke: var(--pm-selection, #0969da);
   stroke-width: 1.2;
   pointer-events: none;
+}
+@container (max-width: 520px) {
+  .minimap {
+    display: none;
+  }
 }
 </style>
