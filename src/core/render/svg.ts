@@ -6,7 +6,7 @@
  * сохранить в файл и открыть в браузере отдельно от приложения).
  */
 
-import { reportEdges, type LayoutResult, type PlacedCard } from "@/core/layout/layout";
+import type { LayoutResult, PlacedCard } from "@/core/layout/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { emptySelection, type Selection } from "@/core/selection";
 import { THEMES, type Theme } from "@/core/theme";
@@ -112,34 +112,29 @@ export function renderFrames(layout: LayoutResult, theme: Theme, selection?: Sel
 }
 
 export function renderEdges(
-  doc: PowerMapDoc,
+  _doc: PowerMapDoc,
   layout: LayoutResult,
   theme: Theme,
   selection?: Selection,
 ): string {
   const chosen = selection ?? emptySelection();
-  const reports = reportEdges(doc, layout).map((e) => {
-    const selected = chosen.edges.includes(e.id);
-    const stroke = selected ? theme.selection : theme.edge;
-    const width = selected ? 2.4 : 1.3;
-    return `<path class="report${selected ? " selected" : ""}" data-id="${escapeXml(e.id)}" d="${e.d}" fill="none" stroke="${stroke}" stroke-width="${n(width)}" marker-end="url(#pm-arrow)"/>`;
-  });
-  const influences = layout.influences.map((p) => {
-    const selected = chosen.edges.includes(p.id);
-    const stroke = selected ? theme.selection : p.color;
+  const edges = layout.links.map((link) => {
+    const selected = chosen.edges.includes(link.id);
+    const stroke = selected ? theme.selection : link.color;
     const width = selected ? 2.4 : 1.4;
-    const dash = p.dashed ? ' stroke-dasharray="6 4"' : "";
-    const label = p.relation.label
-      ? `<text class="edge-label" x="${n(p.mid.x)}" y="${n(p.mid.y)}" text-anchor="middle" fill="${p.color}">${escapeXml(p.relation.label)}</text>`
+    const dash = link.dashed ? ' stroke-dasharray="6 4"' : "";
+    const both = link.both ? ' marker-start="url(#pm-arrow)"' : "";
+    const label = link.relation.label
+      ? `<text class="edge-label" x="${n(link.mid.x)}" y="${n(link.mid.y)}" text-anchor="middle" fill="${link.color}">${escapeXml(link.relation.label)}</text>`
       : "";
     return [
-      `<g class="influence${selected ? " selected" : ""}" data-id="${escapeXml(p.id)}">`,
-      `<path d="${p.d}" fill="none" stroke="${stroke}" stroke-width="${n(width)}"${dash} marker-end="url(#pm-arrow)"/>`,
+      `<g class="link${selected ? " selected" : ""}" data-id="${escapeXml(link.id)}">`,
+      `<path d="${link.d}" fill="none" stroke="${stroke}" stroke-width="${n(width)}"${dash}${both} marker-end="url(#pm-arrow)"/>`,
       label,
       "</g>",
     ].join("");
   });
-  return `<g class="edges">${reports.join("")}${influences.join("")}</g>`;
+  return `<g class="edges">${edges.join("")}</g>`;
 }
 
 export function renderCard(card: PlacedCard, theme: Theme, selected = false): string {

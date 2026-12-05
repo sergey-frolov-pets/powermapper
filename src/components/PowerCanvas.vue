@@ -3,8 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import PersonCard from "./PersonCard.vue";
 import TeamFrameNode from "./canvas/TeamFrameNode.vue";
 import TeamFrameLabel from "./canvas/TeamFrameLabel.vue";
-import ReportEdge from "./canvas/ReportEdge.vue";
-import InfluenceEdge from "./canvas/InfluenceEdge.vue";
+import LinkEdge from "./canvas/LinkEdge.vue";
 import EdgeHits from "./canvas/EdgeHits.vue";
 import EdgeWaypoints from "./canvas/EdgeWaypoints.vue";
 import CanvasLegend from "./canvas/CanvasLegend.vue";
@@ -13,16 +12,14 @@ import CommsTable from "./canvas/CommsTable.vue";
 import { usePanZoom } from "@/composables/usePanZoom";
 import { buildComms, COMMS_GAP } from "@/core/render/comms";
 import {
-  computeInfluence,
-  elbowPolyline,
-  reportEdges,
+  computeLink,
   type LayoutResult,
+  type LinkPath,
   type Point,
-  type RenderedEdge,
 } from "@/core/layout/layout";
 import { projectOnPolyline, removeWaypoint } from "@/core/layout/route";
 import { snapCard, type Guide } from "@/core/layout/snap";
-import { previewBridge } from "@/core/layout/preview";
+import { previewLink } from "@/core/layout/preview";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
   emptySelection,
@@ -277,35 +274,29 @@ const routeDoc = computed(() => {
  * Cheap-режим: рёбра перетаскиваемой карточки — прямая от кромки до кромки,
  * остальные остаются на месте. Полный роутинг — на отпускании.
  */
-const reportEdgesList = computed(() => {
-  const list = reportEdges(routeDoc.value, props.layout);
-  const moved = previewCards.value;
-  if (moved.size === 0) return list;
-  // reportEdges идут в порядке layout.elbows — по нему и находим концы связи.
-  return list.map((edge, i) => {
-    const elbow = props.layout.elbows[i];
-    const from = elbow?.from ? moved.get(elbow.from) : undefined;
-    const to = elbow?.to ? moved.get(elbow.to) : undefined;
-    if (from && !to) {
-      const other = props.layout.cards.find((c) => c.id === elbow!.to);
-      return other ? previewBridge(edge, from, other) : edge;
-    }
-    if (to && !from) {
-      const other = props.layout.cards.find((c) => c.id === elbow!.from);
-      return other ? previewBridge(edge, to, other) : edge;
-    }
-    return edge;
-  });
-});
-
-const influenceEdges = computed(() => {
-  const list = props.layout.influences;
+/**
+ * Все связи с готовой геометрией. Во время драга карточки — дешёвый предпросмотр
+ * от кромки до кромки, во время драга изгиба — пересчёт одной связи.
+ */
+const linkEdges = computed<LinkPath[]>(() => {
   const drag = edgeDrag.value;
-  if (!drag) return list;
-  const relation = routeDoc.value.relations.find((r) => r.id === drag.id);
-  if (!relation || relation.kind !== "influence") return list;
-  const next = computeInfluence(routeDoc.value, props.layout, relation);
-  return next ? list.map((p) => (p.id === drag.id ? next : p)) : list;
+  if (drag) {
+    const relation = routeDoc.value.relations.find((r) => r.id === drag.id);
+    if (!relation) return props.layout.links;
+    const next = computeLink(routeDoc.value, props.layout, relation);
+    return next ? props.layout.links.map((l) => (l.id === drag.id ? next : l)) : props.layout.links;
+  }
+  const moved = previewCards.value;
+  if (moved.size === 0) return props.layout.links;
+  return props.layout.links.map((link) => {
+    const fromBox = moved.get(link.relation.from);
+    const toBox = moved.get(link.relation.to);
+    if ((!fromBox && !toBox) || (fromBox && toBox)) return link;
+    const otherId = fromBox ? link.relation.to : link.relation.from;
+    const other = props.layout.cards.find((c) => c.id === otherId);
+    if (!other) return link;
+    return previewLink(link, fromBox ?? toBox!, other);
+  });
 });
 const comms = computed(() => buildComms(props.doc, props.layout));
 const commsY = computed(
@@ -313,10 +304,7 @@ const commsY = computed(
 );
 
 const hitContext = computed<HitContext>(() => {
-  const edges: EdgeGeometry[] = [
-    ...props.layout.influences.map((p) => ({ id: p.id, points: p.points })),
-    ...reportEdgesList.value.map((e) => ({ id: e.id, points: e.points })),
-  ];
+  const edges: EdgeGeometry[] = linkEdges.value.map((l) => ({ id: l.id, points: l.points }));
   return { cards: props.layout.cards, frames: props.layout.frames, edges };
 });
 
@@ -503,9 +491,7 @@ function beginEdgeDrag(e: PointerEvent, id: string, index?: number): void {
   const via = (relation.via ?? []).map((p) => ({ x: p.x, y: p.y }));
   let slot = index;
   if (slot === undefined) {
-    const geom =
-      props.layout.influences.find((p) => p.id === id) ??
-      reportEdgesList.value.find((p) => p.id === id);
+    const geom = linkEdges.value.find((p) => p.id === id);
     if (!geom) return;
     const from = geom.from ?? geom.points[0];
     const to = geom.to ?? geom.points[geom.points.length - 1];
@@ -765,24 +751,14 @@ defineExpose({ fit, isDragging });
           />
         </g>
         <g class="edges">
-          <ReportEdge
-            v-for="p in reportEdgesList"
-            :key="`r${p.id}`"
-            :edge="p"
-            :selected="selectedEdges.has(p.id)"
-          />
-          <InfluenceEdge
-            v-for="p in influenceEdges"
-            :key="`i${p.id}`"
-            :path="p"
+          <LinkEdge
+            v-for="p in linkEdges"
+            :key="p.id"
+            :link="p"
             :selected="selectedEdges.has(p.id)"
           />
         </g>
-        <EdgeHits
-          :reports="reportEdgesList"
-          :influences="influenceEdges"
-          @press="onEdgeDown"
-        />
+        <EdgeHits :edges="linkEdges" @press="onEdgeDown" />
         <EdgeWaypoints
           :edges="waypointEdges"
           @grab="onWaypointGrab"

@@ -1,5 +1,6 @@
-import type { RenderedEdge, Point } from "./layout";
+import type { LinkPath, RenderedEdge, Point } from "./layout";
 import { orthogonalRoute, polylinePath } from "./route";
+import { borderPoint } from "./link";
 
 export interface PreviewBox {
   x: number;
@@ -59,4 +60,37 @@ export function previewBridge(
         { x: otherCenterX > movedCenterX ? other.x : other.x + other.width, y: otherCenterY },
       ];
   return { ...edge, d: pathOf(points), points };
+}
+
+/**
+ * Дешёвый предпросмотр связи при драге карточки: кромка→кромка, без трассировки
+ * в обход — полный маршрут считается на отпускании.
+ */
+export function previewLink(link: LinkPath, moved: PreviewBox, other: PreviewBox): LinkPath {
+  const via = link.relation.via ?? [];
+  const movedCenter = { x: moved.x + moved.width / 2, y: moved.y + moved.height / 2 };
+  const otherCenter = { x: other.x + other.width / 2, y: other.y + other.height / 2 };
+  const start = borderPoint(moved, via.length ? via[0] : otherCenter);
+  const end = borderPoint(other, via.length ? via[via.length - 1] : movedCenter);
+  let points: Point[];
+  if (via.length) {
+    points = [start, ...via, end];
+  } else if (link.shape === "elbow") {
+    const vertical =
+      Math.abs(otherCenter.y - movedCenter.y) >= Math.abs(otherCenter.x - movedCenter.x);
+    points = vertical
+      ? [
+          { x: start.x, y: start.y },
+          { x: start.x, y: end.y },
+          { x: end.x, y: end.y },
+        ]
+      : [
+          { x: start.x, y: start.y },
+          { x: end.x, y: start.y },
+          { x: end.x, y: end.y },
+        ];
+  } else {
+    points = [start, end];
+  }
+  return { ...link, from: start, to: end, points, d: pathOf(points) };
 }

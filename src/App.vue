@@ -380,9 +380,14 @@ const ctxItems = computed<MenuItem[]>(() => {
   if (target?.kind === "edge") {
     const relation = doc.value?.relations.find((r) => r.id === target.id);
     const items: MenuItem[] = [];
+    const shape = relation?.line ?? (relation?.kind === "reports" ? "elbow" : "curve");
+    const mark = (value: string): string => (shape === value ? "✓ " : "   ");
+    items.push({ id: "line-straight", label: `${mark("straight")}Прямая линия` });
+    items.push({ id: "line-elbow", label: `${mark("elbow")}Ломаная (обход карточек)` });
+    items.push({ id: "line-curve", label: `${mark("curve")}Кривая линия` });
     // Пункт только когда изгибы действительно есть — пустое меню не показываем.
-    if (relation?.via?.length) items.push({ id: "straighten", label: "Выпрямить связь" });
-    items.push({ id: "delete-edge", label: "Удалить связь" });
+    if (relation?.via?.length) items.push({ id: "straighten", label: "Убрать изгибы", before: true });
+    items.push({ id: "delete-edge", label: "Удалить связь", before: !relation?.via?.length });
     items.push({ id: "new", label: "Новая карточка здесь", before: true });
     return items;
   }
@@ -403,6 +408,10 @@ function onCtxPick(id: string): void {
     pendingDelete.value = { cards: [], edges: [...selection.value.edges] };
     doDelete();
   } else if (id === "straighten" && target?.kind === "edge") onRoute(target.id, []);
+  else if (id.startsWith("line-") && target?.kind === "edge") {
+    const line = id.replace("line-", "") as Relation["line"];
+    patchRelation(target.id, { line });
+  }
   else if (id === "new" && at) void createAt(at);
   else if (id === "relayout") void relayoutAll(true);
   else if (id === "fit") canvasRef.value?.fit();
