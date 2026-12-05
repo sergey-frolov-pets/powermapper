@@ -275,22 +275,31 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
     };
   });
 
-  const frames = computeTeamFrames(doc, cards, theme);
+  // Ручная правка приоритетнее авторазноса: двинул карточку — команды остаются как есть.
+  const hasPins = Object.keys(doc.positions).length > 0;
+  const { cards: placedCards, frames } = hasPins
+    ? { cards, frames: computeTeamFrames(doc, cards, theme) }
+    : separateTeamBlocks(doc, cards, theme);
 
-  // Рамка команды выходит вверх и влево за карточку (отступ + заголовок), поэтому
+  // Рамка команды выходит вверх и влево за карточку (отступ + заголовок), поэтому за карточку (отступ + заголовок), поэтому
   // содержимое может начинаться с отрицательных координат. Карточки не двигаем —
   // иначе перетаскивание теряет точность; холст и экспорт начинаются с origin.
-  const minX = Math.min(0, ...cards.map((c) => c.x), ...frames.map((f) => f.x));
-  const minY = Math.min(0, ...cards.map((c) => c.y), ...frames.map((f) => f.y));
+  const minX = Math.min(0, ...placedCards.map((c) => c.x), ...frames.map((f) => f.x));
+  const minY = Math.min(0, ...placedCards.map((c) => c.y), ...frames.map((f) => f.y));
 
+  const shifted = new Map(placedCards.map((c) => [c.id, c]));
   const elbows = reportingElbowRoutes(
-    placed.map((pl) => ({ ...pl, x: doc.positions[pl.node.id]?.x ?? pl.x, y: doc.positions[pl.node.id]?.y ?? pl.y })),
+    placed.map((pl) => ({
+      ...pl,
+      x: shifted.get(pl.node.id)?.x ?? doc.positions[pl.node.id]?.x ?? pl.x,
+      y: shifted.get(pl.node.id)?.y ?? doc.positions[pl.node.id]?.y ?? pl.y,
+    })),
     reportEdges,
     0,
     0,
   );
 
-  const byId = new Map(cards.map((c) => [c.id, c]));
+  const byId = new Map(placedCards.map((c) => [c.id, c]));
   const influences: InfluencePath[] = [];
   for (const r of doc.relations) {
     if (r.kind !== "influence") continue;
@@ -300,11 +309,11 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
     influences.push(influencePath(doc, from, to, r, theme));
   }
 
-  const maxX = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.x + c.width), 0);
-  const maxY = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.y + c.height), 0);
+  const maxX = placedCards.concat(frames as never).reduce((m, c) => Math.max(m, c.x + c.width), 0);
+  const maxY = placedCards.concat(frames as never).reduce((m, c) => Math.max(m, c.y + c.height), 0);
 
   return {
-    cards,
+    cards: placedCards,
     width: maxX - minX,
     height: maxY - minY,
     elbows,
@@ -341,6 +350,117 @@ export function computeTeamFrames(doc: PowerMapDoc, cards: PlacedCard[], theme?:
   }
   // Вложенные команды рисуем поверх внешних: сортировка по площади, большие первыми.
   return frames.sort((a, b) => b.width * b.height - a.width * a.height);
+}
+
+const FRAME_GAP = 16;
+/** Разнос не должен раздувать карту: команды перемешаны деревом, и полное разнесение растягивает
+ *  полотно пропорционально числу команд. Если рост площади больше порога — оставляем как есть. */
+const MAX_AREA_GROWTH = 1.6;
+
+interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function boundsArea(boxes: Rect[]): number {
+  if (boxes.length === 0) return 0;
+  const left = Math.min(...boxes.map((b) => b.x));
+  const top = Math.min(...boxes.map((b) => b.y));
+  const right = Math.max(...boxes.map((b) => b.x + b.width));
+  const bottom = Math.max(...boxes.map((b) => b.y + b.height));
+  return (right - left) * (bottom - top);
+}
+
+function overlaps(a: Rect, b: Rect): boolean {
+  const dx = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const dy = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return dx > 0 && dy > 0;
+}
+
+/** Минимальный сдвиг, выводящий box из other с зазором: куда ближе — туда и уезжаем. */
+function escapeShift(box: Rect, other: Rect, gap: number): { dx: number; dy: number } {
+  const right = other.x + other.width - box.x + gap;
+  const left = box.x + box.width - other.x + gap;
+  const down = other.y + other.height - box.y + gap;
+  const up = box.y + box.height - other.y + gap;
+  const options: { dx: number; dy: number }[] = [
+    { dx: right, dy: 0 },
+    { dx: -left, dy: 0 },
+    { dx: 0, dy: down },
+    { dx: 0, dy: -up },
+  ];
+  return options.reduce((best, o) =>
+    Math.abs(o.dx) + Math.abs(o.dy) < Math.abs(best.dx) + Math.abs(best.dy) ? o : best,
+  );
+}
+
+/**
+ * Разносит рамки пересекающихся команд, сдвигая участников команды целым блоком.
+ * Рамки идут от большой к меньшей: крупная структура остаётся на месте, мелкая отъезжает
+ * по оси минимального перекрытия. Возвращает карточки с новыми координатами и рамки.
+ */
+export function separateTeamBlocks(
+  doc: PowerMapDoc,
+  cards: PlacedCard[],
+  theme?: Theme,
+): { cards: PlacedCard[]; frames: TeamFrame[] } {
+  const frames = computeTeamFrames(doc, cards, theme);
+  if (frames.length < 2) return { cards, frames };
+
+  const parentOf = new Map<string, string | null>(doc.teams.map((t) => [t.id, t.parent ?? null]));
+  const childrenOf = new Map<string, string[]>();
+  for (const t of doc.teams) {
+    const parent = t.parent ?? null;
+    if (!parent) continue;
+    childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), t.id]);
+  }
+  /** Команда и все вложенные в неё: двигаются одним блоком, иначе вложенность рвётся. */
+  const groupOf = (id: string): string[] => {
+    const out = [id];
+    for (let i = 0; i < out.length; i += 1) {
+      const cur = out[i];
+      if (!cur) continue;
+      out.push(...(childrenOf.get(cur) ?? []));
+    }
+    return out;
+  };
+
+  const byId = new Map(cards.map((c) => [c.id, { ...c }]));
+  const moved = new Set<string>();
+  const placed: Rect[] = [];
+
+  // frames уже отсортированы по площади: большие первыми.
+  for (const frame of frames) {
+    if (moved.has(frame.id)) continue; // уехала вместе с родительской командой
+    const group = new Set(groupOf(frame.id));
+    const box: Rect = { x: frame.x, y: frame.y, width: frame.width, height: frame.height };
+
+    // Сдвиг от одной рамки может увести блок в другую — повторяем до устойчивого положения.
+    for (let guard = 0; guard < 12; guard += 1) {
+      const other = placed.find((p) => overlaps(box, p));
+      if (!other) break;
+      const shift = escapeShift(box, other, FRAME_GAP);
+      box.x += shift.dx;
+      box.y += shift.dy;
+      for (const c of byId.values()) {
+        if (!c.person.team || !group.has(c.person.team)) continue;
+        c.x += shift.dx;
+        c.y += shift.dy;
+      }
+    }
+
+    for (const id of group) moved.add(id);
+    placed.push(box);
+  }
+
+  const next = cards.map((c) => byId.get(c.id) ?? c);
+  if (boundsArea(placed) > boundsArea(frames) * MAX_AREA_GROWTH) {
+    // Разнос раздул бы карту сильнее порога — перекрытие терпим: лучше, чем полотно в N экранов.
+    return { cards, frames };
+  }
+  return { cards: next, frames: computeTeamFrames(doc, next, theme) };
 }
 
 /** Пересчитать координаты карточек после перетаскивания, не трогая раскладку дерева. */
