@@ -453,25 +453,69 @@ void refreshDocs();
 <template>
   <main class="app">
     <aside class="sidebar">
-      <h1>PowerMap Studio</h1>
-      <label class="theme">
-        <span>Тема</span>
-        <select v-model="theme">
-          <option v-for="name in THEME_NAMES" :key="name" :value="name">{{ THEMES[name].label }}</option>
-        </select>
-      </label>
-      <div class="actions">
-        <button type="button" class="primary" @click="startSample">Пример</button>
-        <button type="button" @click="toggleImport">Импорт</button>
-      </div>
-      <div v-if="doc" class="actions">
-        <button type="button" :disabled="!canUndo" :title="undoLabel ? `Отменить: ${undoLabel} (${shortcuts.comboLabel('undo')})` : 'Нечего отменять'" @click="undo">↩ Отменить</button>
-        <button type="button" :disabled="!canRedo" :title="redoLabel ? `Повторить: ${redoLabel} (${shortcuts.comboLabel('redo')})` : 'Нечего повторять'" @click="redo">↷ Повторить</button>
-      </div>
-      <div v-if="doc" class="actions">
-        <button type="button" @click="downloadSvg">Скачать SVG</button>
-      </div>
-      <details class="shortcuts">
+      <header class="brand">
+        <span class="logo" aria-hidden="true">PM</span>
+        <div class="brand-text">
+          <h1>PowerMap Studio</h1>
+          <p class="brand-sub">
+            <template v-if="doc">{{ doc.meta.title || "Карта" }} · {{ doc.people.length }} чел. · {{ doc.relations.length }} связей</template>
+            <template v-else>карта не открыта</template>
+          </p>
+        </div>
+      </header>
+
+      <section class="panel">
+        <h2 class="panel-title">Карта</h2>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" @click="startSample">Пример</button>
+          <button type="button" class="btn" @click="toggleImport">Импорт</button>
+          <button type="button" class="btn" :disabled="!doc" @click="downloadSvg">SVG</button>
+        </div>
+        <div v-if="doc" class="actions">
+          <button type="button" class="btn btn-block" :disabled="!canUndo" :title="undoLabel ? `Отменить: ${undoLabel} (${shortcuts.comboLabel('undo')})` : 'Нечего отменять'" @click="undo">↶ Отменить</button>
+          <button type="button" class="btn btn-block" :disabled="!canRedo" :title="redoLabel ? `Повторить: ${redoLabel} (${shortcuts.comboLabel('redo')})` : 'Нечего повторять'" @click="redo">↷ Повторить</button>
+        </div>
+        <p v-if="doc" class="hint">{{ saveState === "saved" ? "Сохранено" : saveState === "saving" ? "Сохраняю…" : "Автосохранение включено" }}</p>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">Вид</h2>
+        <div class="seg" role="group" aria-label="Тема холста">
+          <button
+            v-for="name in THEME_NAMES"
+            :key="name"
+            type="button"
+            class="seg-btn"
+            :class="{ on: theme === name }"
+            :aria-pressed="theme === name"
+            @click="theme = name"
+          >
+            {{ THEMES[name].label }}
+          </button>
+        </div>
+        <label v-if="doc" class="toggle">
+          <input type="checkbox" :checked="doc.comms" @change="toggleComms" />
+          <span>Таблица коммуникаций</span>
+        </label>
+      </section>
+
+      <section v-if="doc" class="panel">
+        <h2 class="panel-title">Раскладка</h2>
+        <button type="button" class="btn btn-block" title="L" @click="relayoutAll(true)">Авто-раскладка</button>
+        <p v-if="pinnedNow" class="hint">закреплено: {{ pinnedNow }} — останутся на месте</p>
+        <button type="button" class="link" @click="relayoutAll(false)">Разложить всё заново</button>
+      </section>
+
+      <section v-if="docs.length" class="panel">
+        <h2 class="panel-title">Сохранённые</h2>
+        <div class="doc-list">
+          <button v-for="d in docs" :key="d.id" type="button" class="doc" @click="openDoc(d.id)">
+            {{ d.title }}
+          </button>
+        </div>
+      </section>
+
+      <details class="panel shortcuts">
         <summary>Горячие клавиши</summary>
         <dl>
           <template v-for="sc in shortcuts.list()" :key="sc.id">
@@ -480,26 +524,6 @@ void refreshDocs();
           </template>
         </dl>
       </details>
-      <label v-if="doc" class="toggle">
-        <input type="checkbox" :checked="doc.comms" @change="toggleComms" />
-        <span>Таблица коммуникаций</span>
-      </label>
-      <section v-if="docs.length" class="docs">
-        <h2>Сохранённые</h2>
-        <button v-for="d in docs" :key="d.id" type="button" class="doc" @click="openDoc(d.id)">
-          {{ d.title }}
-        </button>
-      </section>
-      <section v-if="doc" class="meta">
-        <h2>{{ doc.meta.title }}</h2>
-        <p>{{ doc.people.length }} человек · {{ doc.relations.length }} связей</p>
-        <p class="state">{{ saveState === "saved" ? "сохранено" : saveState === "saving" ? "сохраняю…" : "" }}</p>
-        <button type="button" class="layout-btn" title="L" @click="relayoutAll(true)">
-          Авто-раскладка
-        </button>
-        <p v-if="pinnedNow" class="pin-note">закреплено: {{ pinnedNow }} — останутся на месте</p>
-        <button type="button" class="layout-link" @click="relayoutAll(false)">Разложить всё заново</button>
-      </section>
     </aside>
 
     <section class="stage">
@@ -531,7 +555,7 @@ void refreshDocs();
         </div>
         <div v-if="!doc" class="empty">
           <p>Карта не загружена.</p>
-          <button type="button" class="primary" @click="startSample">Открыть пример</button>
+          <button type="button" class="btn btn-primary" @click="startSample">Открыть пример</button>
         </div>
       </div>
 
@@ -581,250 +605,373 @@ void refreshDocs();
 </template>
 
 <style scoped>
+/* Обвязка приложения: сетка, сайдбар, плашки поверх холста.
+   Цвета, отступы и радиусы — из src/styles/tokens.css (BL-161). */
 .app {
-  background: var(--pm-surface, #fff);
-  color: var(--pm-ink, #1f2328);
+  background: var(--ui-bg);
+  color: var(--ui-ink);
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 268px 1fr;
   grid-template-rows: 1fr auto;
-  gap: 12px;
+  gap: var(--ui-s3);
   height: 100vh;
-  padding: 12px;
+  padding: var(--ui-s3);
   box-sizing: border-box;
-  font-family: system-ui, sans-serif;
+  font: var(--ui-text-md) / 1.45 var(--ui-font);
 }
+
+/* --- Сайдбар: шапка + панели с заголовками --- */
 .sidebar {
-  background: var(--pm-frame-fill, #f6f8fa);
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 10px;
-  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-s2);
+  padding: var(--ui-s2);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-md);
+  box-shadow: var(--ui-shadow-1);
   overflow: auto;
 }
-h1 {
-  font-size: 15px;
-  margin: 4px 0 12px;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-s2);
+  padding: var(--ui-s1) var(--ui-s1) var(--ui-s3);
+  border-bottom: 1px solid var(--ui-border);
 }
-h2 {
-  font-size: 12px;
+.logo {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  font-size: var(--ui-text-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.brand-text {
+  min-width: 0;
+}
+h1 {
+  margin: 0;
+  font-size: var(--ui-text-lg);
+  font-weight: 650;
+  line-height: 1.2;
+}
+.brand-sub {
+  margin: 2px 0 0;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-s2);
+  padding: var(--ui-s2);
+  border-radius: var(--ui-r-sm);
+}
+.panel + .panel {
+  border-top: 1px solid var(--ui-border);
+  border-radius: 0;
+  padding-top: var(--ui-s3);
+}
+.panel-title {
+  margin: 0;
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--pm-ink-muted, #57606a);
-  margin: 16px 0 6px;
+  letter-spacing: 0.06em;
+  color: var(--ui-ink-3);
 }
 .actions {
   display: flex;
-  gap: 6px;
+  gap: var(--ui-s1);
+}
+.actions .btn {
+  flex: 1;
+  min-width: 0;
 }
 
+/* --- Кнопки --- */
+.btn {
+  height: var(--ui-control);
+  padding: 0 10px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: 500 var(--ui-text-sm) / 1 var(--ui-font);
+  cursor: pointer;
+  transition: background var(--ui-transition), border-color var(--ui-transition), color var(--ui-transition);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btn:hover:not(:disabled) {
+  background: var(--ui-surface-2);
+  border-color: var(--ui-ink-3);
+}
+.btn:active:not(:disabled) {
+  background: var(--ui-surface-3);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.btn-primary {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-accent-ink);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--ui-accent-hover);
+  border-color: var(--ui-accent-hover);
+}
+.btn-block {
+  flex: 1;
+  width: 100%;
+  height: var(--ui-control-sm);
+}
+.hint {
+  margin: 0;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-ink-3);
+}
+.link {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  font: var(--ui-text-xs) / 1.4 var(--ui-font);
+  color: var(--ui-ink-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.link:hover {
+  color: var(--ui-accent);
+}
+
+/* --- Сегментный переключатель темы --- */
+.seg {
+  display: flex;
+  padding: 2px;
+  gap: 2px;
+  background: var(--ui-surface-2);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-sm);
+}
+.seg-btn {
+  flex: 1;
+  height: var(--ui-control-sm);
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ui-ink-2);
+  font: 500 var(--ui-text-xs) var(--ui-font);
+  cursor: pointer;
+}
+.seg-btn:hover {
+  color: var(--ui-ink);
+}
+.seg-btn.on {
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: inset 0 0 0 1px var(--ui-border), var(--ui-shadow-1);
+}
+.toggle {
+  display: flex;
+  gap: var(--ui-s2);
+  align-items: center;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-ink);
+  cursor: pointer;
+}
+.toggle input {
+  accent-color: var(--ui-accent);
+}
+.doc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.doc {
+  width: 100%;
+  height: var(--ui-control-sm);
+  padding: 0 var(--ui-s2);
+  text-align: left;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ui-ink);
+  font: var(--ui-text-sm) var(--ui-font);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.doc:hover {
+  background: var(--ui-surface-2);
+}
+
+/* --- Горячие клавиши --- */
 .shortcuts {
-  font-size: 11px;
-  color: var(--pm-muted, #6b7280);
+  padding: 0;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-ink-2);
 }
 .shortcuts summary {
+  padding: var(--ui-s1) var(--ui-s2);
   cursor: pointer;
-  padding: 2px 0;
+  color: var(--ui-ink-2);
+  font-weight: 500;
 }
 .shortcuts dl {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 3px 10px;
-  margin: 6px 0 0;
+  gap: 3px var(--ui-s2);
+  margin: var(--ui-s1) 0 0;
+  padding: 0 var(--ui-s2) var(--ui-s2);
 }
 .shortcuts dt {
-  font-family: ui-monospace, monospace;
+  font-family: var(--ui-font-mono);
   font-size: 10.5px;
   white-space: nowrap;
   align-self: baseline;
+  color: var(--ui-ink);
 }
 .shortcuts dd {
   margin: 0;
   align-self: baseline;
 }
-button {
-  font: 12px system-ui, sans-serif;
-  padding: 5px 10px;
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 6px;
-  background: var(--pm-card-fill, #fff);
-  color: var(--pm-ink, #1f2328);
-  cursor: pointer;
-}
-button.primary {
-  background: #1f883d;
-  border-color: #1f883d;
-  color: #fff;
-}
-.doc {
-  display: block;
-  width: 100%;
-  text-align: left;
-  margin-bottom: 4px;
-}
-.layout-btn {
-  width: 100%;
-  margin-top: 8px;
-  padding: 6px 8px;
-  font: 12px system-ui, sans-serif;
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 6px;
-  background: #fff;
-  cursor: pointer;
-}
-.layout-btn:hover {
-  border-color: var(--pm-selection, #0969da);
-  color: var(--pm-selection, #0969da);
-}
-.pin-note {
-  margin: 4px 0 0;
-  font-size: 11px;
-  color: var(--pm-ink-muted, #57606a);
-}
-.layout-link {
-  margin-top: 4px;
-  padding: 0;
-  border: none;
-  background: none;
-  font: 11px system-ui, sans-serif;
-  color: var(--pm-ink-muted, #57606a);
-  text-decoration: underline;
-  cursor: pointer;
-}
+
+/* --- Сцена: холст и боковая панель свойств --- */
 .stage {
   display: flex;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  gap: 10px;
+  gap: var(--ui-s3);
 }
 .canvas-wrap {
   position: relative;
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-md);
+  box-shadow: var(--ui-shadow-1);
 }
+
+/* --- Плашки поверх холста --- */
+.selection-bar,
 .confirm-bar {
   position: absolute;
   left: 50%;
-  bottom: 14px;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  background: #fff;
-  border: 1px solid rgba(207, 34, 46, 0.45);
-  border-radius: 8px;
-  box-shadow: 0 6px 18px rgba(31, 35, 40, 0.16);
-  font-size: 12px;
+  gap: var(--ui-s2);
+  padding: var(--ui-s1) var(--ui-s1) var(--ui-s1) var(--ui-s3);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-sm);
+  box-shadow: var(--ui-shadow-2);
+  font-size: var(--ui-text-sm);
+  color: var(--ui-ink);
   white-space: nowrap;
 }
+.selection-bar {
+  top: var(--ui-s3);
+}
+.confirm-bar {
+  bottom: var(--ui-s3);
+  border-color: var(--ui-danger);
+  background: var(--ui-surface);
+}
 .confirm-bar button {
-  font: 11.5px system-ui, sans-serif;
-  padding: 4px 9px;
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 6px;
-  background: #fff;
+  height: var(--ui-control-sm);
+  padding: 0 var(--ui-s2);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: 500 var(--ui-text-xs) var(--ui-font);
   cursor: pointer;
+}
+.confirm-bar button:hover {
+  background: var(--ui-surface-2);
 }
 .confirm-bar button.danger {
-  background: #cf222e;
-  border-color: #cf222e;
+  background: var(--ui-danger);
+  border-color: var(--ui-danger);
   color: #fff;
 }
-.selection-bar {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  background: color-mix(in srgb, var(--pm-surface, #fff) 96%, transparent);
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 8px;
-  padding: 5px 8px 5px 12px;
-  font: 12px system-ui, sans-serif;
-  color: var(--pm-ink, #1f2328);
-  box-shadow: 0 2px 8px rgb(31 35 40 / 10%);
-}
 .selection-bar button {
-  font: 12px system-ui, sans-serif;
-  padding: 2px 8px;
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 6px;
-  background: var(--pm-frame-fill, #f6f8fa);
-  color: var(--pm-ink, #1f2328);
+  height: var(--ui-control-sm);
+  padding: 0 var(--ui-s2);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface-2);
+  color: var(--ui-ink);
+  font: 500 var(--ui-text-xs) var(--ui-font);
   cursor: pointer;
 }
+.selection-bar button:hover {
+  background: var(--ui-surface-3);
+}
+
+/* --- Пустое состояние --- */
 .empty {
   height: 100%;
   display: grid;
   place-content: center;
-  gap: 10px;
-  border: 1px dashed var(--pm-card-stroke, #d0d7de);
-  border-radius: 10px;
-  color: var(--pm-ink-muted, #57606a);
+  justify-items: center;
+  gap: var(--ui-s3);
+  margin: var(--ui-s4);
+  padding: var(--ui-s5);
+  border: 1px dashed var(--ui-border-strong);
+  border-radius: var(--ui-r-md);
+  color: var(--ui-ink-2);
+  text-align: center;
+}
+.empty p {
+  margin: 0;
+  font-size: var(--ui-text-md);
 }
 
-
-textarea {
-  min-height: 260px;
-  font: 12px/1.5 ui-monospace, monospace;
-  padding: 10px;
-  background: var(--pm-surface, #fff);
-  color: var(--pm-ink, #1f2328);
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 8px;
-}
-.row {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.state {
-  font-size: 11px;
-  color: var(--pm-ink-muted, #57606a);
-}
-.toggle {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin: 4px 0 10px;
-  font-size: 13px;
-  color: var(--pm-ink, #1f2328);
-  cursor: pointer;
-}
-.toggle input {
-  accent-color: var(--pm-selection, #0969da);
-}
-.theme {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--pm-ink-muted, #57606a);
-  margin-bottom: 10px;
-}
-.theme select {
-  font: 12px system-ui, sans-serif;
-  padding: 4px 6px;
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 6px;
-  background: var(--pm-card-fill, #fff);
-  color: var(--pm-ink, #1f2328);
-}
+/* --- Исходник Mermaid внизу --- */
 .source {
   grid-column: 1 / -1;
-  font-size: 12px;
+  font-size: var(--ui-text-sm);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-md);
+  padding: 0 var(--ui-s3);
+}
+.source summary {
+  padding: var(--ui-s2) 0;
+  cursor: pointer;
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-sm);
 }
 .source pre {
   max-height: 220px;
   overflow: auto;
-  background: var(--pm-frame-fill, #f6f8fa);
-  color: var(--pm-ink, #1f2328);
-  padding: 10px;
-  border-radius: 8px;
+  margin: 0 0 var(--ui-s3);
+  padding: var(--ui-s3);
+  background: var(--ui-surface-2);
+  color: var(--ui-ink);
+  border-radius: var(--ui-r-sm);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
+  line-height: 1.55;
 }
 </style>

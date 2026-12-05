@@ -1,0 +1,130 @@
+/*
+ * Дизайн-токены интерфейса (BL-161).
+ *
+ * Холст живёт на переменных темы `--pm-*` (src/core/theme.ts), а обвязка —
+ * сайдбар, панель свойств, диалоги, меню — на `--ui-*` из этого файла.
+ * Разделение намеренное: холст можно переключать в mono, не теряя цвет
+ * акцентов в интерфейсе, а интерфейс остаётся читаемым в тёмной теме.
+ *
+ * Сетка отступов — 4 px, радиусы 6/10/14, три размера текста для обвязки.
+ */
+
+:root {
+  /* Цветовые роли: светлая тема — база, тёмная и mono переопределяют ниже. */
+  --ui-bg: #f4f5f7;
+  --ui-surface: #ffffff;
+  --ui-surface-2: #f6f8fa;
+  --ui-surface-3: #eceff3;
+  --ui-border: #dfe3e8;
+  --ui-border-strong: #c6cdd6;
+  --ui-ink: #1b1f24;
+  --ui-ink-2: #5b6470;
+  --ui-ink-3: #8b949e;
+  --ui-accent: #2f6feb;
+  --ui-accent-hover: #1f5fd8;
+  --ui-accent-ink: #ffffff;
+  --ui-accent-soft: #eaf1fe;
+  --ui-danger: #cf222e;
+  --ui-danger-soft: #ffebe9;
+  --ui-success: #1a7f37;
+  --ui-success-soft: #e6f4ea;
+  --ui-warn: #9a6700;
+  --ui-warn-soft: #fff8c5;
+  --ui-focus: rgba(47, 111, 235, 0.4);
+
+  /* Тени: сдержанные, одна на «плоские» блоки, одна на всплывающие. */
+  --ui-shadow-1: 0 1px 2px rgba(27, 31, 36, 0.06);
+  --ui-shadow-2: 0 8px 24px rgba(27, 31, 36, 0.16);
+
+  /* Отступы: шаг 4 px. */
+  --ui-s1: 4px;
+  --ui-s2: 8px;
+  --ui-s3: 12px;
+  --ui-s4: 16px;
+  --ui-s5: 24px;
+  --ui-s6: 32px;
+
+  /* Радиусы. */
+  --ui-r-sm: 6px;
+  --ui-r-md: 10px;
+  --ui-r-lg: 14px;
+
+  /* Типографика обвязки. */
+  --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ui-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --ui-text-xs: 11px;
+  --ui-text-sm: 12px;
+  --ui-text-md: 13px;
+  --ui-text-lg: 15px;
+  --ui-title: 18px;
+
+  /* Высоты контролов. */
+  --ui-control: 30px;
+  --ui-control-sm: 26px;
+
+  /* Совместимость со старыми классами (панель свойств, диалоги). */
+  --pm-panel: var(--ui-surface);
+  --ui-transition: 120ms ease;
+}
+
+/* Тёмная тема обвязки включается тем же атрибутом, что и тема холста. */
+[data-theme="dark"] {
+  --ui-bg: #0d1117;
+  --ui-surface: #161b22;
+  --ui-surface-2: #1b2129;
+  --ui-surface-3: #232a33;
+  --ui-border: #2b3138;
+  --ui-border-strong: #3a424c;
+  --ui-ink: #e6edf3;
+  --ui-ink-2: #a4aebc;
+  --ui-ink-3: #7d8794;
+  --ui-accent: #4c8dff;
+  --ui-accent-hover: #6ba1ff;
+  --ui-accent-ink: #0b1220;
+  --ui-accent-soft: rgba(76, 141, 255, 0.16);
+  --ui-danger: #ff7b72;
+  --ui-danger-soft: rgba(255, 123, 114, 0.14);
+  --ui-success: #56d364;
+  --ui-success-soft: rgba(86, 211, 100, 0.14);
+  --ui-warn: #d29922;
+  --ui-warn-soft: rgba(210, 153, 34, 0.16);
+  --ui-focus: rgba(76, 141, 255, 0.5);
+  --ui-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ui-shadow-2: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+/* Mono: цвет несёт только акцент и опасные действия, остальное — серое. */
+[data-theme="mono"] {
+  --ui-bg: #f7f7f7;
+  --ui-surface: #ffffff;
+  --ui-surface-2: #f0f0f0;
+  --ui-surface-3: #e6e6e6;
+  --ui-border: #d6d6d6;
+  --ui-border-strong: #bcbcbc;
+  --ui-ink: #1a1a1a;
+  --ui-ink-2: #5c5c5c;
+  --ui-ink-3: #8c8c8c;
+  --ui-accent: #3d3d3d;
+  --ui-accent-hover: #242424;
+  --ui-accent-ink: #ffffff;
+  --ui-accent-soft: #ececec;
+  --ui-focus: rgba(60, 60, 60, 0.35);
+}
+
+/* Базовая типографика и фокус — одни для всех компонентов обвязки. */
+.ui-surface {
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-md);
+}
+
+:where(.app, .sidebar, .inspector, .dialog, .ctx-menu, .source) {
+  font-family: var(--ui-font);
+  color: var(--ui-ink);
+}
+
+:where(.app, .sidebar, .inspector, .dialog, .ctx-menu) :where(button, select, input, textarea):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}

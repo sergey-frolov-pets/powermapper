@@ -31,8 +31,10 @@ const ATTITUDE: Record<string, string> = {
   gap: 10px;
   padding: 6px 10px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--pm-surface, #ffffff) 82%, transparent);
+  background: color-mix(in srgb, var(--pm-surface, #ffffff) 96%, transparent);
   border: 1px solid var(--pm-card-stroke, #d0d7de);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  z-index: 2;
   font-size: 11px;
   color: var(--pm-ink-muted, #57606a);
   pointer-events: none;
