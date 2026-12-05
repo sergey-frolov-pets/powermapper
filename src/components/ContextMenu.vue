@@ -95,4 +95,28 @@ button:disabled {
   margin: 3px 4px;
   background: var(--ui-border);
 }
+
+/* Телефон: меню — нижний лист, а не всплывашка у пальца. */
+@media (max-width: 900px) {
+  .ctx-menu {
+    left: 0 !important;
+    right: 0;
+    top: auto !important;
+    bottom: 0;
+    min-width: 0;
+    padding: var(--ui-s2) calc(var(--ui-s2) + env(safe-area-inset-right))
+      calc(var(--ui-s2) + env(safe-area-inset-bottom)) calc(var(--ui-s2) + env(safe-area-inset-left));
+    border-radius: var(--ui-r-lg) var(--ui-r-lg) 0 0;
+    box-shadow: 0 -10px 30px rgba(13, 17, 23, 0.22);
+    z-index: 60;
+  }
+  .ctx-menu button {
+    min-height: 48px;
+    padding: 0 var(--ui-s3);
+    font-size: var(--ui-text-md);
+  }
+  .sep {
+    margin: 6px 8px;
+  }
+}
 </style>

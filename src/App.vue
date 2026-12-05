@@ -43,6 +43,8 @@ const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
 const selection = ref<Selection>(emptySelection());
 const issues = ref<ExtParseError[]>([]);
 const importOpen = ref(false);
+/** Мобильный режим: сайдбар выезжает поверх холста (≤900 px). */
+const drawerOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
 const docs = ref<{ id: string; title: string; updatedAt: number }[]>([]);
 const saveState = ref<"idle" | "saving" | "saved">("idle");
@@ -370,6 +372,10 @@ shortcuts.register({
       ctxMenu.value = null;
       return;
     }
+    if (drawerOpen.value) {
+      drawerOpen.value = false;
+      return;
+    }
     if (importOpen.value) {
       importOpen.value = false;
       return;
@@ -430,6 +436,13 @@ async function openDoc(id: string): Promise<void> {
 
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
+/** На телефоне меню закрывается после действия: кнопки внутри drawer ведут на холст. */
+function onSidebarAct(e: MouseEvent): void {
+  if (!drawerOpen.value) return;
+  const el = e.target as HTMLElement | null;
+  if (el?.closest("button:not(.drawer-close)")) drawerOpen.value = false;
+}
+
 function downloadSvg(): void {
   if (!doc.value || !layout.value) return;
   const svg = renderSvg(doc.value, layout.value, {
@@ -451,8 +464,15 @@ void refreshDocs();
 </script>
 
 <template>
-  <main class="app">
-    <aside class="sidebar">
+  <main class="app" :class="{ 'drawer-open': drawerOpen }">
+    <header class="mobile-bar">
+      <button type="button" class="mb-btn" aria-label="Меню" @click="drawerOpen = true">☰</button>
+      <span class="mb-title">{{ doc ? doc.meta.title || "Карта" : "PowerMap Studio" }}</span>
+      <button type="button" class="mb-btn" aria-label="Отменить" :disabled="!canUndo" @click="undo">↶</button>
+      <button type="button" class="mb-btn" aria-label="Повторить" :disabled="!canRedo" @click="redo">↷</button>
+    </header>
+    <div v-if="drawerOpen" class="scrim" @click="drawerOpen = false" />
+    <aside class="sidebar" @click="onSidebarAct">
       <header class="brand">
         <span class="logo" aria-hidden="true">PM</span>
         <div class="brand-text">
@@ -462,6 +482,7 @@ void refreshDocs();
             <template v-else>карта не открыта</template>
           </p>
         </div>
+        <button type="button" class="drawer-close" aria-label="Закрыть меню" @click="drawerOpen = false">×</button>
       </header>
 
       <section class="panel">
@@ -621,9 +642,17 @@ void refreshDocs();
   grid-template-rows: 1fr auto;
   gap: var(--ui-s3);
   height: 100vh;
+  height: 100dvh;
   padding: var(--ui-s3);
   box-sizing: border-box;
   font: var(--ui-text-md) / 1.45 var(--ui-font);
+}
+
+/* --- Мобильная шапка и выезжающее меню (≤900 px, см. медиа-блок в конце) --- */
+.mobile-bar,
+.scrim,
+.drawer-close {
+  display: none;
 }
 
 /* --- Сайдбар: шапка + панели с заголовками --- */
@@ -1000,6 +1029,7 @@ h1 {
   line-height: 1.55;
 }
 
+
 /* --- Адаптив обвязки (остаток BL-161) ---
    Тесно становится раньше, чем «мобильно»: сайдбар уже, инспектор — поверх холста. */
 @media (max-width: 1280px) {
@@ -1020,13 +1050,198 @@ h1 {
   .actions .btn {
     flex: 0 1 auto;
   }
-  /* Инспектор — выезжающая панель над холстом: холст не сжимается до нечитаемого. */
+}
+/* Инспектор — выезжающая панель над холстом: холст не сжимается до нечитаемого.
+   Только планшетный диапазон: ниже 900 px панель уходит в bottom sheet (InspectorPanel). */
+@media (min-width: 901px) and (max-width: 1100px) {
   .stage > .inspector {
     position: absolute;
     inset: 0 0 0 auto;
     width: min(320px, calc(100% - var(--ui-s2)));
     z-index: 30;
     box-shadow: var(--ui-shadow-2);
+  }
+}
+
+/* --- Телефон и планшет (≤900 px): холст на весь экран, панели поверх ---
+   Сайдбар уезжает в drawer, панель свойств — в bottom sheet (InspectorPanel),
+   тулбар холста получает тач-размеры (PowerCanvas). */
+@media (max-width: 900px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+    padding-top: env(safe-area-inset-top);
+    overflow: hidden;
+  }
+
+  .mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-s1);
+    height: 52px;
+    padding: 0 calc(var(--ui-s2) + env(safe-area-inset-right)) 0 calc(var(--ui-s2) + env(safe-area-inset-left));
+    background: var(--ui-surface);
+    border-bottom: 1px solid var(--ui-border);
+    z-index: 20;
+  }
+  .mb-btn {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 1px solid transparent;
+    border-radius: var(--ui-r-sm);
+    background: none;
+    color: var(--ui-ink);
+    font: 600 18px / 1 var(--ui-font);
+    cursor: pointer;
+  }
+  .mb-btn:active:not(:disabled) {
+    background: var(--ui-surface-2);
+  }
+  .mb-btn:disabled {
+    opacity: 0.35;
+  }
+  .mb-title {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--ui-text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(13, 17, 23, 0.45);
+    z-index: 40;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(86vw, 320px);
+    max-width: 320px;
+    z-index: 50;
+    border-radius: 0 var(--ui-r-md) var(--ui-r-md) 0;
+    box-shadow: var(--ui-shadow-2);
+    padding-top: calc(var(--ui-s3) + env(safe-area-inset-top));
+    padding-bottom: calc(var(--ui-s4) + env(safe-area-inset-bottom));
+    transform: translateX(-102%);
+    visibility: hidden;
+    transition: transform 180ms ease, visibility 0s linear 180ms;
+    -webkit-overflow-scrolling: touch;
+  }
+  .drawer-open .sidebar {
+    transform: none;
+    visibility: visible;
+    transition: transform 180ms ease;
+  }
+  .drawer-close {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    margin-left: auto;
+    border: none;
+    border-radius: 50%;
+    background: var(--ui-surface-2);
+    color: var(--ui-ink);
+    font: 400 22px / 1 var(--ui-font);
+    cursor: pointer;
+  }
+
+  /* Крупные тач-таргеты: 44 px — минимум для пальца. */
+  .btn,
+  .seg-btn,
+  .doc {
+    height: 44px;
+    min-height: 44px;
+    font-size: var(--ui-text-md);
+  }
+  .toggle {
+    min-height: 44px;
+    font-size: var(--ui-text-md);
+  }
+  .link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--ui-text-sm);
+  }
+  .shortcuts summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .stage {
+    padding: var(--ui-s2) calc(var(--ui-s2) + env(safe-area-inset-right)) calc(var(--ui-s2) + env(safe-area-inset-bottom))
+      calc(var(--ui-s2) + env(safe-area-inset-left));
+    gap: 0;
+  }
+  .canvas-wrap {
+    border-radius: var(--ui-r-sm);
+  }
+
+  /* Плашки — во всю ширину, текст переносится вместо обрезки. */
+  .selection-bar,
+  .confirm-bar {
+    left: var(--ui-s2);
+    right: var(--ui-s2);
+    transform: none;
+    width: auto;
+    white-space: normal;
+    flex-wrap: wrap;
+    padding: var(--ui-s2);
+  }
+  .selection-bar {
+    top: var(--ui-s2);
+  }
+  .confirm-bar {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .selection-bar button,
+  .confirm-bar button {
+    min-height: 40px;
+    padding: 0 var(--ui-s3);
+    font-size: var(--ui-text-sm);
+  }
+
+  .empty {
+    padding: var(--ui-s4) var(--ui-s3);
+  }
+  .empty-card {
+    padding: var(--ui-s4);
+  }
+  .empty-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+  }
+  .empty-actions .btn {
+    flex: 1 1 140px;
+  }
+
+  .source {
+    display: none;
+  }
+
+  /* iOS: без подсветки и «увеличения» по долгому тапу на обвязке. */
+  .mobile-bar,
+  .sidebar {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
 }
 </style>

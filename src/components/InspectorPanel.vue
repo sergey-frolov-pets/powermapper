@@ -708,4 +708,83 @@ footer > * {
   flex-direction: column;
   gap: var(--ui-s2);
 }
+
+/* --- Телефон (≤900 px): панель свойств — нижний лист поверх холста --- */
+@media (max-width: 900px) {
+  .inspector {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: auto;
+    max-height: min(78dvh, 640px);
+    z-index: 45;
+    padding: 0 calc(var(--ui-s3) + env(safe-area-inset-right)) calc(var(--ui-s4) + env(safe-area-inset-bottom))
+      calc(var(--ui-s3) + env(safe-area-inset-left));
+    border-radius: var(--ui-r-lg) var(--ui-r-lg) 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    box-shadow: 0 -10px 30px rgba(13, 17, 23, 0.22);
+    gap: var(--ui-s2);
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Ручка-«хват» сверху листа — намекает, что панель выезжает снизу. */
+  .inspector::before {
+    content: "";
+    flex: none;
+    align-self: center;
+    width: 44px;
+    height: 4px;
+    margin: 8px 0 2px;
+    border-radius: 2px;
+    background: var(--ui-border-strong);
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--ui-surface);
+    padding: var(--ui-s1) 0 var(--ui-s2);
+  }
+  /* Поля 44 px и 16 px шрифта: иначе iOS зумит страницу при фокусе. */
+  input,
+  select,
+  textarea {
+    min-height: 44px;
+    font-size: 16px;
+    padding: 8px 10px;
+  }
+  textarea {
+    min-height: 88px;
+  }
+  button {
+    height: 44px;
+    padding: 0 var(--ui-s3);
+    font-size: var(--ui-text-sm);
+  }
+  button.icon {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 20px;
+    border-radius: 50%;
+    background: var(--ui-surface-2);
+  }
+  .grid2 {
+    gap: var(--ui-s2);
+  }
+  .link {
+    min-height: 40px;
+  }
+  .color-row input[type="color"] {
+    width: 44px;
+    height: 40px;
+  }
+  .check {
+    min-height: 44px;
+  }
+}
 </style>
