@@ -39,8 +39,10 @@ import {
 } from "@/core/selection";
 
 const doc = shallowRef<PowerMapDoc | null>(null);
-/** Версия из package.json — подставляется Vite на сборке (define). */
+/** Версия сборки — подставляется Vite (define): `v0.1.0·48`, меняется на каждой заливке. */
 const appVersion = __APP_VERSION__;
+/** Расшифровка для подсказки: номер сборки, коммит, дата по Москве. */
+const appVersionTitle = `сборка ${__APP_BUILD__.build} · коммит ${__APP_BUILD__.sha} · ${__APP_BUILD__.date} МСК`;
 
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
 const selection = ref<Selection>(emptySelection());
@@ -537,7 +539,7 @@ void refreshDocs();
       <button type="button" class="mb-btn" aria-label="Меню" @click="drawerOpen = true">☰</button>
       <span class="mb-title">
         {{ doc ? doc.meta.title || "Карта" : "PowerMap Studio" }}
-        <span class="app-ver">{{ appVersion }}</span>
+        <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
       </span>
       <button type="button" class="mb-btn" aria-label="Отменить" :disabled="!canUndo" @click="undo">↶</button>
       <button type="button" class="mb-btn" aria-label="Повторить" :disabled="!canRedo" @click="redo">↷</button>
@@ -547,7 +549,7 @@ void refreshDocs();
       <header class="brand">
         <span class="logo" aria-hidden="true">PM</span>
         <div class="brand-text">
-          <h1>PowerMap Studio <span class="app-ver">{{ appVersion }}</span></h1>
+          <h1>PowerMap Studio <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span></h1>
           <p class="brand-sub">
             <template v-if="doc">{{ doc.meta.title || "Карта" }} · {{ doc.people.length }} чел. · {{ doc.relations.length }} связей</template>
             <template v-else>карта не открыта</template>
