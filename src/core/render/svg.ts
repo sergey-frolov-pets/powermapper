@@ -77,7 +77,7 @@ function renderStyle(theme: Theme): string {
     ".name{font-size:14px;font-weight:600}",
     ".title{font-size:12px;fill:" + theme.inkMuted + "}",
     ".initials{font-size:11px;font-weight:600;fill:" + theme.ink + "}",
-    ".frame-label{font-size:11px;font-weight:600;fill:" + theme.frameLabel + "}",
+    ".frame-label{font-size:11px;font-weight:600;fill:" + theme.frameLabel + ";paint-order:stroke;stroke:" + theme.halo + ";stroke-width:3px;stroke-linejoin:round;text-transform:uppercase}",
     ".edge-label{font-size:11px;paint-order:stroke;stroke:" + theme.halo + ";stroke-width:3px;stroke-linejoin:round}",
     ".edge-hit{fill:none;stroke:transparent;stroke-width:14px}",
     "</style>",
@@ -104,7 +104,7 @@ export function renderFrames(layout: LayoutResult, theme: Theme, selection?: Sel
     return [
       `<g class="frame${selected ? " selected" : ""}">`,
       `<rect x="${n(f.x)}" y="${n(f.y)}" width="${n(f.width)}" height="${n(f.height)}" rx="14" ${attrs}/>`,
-      `<text class="frame-label" x="${n(f.x + 14)}" y="${n(f.y + 15)}">${escapeXml(f.label)}</text>`,
+      `<text class="frame-label" x="${n(f.x + 12)}" y="${n(f.y - 6)}" fill="${f.stroke}">${escapeXml(f.label)}</text>`,
       "</g>",
     ].join("");
   });

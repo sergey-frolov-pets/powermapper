@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import PersonCard from "./PersonCard.vue";
 import TeamFrameNode from "./canvas/TeamFrameNode.vue";
+import TeamFrameLabel from "./canvas/TeamFrameLabel.vue";
 import ReportEdge from "./canvas/ReportEdge.vue";
 import InfluenceEdge from "./canvas/InfluenceEdge.vue";
 import EdgeHits from "./canvas/EdgeHits.vue";
@@ -197,6 +198,14 @@ const hitContext = computed<HitContext>(() => {
 const marqueeRect = computed(() => (marquee.value ? normalizeRect(marquee.value.from, marquee.value.current) : null));
 
 /** Перетаскиваемая карточка рисуется поверх остальных. */
+/** Рамки: выделенная (и перетаскиваемая) — последней, чтобы её заливка и контур были сверху. */
+const orderedFrames = computed(() => {
+  const frames = previewFrames.value;
+  const active = dragging.value?.frameId ?? [...selectedTeams.value][0];
+  if (!active) return frames;
+  return [...frames].sort((a, b) => Number(a.id === active) - Number(b.id === active));
+});
+
 /** Рамка перетаскиваемой команды смещается вместе с карточками. */
 const previewFrames = computed(() => {
   const drag = dragging.value;
@@ -372,7 +381,7 @@ defineExpose({ fit, isDragging });
       <g :transform="pan.transform.value">
         <g class="frames">
           <TeamFrameNode
-            v-for="f in previewFrames"
+            v-for="f in orderedFrames"
             :key="f.id"
             :frame="f"
             :selected="selectedTeams.has(f.id)"
@@ -407,6 +416,14 @@ defineExpose({ fit, isDragging });
             :y1="g.axis === 'x' ? g.from : g.at"
             :x2="g.axis === 'x' ? g.at : g.to"
             :y2="g.axis === 'x' ? g.to : g.at"
+          />
+        </g>
+        <g class="frame-labels">
+          <TeamFrameLabel
+            v-for="f in orderedFrames"
+            :key="'label-' + f.id"
+            :frame="f"
+            :selected="selectedTeams.has(f.id)"
           />
         </g>
         <PersonCard

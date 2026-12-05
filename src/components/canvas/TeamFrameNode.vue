@@ -21,7 +21,6 @@ defineEmits<{ press: [event: PointerEvent, id: string] }>();
       :stroke="frame.stroke"
       stroke-dasharray="4 3"
     />
-    <text :x="frame.x + 14" :y="frame.y + 15" class="frame-label">{{ frame.label }}</text>
   </g>
 </template>
 
