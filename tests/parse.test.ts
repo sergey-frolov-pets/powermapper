@@ -103,7 +103,7 @@ describe("exportMermaid", () => {
     const doc = parseMermaid(SAMPLE).doc!;
     expect(exportMermaid(doc)).toContain("Директор -.-> Совет");
   });
-});
+
   it("пишет ручные позиции карточек", () => {
     const doc = parseMermaid(SAMPLE).doc!;
     const withPos = {
@@ -126,9 +126,65 @@ describe("exportMermaid", () => {
     });
   });
 
+
   it("по умолчанию координаты не пишет — файл совместим со старыми движками", () => {
     const doc = parseMermaid(SAMPLE).doc!;
     const withPos = { ...doc, positions: { "Директор": { x: 120, y: 40 } } };
     expect(exportMermaid(withPos)).not.toMatch(/\bx=/);
     expect(exportMermaid(doc)).not.toMatch(/\bx=/);
   });
+
+  it("пишет line и via только когда они заданы", () => {
+    const doc = parseMermaid(SAMPLE).doc!;
+    expect(exportMermaid(doc)).not.toMatch(/\bline=|\bvia=/);
+
+    const routed = {
+      ...doc,
+      relations: doc.relations.map((r) =>
+        r.from === "Совет" && r.to === "Финансы"
+          ? { ...r, line: "elbow" as const, via: [{ x: 120.456, y: 340 }, { x: 210, y: 340 }] }
+          : r,
+      ),
+    };
+    const text = exportMermaid(routed);
+    expect(text).toContain("Совет -enemy-> Финансы line=elbow via=120.46,340;210,340");
+    expect(text).toContain("Финансы -supporter-> Директор label=бюджет");
+  });
+
+  it("делает round-trip по line и via", () => {
+    const doc = parseMermaid(SAMPLE).doc!;
+    const routed = {
+      ...doc,
+      relations: doc.relations.map((r) =>
+        r.from === "Совет" && r.to === "Финансы"
+          ? { ...r, line: "curve" as const, via: [{ x: 120.5, y: -40 }, { x: 0, y: 0 }] }
+          : r,
+      ),
+    };
+    const again = parseMermaid(exportMermaid(routed));
+    expect(again.ok, again.errors.map((e) => e.message).join("; ")).toBe(true);
+    const rel = again.doc!.relations.find((r) => r.from === "Совет" && r.to === "Финансы")!;
+    expect(rel.line).toBe("curve");
+    expect(rel.via).toEqual([{ x: 120.5, y: -40 }, { x: 0, y: 0 }]);
+    expect(again.doc!.people.map((p) => p.id)).toEqual(doc.people.map((p) => p.id));
+  });
+
+  it("разбирает line и via вместе с подписью связи", () => {
+    const res = parseMermaid(
+      `powermap\nДиректор [Иван]\nФинансы [Ольга]\nДиректор -enemy-> Финансы label="бюджет и сроки" line=elbow via=10,20;30,40\n`,
+    );
+    expect(res.ok, res.errors.map((e) => e.message).join("; ")).toBe(true);
+    const rel = res.doc!.relations[0]!;
+    expect(rel.label).toBe("бюджет и сроки");
+    expect(rel.line).toBe("elbow");
+    expect(rel.via).toEqual([{ x: 10, y: 20 }, { x: 30, y: 40 }]);
+  });
+
+  it("битый via не ломает разбор связи", () => {
+    const res = parseMermaid(
+      "powermap\nДиректор [Иван]\nФинансы [Ольга]\nДиректор -enemy-> Финансы via=abc,10;5,5\n",
+    );
+    expect(res.ok, res.errors.map((e) => e.message).join("; ")).toBe(true);
+    expect(res.doc!.relations[0]!.via).toEqual([{ x: 5, y: 5 }]);
+  });
+});
