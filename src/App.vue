@@ -7,6 +7,7 @@ import { computeLayout, withPinned } from "@/core/layout/layout";
 import { renderSvg } from "@/core/render/svg";
 import { listDocs, loadDoc, saveDoc } from "@/data/idb/store";
 import { DocHistory } from "@/core/history";
+import { ShortcutRegistry } from "@/core/shortcuts";
 import { applyTheme, resolveTheme, THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { SAMPLE_TEAMS } from "@/samples";
@@ -143,32 +144,26 @@ function clearSelection(): void {
   selection.value = emptySelection();
 }
 
-const isTyping = (target: EventTarget | null): boolean => {
-  const el = target as HTMLElement | null;
-  if (!el) return false;
-  const tag = el.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
-};
+/** Горячие клавиши: одно место регистрации, дубли и сочетания браузера реестр отсекает. */
+const shortcuts = new ShortcutRegistry();
+shortcuts.register({ id: "undo", label: "Отменить", combo: "Ctrl+Z", run: () => undo() });
+shortcuts.register({ id: "redo", label: "Повторить", combo: "Ctrl+Shift+Z", run: () => redo() });
+shortcuts.register({ id: "redo-alt", label: "Повторить (альтернатива)", combo: "Ctrl+Y", run: () => redo() });
+shortcuts.register({
+  id: "escape",
+  label: "Снять выделение / закрыть импорт",
+  combo: "Escape",
+  run: () => {
+    if (importOpen.value) {
+      importOpen.value = false;
+      return;
+    }
+    selection.value = emptySelection();
+  },
+});
 
 function onKeyDown(e: KeyboardEvent): void {
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && !isTyping(e.target)) {
-    const key = e.key.toLowerCase();
-    if (key === "z") {
-      e.preventDefault();
-      if (e.shiftKey) redo();
-      else undo();
-      return;
-    }
-    if (key === "y") {
-      e.preventDefault();
-      redo();
-      return;
-    }
-  }
-  if (e.key !== "Escape") return;
-  // Идёт перетаскивание — отменяет его холст, выделение не трогаем.
-  if (canvasRef.value?.isDragging()) return;
-  clearSelection();
+  shortcuts.handle(e);
 }
 
 onMounted(() => window.addEventListener("keydown", onKeyDown));
@@ -256,6 +251,15 @@ void refreshDocs();
       <div v-if="doc" class="actions">
         <button type="button" @click="downloadSvg">Скачать SVG</button>
       </div>
+      <details class="shortcuts">
+        <summary>Горячие клавиши</summary>
+        <dl>
+          <template v-for="sc in shortcuts.list()" :key="sc.id">
+            <dt>{{ sc.combo }}</dt>
+            <dd>{{ sc.label }}</dd>
+          </template>
+        </dl>
+      </details>
       <label v-if="doc" class="toggle">
         <input type="checkbox" :checked="doc.comms" @change="toggleComms" />
         <span>Таблица коммуникаций</span>
@@ -350,6 +354,31 @@ h2 {
 .actions {
   display: flex;
   gap: 6px;
+}
+
+.shortcuts {
+  font-size: 11px;
+  color: var(--pm-muted, #6b7280);
+}
+.shortcuts summary {
+  cursor: pointer;
+  padding: 2px 0;
+}
+.shortcuts dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  margin: 6px 0 0;
+}
+.shortcuts dt {
+  font-family: ui-monospace, monospace;
+  font-size: 10.5px;
+  white-space: nowrap;
+  align-self: baseline;
+}
+.shortcuts dd {
+  margin: 0;
+  align-self: baseline;
 }
 button {
   font: 12px system-ui, sans-serif;
