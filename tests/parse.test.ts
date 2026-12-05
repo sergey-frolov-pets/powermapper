@@ -104,3 +104,31 @@ describe("exportMermaid", () => {
     expect(exportMermaid(doc)).toContain("Директор -.-> Совет");
   });
 });
+  it("пишет ручные позиции карточек", () => {
+    const doc = parseMermaid(SAMPLE).doc!;
+    const withPos = {
+      ...doc,
+      positions: {
+        "Директор": { x: 120, y: 40 },
+        "Совет": { x: 640.5, y: 980, pinned: false },
+      },
+    };
+    const text = exportMermaid(withPos, { coordinates: true });
+    expect(text).toContain(
+      "Директор [Иван Петров|Генеральный директор] role=D influence=L action=U attitude=++ counterpart=да gender=m x=120 y=40",
+    );
+    expect(text).toContain("x=640.5 y=980 pin=0");
+    const again = parseMermaid(text);
+    expect(again.ok, again.errors.map((e) => e.message).join("; ")).toBe(true);
+    expect(again.doc!.positions).toEqual({
+      "Директор": { x: 120, y: 40 },
+      "Совет": { x: 640.5, y: 980, pinned: false },
+    });
+  });
+
+  it("по умолчанию координаты не пишет — файл совместим со старыми движками", () => {
+    const doc = parseMermaid(SAMPLE).doc!;
+    const withPos = { ...doc, positions: { "Директор": { x: 120, y: 40 } } };
+    expect(exportMermaid(withPos)).not.toMatch(/\bx=/);
+    expect(exportMermaid(doc)).not.toMatch(/\bx=/);
+  });
