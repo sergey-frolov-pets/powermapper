@@ -1,14 +1,38 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import PersonCard from "./PersonCard.vue";
+import TeamFrameNode from "./canvas/TeamFrameNode.vue";
+import TeamFrameLabel from "./canvas/TeamFrameLabel.vue";
+import ReportEdge from "./canvas/ReportEdge.vue";
+import InfluenceEdge from "./canvas/InfluenceEdge.vue";
+import EdgeHits from "./canvas/EdgeHits.vue";
+import CanvasLegend from "./canvas/CanvasLegend.vue";
+import MiniMap from "./canvas/MiniMap.vue";
+import CommsTable from "./canvas/CommsTable.vue";
 import { usePanZoom } from "@/composables/usePanZoom";
-import type { LayoutResult } from "@/core/layout/layout";
+import { buildComms, COMMS_GAP } from "@/core/render/comms";
+import { elbowPolyline, reportEdges, type LayoutResult, type Point, type RenderedEdge } from "@/core/layout/layout";
+import { snapCard, type Guide } from "@/core/layout/snap";
+import { previewBridge } from "@/core/layout/preview";
 import type { PowerMapDoc } from "@/core/model/doc";
+import {
+  emptySelection,
+  normalizeRect,
+  targetsInRect,
+  type EdgeGeometry,
+  type HitContext,
+  type Selection,
+  type Target,
+} from "@/core/selection";
 
-const props = defineProps<{ doc: PowerMapDoc; layout: LayoutResult; selected?: string | null }>();
+const props = defineProps<{ doc: PowerMapDoc; layout: LayoutResult; selection?: Selection }>();
 const emit = defineEmits<{
+  pick: [target: Target | null, additive: boolean];
+  marquee: [selection: Selection, additive: boolean];
+  /** Перетаскивание закончено — только здесь меняем документ. */
   move: [id: string, x: number, y: number];
-  select: [id: string | null];
+  /** Сдвиг команды целиком. */
+  moveMany: [moves: { id: string; x: number; y: number }[]];
 }>();
 
 const host = ref<HTMLElement | null>(null);
@@ -16,19 +40,39 @@ const svg = ref<SVGSVGElement | null>(null);
 const size = ref({ w: 800, h: 600 });
 const pan = usePanZoom();
 
-const dragging = ref<{ id: string; dx: number; dy: number } | null>(null);
+interface DragState {
+  /** Движимые карточки и их позиции до перетаскивания (одна — карточка, много — команда). */
+  items: { id: string; x: number; y: number }[];
+  /** Если тянем команду — её рамка едет вместе с участниками. */
+  frameId?: string;
+  /** Смещение курсора от левого верхнего угла первой карточки, в мировых координатах. */
+  dx: number;
+  dy: number;
+  /** Экранная точка нажатия — для порога «это ещё клик». */
+  start: Point;
+  /** Накопленное смещение в мировых координатах — предпросмотр, без пересчёта раскладки. */
+  offset: Point;
+  /** Направляющие снапа: рисуем, пока тянем. */
+  guides: Guide[];
+  moved: boolean;
+}
 
-const ATTITUDE: Record<string, string> = {
-  "++": "#1a7f37",
-  "+": "#4ac26b",
-  "0": "#8c959f",
-  "-": "#f0883e",
-  "--": "#cf222e",
-};
+const DRAG_THRESHOLD = 3;
+const dragging = ref<DragState | null>(null);
+const marquee = ref<{ from: Point; current: Point; additive: boolean } | null>(null);
+const spaceDown = ref(false);
+
+const selection = computed<Selection>(() => props.selection ?? emptySelection());
+const selectedCards = computed(() => new Set(selection.value.cards));
+const selectedEdges = computed(() => new Set(selection.value.edges));
+const selectedTeams = computed(() => new Set(selection.value.teams));
+
 
 let observer: ResizeObserver | null = null;
 
 onMounted(() => {
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
   if (!host.value) return;
   observer = new ResizeObserver(() => {
     const r = host.value!.getBoundingClientRect();
@@ -39,76 +83,281 @@ onMounted(() => {
   size.value = { w: r.width, h: r.height };
 });
 
-onBeforeUnmount(() => observer?.disconnect());
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  window.removeEventListener("keydown", onKeyDown);
+  window.removeEventListener("keyup", onKeyUp);
+});
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || !el.tagName) return false;
+  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
+}
+
+/** Esc: бросаем предпросмотр, документ не менялся — карточка остаётся на месте. */
+function cancelDrag(): void {
+  dragging.value = null;
+}
+
+function onKeyDown(e: KeyboardEvent): void {
+  if (e.key === "Escape") {
+    if (dragging.value) {
+      cancelDrag();
+      e.stopPropagation();
+      return;
+    }
+  }
+  if (e.key === " " && !isTypingTarget(e.target)) spaceDown.value = true;
+}
+
+function onKeyUp(e: KeyboardEvent): void {
+  if (e.key === " ") spaceDown.value = false;
+}
 
 function origin(): { left: number; top: number } {
   const r = svg.value!.getBoundingClientRect();
   return { left: r.left, top: r.top };
 }
 
+function clientToWorld(e: PointerEvent): Point {
+  const o = origin();
+  return pan.screenToWorld(e.clientX - o.left, e.clientY - o.top);
+}
+
+function isAdditive(e: PointerEvent): boolean {
+  return e.shiftKey || e.metaKey || e.ctrlKey;
+}
+
+/** Клик по миникарте уже посчитал tx/ty: ставим как есть. */
+function onMiniNavigate(tx: number, ty: number): void {
+  pan.tx.value = tx;
+  pan.ty.value = ty;
+}
+
 function onWheel(e: WheelEvent): void {
   pan.onWheel(e, origin());
 }
 
+function pathOf(points: Point[]): string {
+  return points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+}
+
+/** Движимые карточки так, как они выглядят во время драга. */
+const previewCards = computed(() => {
+  const drag = dragging.value;
+  const map = new Map<string, { id: string; x: number; y: number; width: number; height: number }>();
+  if (!drag) return map;
+  for (const it of drag.items) {
+    const card = props.layout.cards.find((c) => c.id === it.id);
+    if (!card) continue;
+    map.set(it.id, { ...card, x: it.x + drag.offset.x, y: it.y + drag.offset.y });
+  }
+  return map;
+});
+
+/**
+ * Cheap-режим: рёбра перетаскиваемой карточки — прямая от кромки до кромки,
+ * остальные остаются на месте. Полный роутинг — на отпускании.
+ */
+const reportEdgesList = computed(() => {
+  const list = reportEdges(props.doc, props.layout);
+  const moved = previewCards.value;
+  if (moved.size === 0) return list;
+  // reportEdges идут в порядке layout.elbows — по нему и находим концы связи.
+  return list.map((edge, i) => {
+    const elbow = props.layout.elbows[i];
+    const from = elbow?.from ? moved.get(elbow.from) : undefined;
+    const to = elbow?.to ? moved.get(elbow.to) : undefined;
+    if (from && !to) {
+      const other = props.layout.cards.find((c) => c.id === elbow!.to);
+      return other ? previewBridge(edge, from, other) : edge;
+    }
+    if (to && !from) {
+      const other = props.layout.cards.find((c) => c.id === elbow!.from);
+      return other ? previewBridge(edge, to, other) : edge;
+    }
+    return edge;
+  });
+});
+
+const influenceEdges = computed(() => props.layout.influences);
+const comms = computed(() => buildComms(props.doc, props.layout));
+const commsY = computed(
+  () => (props.layout.origin?.y ?? 0) + props.layout.height + COMMS_GAP,
+);
+
+const hitContext = computed<HitContext>(() => {
+  const edges: EdgeGeometry[] = [
+    ...props.layout.influences.map((p) => ({ id: p.id, points: p.points })),
+    ...reportEdgesList.value.map((e) => ({ id: e.id, points: e.points })),
+  ];
+  return { cards: props.layout.cards, frames: props.layout.frames, edges };
+});
+
+const marqueeRect = computed(() => (marquee.value ? normalizeRect(marquee.value.from, marquee.value.current) : null));
+
+/** Перетаскиваемая карточка рисуется поверх остальных. */
+/** Рамки: выделенная (и перетаскиваемая) — последней, чтобы её заливка и контур были сверху. */
+const orderedFrames = computed(() => {
+  const frames = previewFrames.value;
+  const active = dragging.value?.frameId ?? [...selectedTeams.value][0];
+  if (!active) return frames;
+  return [...frames].sort((a, b) => Number(a.id === active) - Number(b.id === active));
+});
+
+/** Рамка перетаскиваемой команды смещается вместе с карточками. */
+const previewFrames = computed(() => {
+  const drag = dragging.value;
+  if (!drag?.frameId) return props.layout.frames;
+  return props.layout.frames.map((f) =>
+    f.id === drag.frameId ? { ...f, x: f.x + drag.offset.x, y: f.y + drag.offset.y } : f,
+  );
+});
+
+const orderedCards = computed(() => {
+  const drag = dragging.value;
+  if (!drag) return props.layout.cards;
+  const ids = new Set(drag.items.map((i) => i.id));
+  return [...props.layout.cards].sort((a, b) => Number(ids.has(a.id)) - Number(ids.has(b.id)));
+});
+
 function onBackgroundDown(e: PointerEvent): void {
-  if (e.button !== 0) return;
-  emit("select", null);
-  pan.startPan(e);
+  const wantPan = e.button === 1 || spaceDown.value;
+  if (e.button !== 0 && e.button !== 1) return;
+  if (wantPan) {
+    pan.startPan(e);
+    svg.value?.setPointerCapture(e.pointerId);
+    return;
+  }
+  marquee.value = { from: clientToWorld(e), current: clientToWorld(e), additive: isAdditive(e) };
   svg.value?.setPointerCapture(e.pointerId);
 }
 
 function onCardDown(e: PointerEvent, id: string): void {
   if (e.button !== 0) return;
   e.stopPropagation();
-  emit("select", id);
+  const additive = isAdditive(e);
+  emit("pick", { kind: "card", id }, additive);
+  if (spaceDown.value) {
+    pan.startPan(e);
+    svg.value?.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (additive) return;
   const card = props.layout.cards.find((c) => c.id === id);
   if (!card) return;
-  const o = origin();
-  const w = pan.screenToWorld(e.clientX - o.left, e.clientY - o.top);
-  dragging.value = { id, dx: w.x - card.x, dy: w.y - card.y };
+  startDrag(e, [{ id, x: card.x, y: card.y }]);
+}
+
+/** Общий старт перетаскивания: одна карточка или вся команда. */
+function startDrag(e: PointerEvent, items: { id: string; x: number; y: number }[], frameId?: string): void {
+  if (items.length === 0) return;
+  const w = clientToWorld(e);
+  const first = items[0];
+  dragging.value = {
+    items,
+    frameId,
+    dx: w.x - first.x,
+    dy: w.y - first.y,
+    start: { x: e.clientX, y: e.clientY },
+    offset: { x: 0, y: 0 },
+    guides: [],
+    moved: false,
+  };
   svg.value?.setPointerCapture(e.pointerId);
+}
+
+function onEdgeDown(e: PointerEvent, id: string): void {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  emit("pick", { kind: "edge", id }, isAdditive(e));
+}
+
+function onFrameDown(e: PointerEvent, id: string): void {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  const additive = isAdditive(e);
+  emit("pick", { kind: "team", id }, additive);
+  if (spaceDown.value) {
+    pan.startPan(e);
+    svg.value?.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (additive) return;
+  // Рамка тянет всю команду: участники двигаются вместе, рамка и подпись — за ними.
+  const members = props.layout.cards
+    .filter((c) => c.person.team === id)
+    .map((c) => ({ id: c.id, x: c.x, y: c.y }));
+  startDrag(e, members, id);
 }
 
 function onPointerMove(e: PointerEvent): void {
   if (dragging.value) {
-    const o = origin();
-    const w = pan.screenToWorld(e.clientX - o.left, e.clientY - o.top);
-    emit("move", dragging.value.id, w.x - dragging.value.dx, w.y - dragging.value.dy);
+    const drag = dragging.value;
+    if (!drag.moved) {
+      const dx = e.clientX - drag.start.x;
+      const dy = e.clientY - drag.start.y;
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      drag.moved = true;
+    }
+    const w = clientToWorld(e);
+    // Только предпросмотр: раскладку пересчитываем на отпускании, иначе карта дёргается.
+    const rawX = w.x - drag.dx;
+    const rawY = w.y - drag.dy;
+    const first = drag.items[0];
+    // Снап — только для одиночной карточки: у группы центров и краёв слишком много.
+    const card = drag.items.length === 1 ? props.layout.cards.find((c) => c.id === first.id) : undefined;
+    if (card && !e.altKey) {
+      const snapped = snapCard(props.layout.cards, first.id, rawX, rawY, card.width, card.height);
+      drag.offset = { x: snapped.x - first.x, y: snapped.y - first.y };
+      drag.guides = snapped.guides;
+    } else {
+      drag.offset = { x: rawX - first.x, y: rawY - first.y };
+      drag.guides = [];
+    }
+    return;
+  }
+  if (marquee.value) {
+    marquee.value = { ...marquee.value, current: clientToWorld(e) };
     return;
   }
   pan.movePan(e);
 }
 
 function onPointerUp(): void {
+  if (marquee.value) {
+    const rect = normalizeRect(marquee.value.from, marquee.value.current);
+    const tiny = rect.width < 4 && rect.height < 4;
+    if (tiny) emit("pick", null, false);
+    else emit("marquee", targetsInRect(hitContext.value, rect), marquee.value.additive);
+    marquee.value = null;
+  }
+  const drag = dragging.value;
+  if (drag?.moved) {
+    const moves = drag.items.map((it) => ({
+      id: it.id,
+      x: it.x + drag.offset.x,
+      y: it.y + drag.offset.y,
+    }));
+    if (moves.length === 1) emit("move", moves[0].id, moves[0].x, moves[0].y);
+    else emit("moveMany", moves);
+  }
+  if (drag) drag.guides = [];
   dragging.value = null;
   pan.endPan();
 }
 
 function fit(): void {
-  pan.fit(size.value.w, size.value.h, props.layout.width, props.layout.height);
+  pan.fit(size.value.w, size.value.h, props.layout.width, props.layout.height, props.layout.origin);
 }
 
-function elbowPath(x1: number, y1: number, x2: number, y2: number, midY: number, midX?: number): string {
-  if (midX !== undefined) return `M ${x1} ${y1} H ${midX} V ${y2} H ${x2}`;
-  return `M ${x1} ${y1} V ${midY} H ${x2} V ${y2}`;
+/** Идёт ли перетаскивание: родитель по Esc не сбрасывает выделение, пока тянем карточку. */
+function isDragging(): boolean {
+  return Boolean(dragging.value?.moved);
 }
 
-const reportPaths = computed(() => {
-  const byPair = new Map<string, { style: string }>();
-  for (const r of props.doc.relations) {
-    if (r.kind === "reports") byPair.set(`${r.from}\u0000${r.to}`, { style: r.style ?? "solid" });
-  }
-  return props.layout.elbows.map((e) => {
-    const key = `${e.from ?? ""}\u0000${e.to ?? ""}`;
-    const style = byPair.get(key)?.style ?? "solid";
-    return {
-      d: elbowPath(e.x1, e.y1, e.x2, e.y2, e.midY, e.midX),
-      dashed: style !== "solid",
-    };
-  });
-});
-
-defineExpose({ fit });
+defineExpose({ fit, isDragging });
 </script>
 
 <template>
@@ -117,6 +366,7 @@ defineExpose({ fit });
       ref="svg"
       :width="size.w"
       :height="size.h"
+      :class="{ grab: spaceDown }"
       @wheel="onWheel"
       @pointerdown="onBackgroundDown"
       @pointermove="onPointerMove"
@@ -130,98 +380,147 @@ defineExpose({ fit });
       </defs>
       <g :transform="pan.transform.value">
         <g class="frames">
-          <g v-for="f in layout.frames" :key="f.id">
-            <rect
-              :x="f.x"
-              :y="f.y"
-              :width="f.width"
-              :height="f.height"
-              rx="14"
-              :fill="f.fill"
-              fill-opacity="0.55"
-              :stroke="f.stroke"
-              stroke-dasharray="4 3"
-            />
-            <text :x="f.x + 14" :y="f.y + 15" :fill="f.stroke" class="frame-label">{{ f.label }}</text>
-          </g>
+          <TeamFrameNode
+            v-for="f in orderedFrames"
+            :key="f.id"
+            :frame="f"
+            :selected="selectedTeams.has(f.id)"
+            @press="onFrameDown"
+          />
         </g>
         <g class="edges">
-          <path
-            v-for="(p, i) in reportPaths"
-            :key="`r${i}`"
-            :d="p.d"
-            :class="{ dashed: p.dashed }"
-            class="report"
-            marker-end="url(#pm-arrow)"
+          <ReportEdge
+            v-for="p in reportEdgesList"
+            :key="`r${p.id}`"
+            :edge="p"
+            :selected="selectedEdges.has(p.id)"
           />
-          <g v-for="(p, i) in layout.influences" :key="`i${i}`" class="influence">
-            <path
-              :d="p.d"
-              :stroke="p.color"
-              :stroke-dasharray="p.dashed ? '6 4' : undefined"
-              fill="none"
-              marker-end="url(#pm-arrow)"
-              :class="{ reverse: p.both }"
-            />
-            <text v-if="p.relation.label" :x="p.mid.x" :y="p.mid.y" text-anchor="middle" :fill="p.color">
-              {{ p.relation.label }}
-            </text>
-          </g>
+          <InfluenceEdge
+            v-for="p in influenceEdges"
+            :key="`i${p.id}`"
+            :path="p"
+            :selected="selectedEdges.has(p.id)"
+          />
+        </g>
+        <EdgeHits
+          :reports="reportEdgesList"
+          :influences="influenceEdges"
+          @press="onEdgeDown"
+        />
+        <CommsTable v-if="comms" :block="comms" :y="commsY" />
+        <g v-if="dragging && dragging.guides.length" class="guides" aria-hidden="true">
+          <line
+            v-for="g in dragging.guides"
+            :key="`${g.axis}-${g.at}`"
+            :x1="g.axis === 'x' ? g.at : g.from"
+            :y1="g.axis === 'x' ? g.from : g.at"
+            :x2="g.axis === 'x' ? g.at : g.to"
+            :y2="g.axis === 'x' ? g.to : g.at"
+          />
+        </g>
+        <g class="frame-labels">
+          <TeamFrameLabel
+            v-for="f in orderedFrames"
+            :key="'label-' + f.id"
+            :frame="f"
+            :selected="selectedTeams.has(f.id)"
+          />
         </g>
         <PersonCard
-          v-for="card in layout.cards"
+          v-for="card in orderedCards"
           :key="card.id"
           :card="card"
-          :selected="card.id === props.selected"
+          :selected="selectedCards.has(card.id)"
+          :drag="dragging && dragging.items.some((i) => i.id === card.id) ? dragging.offset : null"
           @pointerdown="onCardDown($event, card.id)"
+        />
+        <rect
+          v-if="marqueeRect"
+          :x="marqueeRect.x"
+          :y="marqueeRect.y"
+          :width="marqueeRect.width"
+          :height="marqueeRect.height"
+          class="marquee"
+          rx="2"
         />
       </g>
     </svg>
-    <div v-if="doc.people.some((p) => p.attitude)" class="legend">
-      <span v-for="(color, key) in ATTITUDE" :key="key" class="chip">
-        <i :style="{ background: color }" />{{ key }}
-      </span>
-    </div>
+    <CanvasLegend :visible="doc.people.some((p) => p.attitude)" />
+    <MiniMap
+      :layout="layout"
+      :scale="pan.scale.value"
+      :tx="pan.tx.value"
+      :ty="pan.ty.value"
+      :view-width="size.w"
+      :view-height="size.h"
+      @navigate="onMiniNavigate"
+    />
     <div class="tools">
       <button type="button" @click="fit">Вписать</button>
       <button type="button" @click="pan.reset()">100%</button>
       <span class="zoom">{{ Math.round(pan.scale.value * 100) }}%</span>
     </div>
+    <p class="hint">рамка — выделение · Shift — добавить · пробел или средняя кнопка — панорама</p>
   </div>
 </template>
 
 <style scoped>
+.guides line {
+  stroke: var(--pm-guide, #0969da);
+  stroke-width: 1;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
 .canvas-host {
-  position: relative;
-  height: 100%;
-  min-height: 420px;
-  background: #ffffff;
-  background-image: radial-gradient(#e5e8eb 1px, transparent 1px);
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  background: var(--pm-surface, #fff);
+  background-image: radial-gradient(var(--pm-grid, #e5e8eb) 1px, transparent 1px);
   background-size: 20px 20px;
   overflow: hidden;
-  border: 1px solid #d0d7de;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 10px;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 svg {
   display: block;
 }
+svg.grab {
+  cursor: grab;
+}
 .report {
   fill: none;
-  stroke: #8c959f;
+  stroke: var(--pm-edge, #8c959f);
   stroke-width: 1.4;
 }
 .report.dashed {
   stroke-dasharray: 5 4;
 }
+.report.selected {
+  stroke: var(--pm-selection, #0969da);
+  stroke-width: 2.8;
+}
 .influence path {
   stroke-width: 1.8;
+}
+.influence.selected path {
+  stroke-width: 3.4;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pm-selection, #0969da) 45%, transparent));
 }
 .influence text {
   font: 11px system-ui, sans-serif;
   paint-order: stroke;
-  stroke: #fff;
+  stroke: var(--pm-halo, #fff);
   stroke-width: 3px;
+}
+.marquee {
+  fill: color-mix(in srgb, var(--pm-marquee, #1f883d) 10%, transparent);
+  stroke: var(--pm-marquee, #1f883d);
+  stroke-dasharray: 4 3;
+  pointer-events: none;
 }
 .tools {
   position: absolute;
@@ -230,39 +529,23 @@ svg {
   display: flex;
   gap: 6px;
   align-items: center;
-  background: rgb(255 255 255 / 92%);
-  border: 1px solid #d0d7de;
+  background: color-mix(in srgb, var(--pm-surface, #fff) 92%, transparent);
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 8px;
   padding: 6px 8px;
 }
 button {
   font: 12px system-ui, sans-serif;
   padding: 4px 8px;
-  border: 1px solid #d0d7de;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 6px;
-  background: #f6f8fa;
+  background: var(--pm-frame-fill, #f6f8fa);
+  color: var(--pm-ink, #1f2328);
   cursor: pointer;
 }
 .frame-label {
   font: 600 11px system-ui, sans-serif;
-}
-.legend {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  display: flex;
-  gap: 10px;
-  background: rgb(255 255 255 / 92%);
-  border: 1px solid #d0d7de;
-  border-radius: 8px;
-  padding: 6px 10px;
-  font: 11px system-ui, sans-serif;
-  color: #57606a;
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  fill: var(--pm-frame-label, #3d444d);
 }
 .chip i {
   width: 9px;
@@ -272,8 +555,17 @@ button {
 }
 .zoom {
   font: 12px ui-monospace, monospace;
-  color: #57606a;
+  color: var(--pm-ink-muted, #57606a);
   min-width: 40px;
   text-align: right;
+}
+.hint {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  margin: 0;
+  font: 11px system-ui, sans-serif;
+  color: var(--pm-edge, #8c959f);
+  pointer-events: none;
 }
 </style>

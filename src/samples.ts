@@ -19,6 +19,7 @@ ops -> dev
 cfo -supporter-> ceo label=бюджет
 dev -blocker-> ops label=релиз
 hr -supporter-> ceo label=найм
+comms on
 `;
 
 export const SAMPLE_MIN = `powermap

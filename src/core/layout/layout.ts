@@ -5,6 +5,7 @@ import {
   type ReportingElbow,
 } from "@/vendor/code2graph/engines/orgchart";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
+import type { Theme } from "@/core/theme";
 
 export const CARD_MIN_W = 184;
 export const CARD_MAX_W = 340;
@@ -16,7 +17,7 @@ export const ROW_GAP = 64;
 export const AVATAR = 40;
 
 /** Оценка ширины строки без canvas: кириллица ~0.56em, латиница ~0.52em. */
-function textWidth(text: string, fontSize: number): number {
+export function textWidth(text: string, fontSize: number): number {
   let em = 0;
   for (const ch of text) em += /[а-яёА-ЯЁ]/.test(ch) ? 0.56 : 0.52;
   return Math.round(em * fontSize);
@@ -55,6 +56,8 @@ export interface Point {
 }
 
 export interface InfluencePath {
+  /** id связи из документа — по нему выделяем ребро. */
+  id: string;
   relation: Relation;
   d: string;
   from: Point;
@@ -63,6 +66,8 @@ export interface InfluencePath {
   color: string;
   dashed: boolean;
   both: boolean;
+  /** Ломаная (17 сэмплов кривой) — для попадания курсором и выделения рамкой. */
+  points: Point[];
 }
 
 export interface TeamFrame {
@@ -76,6 +81,14 @@ export interface TeamFrame {
   stroke: string;
 }
 
+export interface RenderedEdge {
+  /** id связи из документа — по нему выделяем ребро. */
+  id: string;
+  d: string;
+  points: Point[];
+  dashed: boolean;
+}
+
 export interface LayoutResult {
   cards: PlacedCard[];
   width: number;
@@ -83,6 +96,8 @@ export interface LayoutResult {
   elbows: ReportingElbow[];
   influences: InfluencePath[];
   frames: TeamFrame[];
+  /** Левый верхний угол содержимого: рамка команды может уходить в минус, viewBox начинается с него. */
+  origin: { x: number; y: number };
 }
 
 const DEFAULT_LINK_COLORS: Record<string, string> = {
@@ -93,9 +108,14 @@ const DEFAULT_LINK_COLORS: Record<string, string> = {
   rival: "#bf3989",
 };
 
-export function linkColor(doc: PowerMapDoc, name: string | undefined): string {
+export function linkColor(doc: PowerMapDoc, name: string | undefined, theme?: Theme): string {
   const style = doc.linkStyles.find((l) => l.name === name);
-  return style?.color ?? DEFAULT_LINK_COLORS[name ?? ""] ?? "#6e7781";
+  // mono — режим печати: цвет из документа игнорируем, иначе карта останется цветной.
+  // Парсер кладёт в документ цвета палитры по умолчанию; такие считаем темой и в тёмной перекрашиваем.
+  const palette = DEFAULT_LINK_COLORS[name ?? ""]?.toLowerCase();
+  const isPaletteDefault = style !== undefined && palette !== undefined && style.color.toLowerCase() === palette;
+  if (style && theme?.name !== "mono" && !isPaletteDefault) return style.color;
+  return theme?.linkColors[name ?? ""] ?? DEFAULT_LINK_COLORS[name ?? ""] ?? theme?.linkFallback ?? "#6e7781";
 }
 
 export function linkDashed(doc: PowerMapDoc, name: string | undefined): boolean {
@@ -117,7 +137,7 @@ function borderPoint(card: PlacedCard, toward: Point): Point {
 }
 
 /** Кривая влияния: дуга в одну сторону; у соседних карточек — обход снизу, чтобы не было петли. */
-function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Relation): InfluencePath {
+function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Relation, theme?: Theme): InfluencePath {
   const ca = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
   const cb = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
   let start = borderPoint(from, cb);
@@ -151,24 +171,79 @@ function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Re
     };
   };
   const mid = bez(0.5);
+  const normal = { x: -dy / len, y: dx / len };
+  const points: Point[] = [];
+  for (let i = 0; i <= 16; i += 1) points.push(bez(i / 16));
   const d = `M ${round(start.x)} ${round(start.y)} C ${round(c1.x)} ${round(c1.y)}, ${round(c2.x)} ${round(c2.y)}, ${round(end.x)} ${round(end.y)}`;
   return {
+    id: r.id,
     relation: r,
     d,
     from: start,
     to: end,
-    mid: { x: round(mid.x), y: round(mid.y + 14) },
-    color: linkColor(doc, r.linkType),
+    mid: { x: round(mid.x + normal.x * 10), y: round(mid.y + normal.y * 10) },
+    color: linkColor(doc, r.linkType, theme),
     dashed: linkDashed(doc, r.linkType),
     both: r.both === true,
+    points,
   };
+}
+
+/** Ломаная ортогонального ребра подчинения — та же геометрия, что в SVG-пути. */
+export function elbowPolyline(e: ReportingElbow): Point[] {
+  if (e.midX !== undefined) {
+    return [
+      { x: e.x1, y: e.y1 },
+      { x: e.midX, y: e.y1 },
+      { x: e.midX, y: e.y2 },
+      { x: e.x2, y: e.y2 },
+    ];
+  }
+  return [
+    { x: e.x1, y: e.y1 },
+    { x: e.x1, y: e.midY },
+    { x: e.x2, y: e.midY },
+    { x: e.x2, y: e.y2 },
+  ];
 }
 
 function round(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-export function computeLayout(doc: PowerMapDoc): LayoutResult {
+/** Путь локтя подчинения: горизонтальная середина либо вертикальная. */
+export function elbowPath(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  midY: number,
+  midX?: number,
+): string {
+  if (midX !== undefined) return `M ${x1} ${y1} H ${midX} V ${y2} H ${x2}`;
+  return `M ${x1} ${y1} V ${midY} H ${x2} V ${y2}`;
+}
+
+/** Рёбра подчинения с id и стилем: один источник для холста и SVG-рендера. */
+export function reportEdges(doc: PowerMapDoc, layout: LayoutResult): RenderedEdge[] {
+  const idByPair = new Map<string, string>();
+  for (const r of doc.relations) {
+    if (r.kind === "reports") idByPair.set(`${r.from}\u0000${r.to}`, r.id);
+  }
+  return layout.elbows.map((e, index) => {
+    const key = `${e.from ?? ""}\u0000${e.to ?? ""}`;
+    const id = idByPair.get(key) ?? `reports:${e.from ?? index}>${e.to ?? index}`;
+    const style = doc.relations.find((r) => r.id === id)?.style ?? "solid";
+    return {
+      id,
+      d: elbowPath(e.x1, e.y1, e.x2, e.y2, e.midY, e.midX),
+      points: elbowPolyline(e),
+      dashed: style !== "solid",
+    };
+  });
+}
+
+export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
   const people = doc.people;
   const reportEdges = doc.relations
     .filter((r) => r.kind === "reports" && r.from !== r.to)
@@ -200,35 +275,59 @@ export function computeLayout(doc: PowerMapDoc): LayoutResult {
     };
   });
 
+  // Ручная правка приоритетнее авторазноса: двинул карточку — команды остаются как есть.
+  const hasPins = Object.keys(doc.positions).length > 0;
+  const { cards: placedCards, frames } = hasPins
+    ? { cards, frames: computeTeamFrames(doc, cards, theme) }
+    : separateTeamBlocks(doc, cards, theme);
+
+  // Рамка команды выходит вверх и влево за карточку (отступ + заголовок), поэтому за карточку (отступ + заголовок), поэтому
+  // содержимое может начинаться с отрицательных координат. Карточки не двигаем —
+  // иначе перетаскивание теряет точность; холст и экспорт начинаются с origin.
+  const minX = Math.min(0, ...placedCards.map((c) => c.x), ...frames.map((f) => f.x));
+  const minY = Math.min(0, ...placedCards.map((c) => c.y), ...frames.map((f) => f.y));
+
+  const shifted = new Map(placedCards.map((c) => [c.id, c]));
   const elbows = reportingElbowRoutes(
-    placed.map((pl) => ({ ...pl, x: doc.positions[pl.node.id]?.x ?? pl.x, y: doc.positions[pl.node.id]?.y ?? pl.y })),
+    placed.map((pl) => ({
+      ...pl,
+      x: shifted.get(pl.node.id)?.x ?? doc.positions[pl.node.id]?.x ?? pl.x,
+      y: shifted.get(pl.node.id)?.y ?? doc.positions[pl.node.id]?.y ?? pl.y,
+    })),
     reportEdges,
     0,
     0,
   );
 
-  const byId = new Map(cards.map((c) => [c.id, c]));
+  const byId = new Map(placedCards.map((c) => [c.id, c]));
   const influences: InfluencePath[] = [];
   for (const r of doc.relations) {
     if (r.kind !== "influence") continue;
     const from = byId.get(r.from);
     const to = byId.get(r.to);
     if (!from || !to) continue;
-    influences.push(influencePath(doc, from, to, r));
+    influences.push(influencePath(doc, from, to, r, theme));
   }
 
-  const frames = computeTeamFrames(doc, cards);
-  const maxX = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.x + c.width), 0);
-  const maxY = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.y + c.height), 0);
+  const maxX = placedCards.concat(frames as never).reduce((m, c) => Math.max(m, c.x + c.width), 0);
+  const maxY = placedCards.concat(frames as never).reduce((m, c) => Math.max(m, c.y + c.height), 0);
 
-  return { cards, width: maxX, height: maxY, elbows, influences, frames };
+  return {
+    cards: placedCards,
+    width: maxX - minX,
+    height: maxY - minY,
+    elbows,
+    influences,
+    frames,
+    origin: { x: minX, y: minY },
+  };
 }
 
 const FRAME_PAD = 18;
 const FRAME_HEADER = 20;
 
 /** Рамки команд: bounding box участников с отступом и заголовком. Без переукладки дерева. */
-export function computeTeamFrames(doc: PowerMapDoc, cards: PlacedCard[]): TeamFrame[] {
+export function computeTeamFrames(doc: PowerMapDoc, cards: PlacedCard[], theme?: Theme): TeamFrame[] {
   if (doc.teams.length === 0) return [];
   const frames: TeamFrame[] = [];
   for (const team of doc.teams) {
@@ -245,15 +344,134 @@ export function computeTeamFrames(doc: PowerMapDoc, cards: PlacedCard[]): TeamFr
       y,
       width: right - x,
       height: bottom - y,
-      fill: team.fill ?? "#f6f8fa",
-      stroke: team.stroke ?? "#d0d7de",
+      fill: (theme?.name !== "mono" && team.fill) || theme?.frameFill || "#f6f8fa",
+      stroke: (theme?.name !== "mono" && team.stroke) || theme?.frameStroke || "#d0d7de",
     });
   }
   // Вложенные команды рисуем поверх внешних: сортировка по площади, большие первыми.
   return frames.sort((a, b) => b.width * b.height - a.width * a.height);
 }
 
+const FRAME_GAP = 16;
+/** Разнос не должен раздувать карту: команды перемешаны деревом, и полное разнесение растягивает
+ *  полотно пропорционально числу команд. Если рост площади больше порога — оставляем как есть. */
+const MAX_AREA_GROWTH = 1.6;
+
+interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function boundsArea(boxes: Rect[]): number {
+  if (boxes.length === 0) return 0;
+  const left = Math.min(...boxes.map((b) => b.x));
+  const top = Math.min(...boxes.map((b) => b.y));
+  const right = Math.max(...boxes.map((b) => b.x + b.width));
+  const bottom = Math.max(...boxes.map((b) => b.y + b.height));
+  return (right - left) * (bottom - top);
+}
+
+function overlaps(a: Rect, b: Rect): boolean {
+  const dx = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const dy = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return dx > 0 && dy > 0;
+}
+
+/** Минимальный сдвиг, выводящий box из other с зазором: куда ближе — туда и уезжаем. */
+function escapeShift(box: Rect, other: Rect, gap: number): { dx: number; dy: number } {
+  const right = other.x + other.width - box.x + gap;
+  const left = box.x + box.width - other.x + gap;
+  const down = other.y + other.height - box.y + gap;
+  const up = box.y + box.height - other.y + gap;
+  const options: { dx: number; dy: number }[] = [
+    { dx: right, dy: 0 },
+    { dx: -left, dy: 0 },
+    { dx: 0, dy: down },
+    { dx: 0, dy: -up },
+  ];
+  return options.reduce((best, o) =>
+    Math.abs(o.dx) + Math.abs(o.dy) < Math.abs(best.dx) + Math.abs(best.dy) ? o : best,
+  );
+}
+
+/**
+ * Разносит рамки пересекающихся команд, сдвигая участников команды целым блоком.
+ * Рамки идут от большой к меньшей: крупная структура остаётся на месте, мелкая отъезжает
+ * по оси минимального перекрытия. Возвращает карточки с новыми координатами и рамки.
+ */
+export function separateTeamBlocks(
+  doc: PowerMapDoc,
+  cards: PlacedCard[],
+  theme?: Theme,
+): { cards: PlacedCard[]; frames: TeamFrame[] } {
+  const frames = computeTeamFrames(doc, cards, theme);
+  if (frames.length < 2) return { cards, frames };
+
+  const parentOf = new Map<string, string | null>(doc.teams.map((t) => [t.id, t.parent ?? null]));
+  const childrenOf = new Map<string, string[]>();
+  for (const t of doc.teams) {
+    const parent = t.parent ?? null;
+    if (!parent) continue;
+    childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), t.id]);
+  }
+  /** Команда и все вложенные в неё: двигаются одним блоком, иначе вложенность рвётся. */
+  const groupOf = (id: string): string[] => {
+    const out = [id];
+    for (let i = 0; i < out.length; i += 1) {
+      const cur = out[i];
+      if (!cur) continue;
+      out.push(...(childrenOf.get(cur) ?? []));
+    }
+    return out;
+  };
+
+  const byId = new Map(cards.map((c) => [c.id, { ...c }]));
+  const moved = new Set<string>();
+  const placed: Rect[] = [];
+
+  // frames уже отсортированы по площади: большие первыми.
+  for (const frame of frames) {
+    if (moved.has(frame.id)) continue; // уехала вместе с родительской командой
+    const group = new Set(groupOf(frame.id));
+    const box: Rect = { x: frame.x, y: frame.y, width: frame.width, height: frame.height };
+
+    // Сдвиг от одной рамки может увести блок в другую — повторяем до устойчивого положения.
+    for (let guard = 0; guard < 12; guard += 1) {
+      const other = placed.find((p) => overlaps(box, p));
+      if (!other) break;
+      const shift = escapeShift(box, other, FRAME_GAP);
+      box.x += shift.dx;
+      box.y += shift.dy;
+      for (const c of byId.values()) {
+        if (!c.person.team || !group.has(c.person.team)) continue;
+        c.x += shift.dx;
+        c.y += shift.dy;
+      }
+    }
+
+    for (const id of group) moved.add(id);
+    placed.push(box);
+  }
+
+  const next = cards.map((c) => byId.get(c.id) ?? c);
+  if (boundsArea(placed) > boundsArea(frames) * MAX_AREA_GROWTH) {
+    // Разнос раздул бы карту сильнее порога — перекрытие терпим: лучше, чем полотно в N экранов.
+    return { cards, frames };
+  }
+  return { cards: next, frames: computeTeamFrames(doc, next, theme) };
+}
+
 /** Пересчитать координаты карточек после перетаскивания, не трогая раскладку дерева. */
+/** Убрать ручную позицию: карточка возвращается к авто-раскладке. */
+export function withUnpinned(doc: PowerMapDoc, id: string): PowerMapDoc {
+  if (!(id in doc.positions)) return doc;
+  const positions = { ...doc.positions };
+  delete positions[id];
+  return { ...doc, positions };
+}
+
 export function withPinned(doc: PowerMapDoc, id: string, x: number, y: number): PowerMapDoc {
   return {
     ...doc,
