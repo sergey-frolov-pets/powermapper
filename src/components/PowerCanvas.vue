@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import PersonCard from "./PersonCard.vue";
 import { usePanZoom } from "@/composables/usePanZoom";
-import { elbowPolyline, type LayoutResult, type Point } from "@/core/layout/layout";
+import { elbowPolyline, reportEdges, type LayoutResult, type Point } from "@/core/layout/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
   emptySelection,
@@ -100,43 +100,14 @@ function pathOf(points: Point[]): string {
   return points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
 }
 
-function elbowPath(x1: number, y1: number, x2: number, y2: number, midY: number, midX?: number): string {
-  if (midX !== undefined) return `M ${x1} ${y1} H ${midX} V ${y2} H ${x2}`;
-  return `M ${x1} ${y1} V ${midY} H ${x2} V ${y2}`;
-}
-
-interface RenderedEdge {
-  id: string;
-  d: string;
-  points: Point[];
-  dashed: boolean;
-}
-
-const reportEdges = computed<RenderedEdge[]>(() => {
-  const idByPair = new Map<string, string>();
-  for (const r of props.doc.relations) {
-    if (r.kind === "reports") idByPair.set(`${r.from}\u0000${r.to}`, r.id);
-  }
-  return props.layout.elbows.map((e, index) => {
-    const points = elbowPolyline(e);
-    const key = `${e.from ?? ""}\u0000${e.to ?? ""}`;
-    const id = idByPair.get(key) ?? `reports:${e.from ?? index}>${e.to ?? index}`;
-    const style = props.doc.relations.find((r) => r.id === id)?.style ?? "solid";
-    return {
-      id,
-      d: elbowPath(e.x1, e.y1, e.x2, e.y2, e.midY, e.midX),
-      points,
-      dashed: style !== "solid",
-    };
-  });
-});
+const reportEdgesList = computed(() => reportEdges(props.doc, props.layout));
 
 const influenceEdges = computed(() => props.layout.influences);
 
 const hitContext = computed<HitContext>(() => {
   const edges: EdgeGeometry[] = [
     ...props.layout.influences.map((p) => ({ id: p.id, points: p.points })),
-    ...reportEdges.value.map((e) => ({ id: e.id, points: e.points })),
+    ...reportEdgesList.value.map((e) => ({ id: e.id, points: e.points })),
   ];
   return { cards: props.layout.cards, frames: props.layout.frames, edges };
 });
@@ -258,7 +229,7 @@ defineExpose({ fit });
         </g>
         <g class="edges">
           <path
-            v-for="p in reportEdges"
+            v-for="p in reportEdgesList"
             :key="`r${p.id}`"
             :d="p.d"
             :class="{ dashed: p.dashed, selected: selectedEdges.has(p.id) }"
@@ -286,7 +257,7 @@ defineExpose({ fit });
         </g>
         <g class="edge-hits">
           <path
-            v-for="p in reportEdges"
+            v-for="p in reportEdgesList"
             :key="`rh${p.id}`"
             :d="p.d"
             class="edge-hit"

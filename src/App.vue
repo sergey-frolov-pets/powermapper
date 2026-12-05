@@ -4,6 +4,7 @@ import PowerCanvas from "@/components/PowerCanvas.vue";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout, withPinned } from "@/core/layout/layout";
+import { renderSvg } from "@/core/render/svg";
 import { listDocs, loadDoc, saveDoc } from "@/data/idb/store";
 import { applyTheme, resolveTheme, THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
 import type { PowerMapDoc } from "@/core/model/doc";
@@ -139,6 +140,23 @@ async function openDoc(id: string): Promise<void> {
 
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
+function downloadSvg(): void {
+  if (!doc.value || !layout.value) return;
+  const svg = renderSvg(doc.value, layout.value, {
+    theme: themeTokens.value,
+    padding: 24,
+    background: true,
+    selection: selection.value,
+  });
+  const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${doc.value.meta.title || "powermap"}.svg`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 void refreshDocs();
 </script>
 
@@ -155,6 +173,9 @@ void refreshDocs();
       <div class="actions">
         <button type="button" class="primary" @click="startSample">Пример</button>
         <button type="button" @click="importOpen = !importOpen">Импорт</button>
+      </div>
+      <div v-if="doc" class="actions">
+        <button type="button" @click="downloadSvg">Скачать SVG</button>
       </div>
       <section v-if="docs.length" class="docs">
         <h2>Сохранённые</h2>

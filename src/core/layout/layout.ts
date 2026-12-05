@@ -81,6 +81,14 @@ export interface TeamFrame {
   stroke: string;
 }
 
+export interface RenderedEdge {
+  /** id связи из документа — по нему выделяем ребро. */
+  id: string;
+  d: string;
+  points: Point[];
+  dashed: boolean;
+}
+
 export interface LayoutResult {
   cards: PlacedCard[];
   width: number;
@@ -199,6 +207,38 @@ export function elbowPolyline(e: ReportingElbow): Point[] {
 
 function round(n: number): number {
   return Math.round(n * 10) / 10;
+}
+
+/** Путь локтя подчинения: горизонтальная середина либо вертикальная. */
+export function elbowPath(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  midY: number,
+  midX?: number,
+): string {
+  if (midX !== undefined) return `M ${x1} ${y1} H ${midX} V ${y2} H ${x2}`;
+  return `M ${x1} ${y1} V ${midY} H ${x2} V ${y2}`;
+}
+
+/** Рёбра подчинения с id и стилем: один источник для холста и SVG-рендера. */
+export function reportEdges(doc: PowerMapDoc, layout: LayoutResult): RenderedEdge[] {
+  const idByPair = new Map<string, string>();
+  for (const r of doc.relations) {
+    if (r.kind === "reports") idByPair.set(`${r.from}\u0000${r.to}`, r.id);
+  }
+  return layout.elbows.map((e, index) => {
+    const key = `${e.from ?? ""}\u0000${e.to ?? ""}`;
+    const id = idByPair.get(key) ?? `reports:${e.from ?? index}>${e.to ?? index}`;
+    const style = doc.relations.find((r) => r.id === id)?.style ?? "solid";
+    return {
+      id,
+      d: elbowPath(e.x1, e.y1, e.x2, e.y2, e.midY, e.midX),
+      points: elbowPolyline(e),
+      dashed: style !== "solid",
+    };
+  });
 }
 
 export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
