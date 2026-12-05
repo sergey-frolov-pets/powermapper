@@ -17,6 +17,7 @@ import { previewBridge } from "@/core/layout/preview";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
   emptySelection,
+  hitTest,
   normalizeRect,
   targetsInRect,
   type EdgeGeometry,
@@ -33,6 +34,12 @@ const emit = defineEmits<{
   move: [id: string, x: number, y: number];
   /** Сдвиг команды целиком. */
   moveMany: [moves: { id: string; x: number; y: number }[]];
+  /** Правый клик: что под курсором и где именно (мировые координаты). */
+  context: [target: Target | null, point: Point, screen: { x: number; y: number }];
+  /** Двойной клик по пустому месту — сюда просится новая карточка (внутри рамки — в эту команду). */
+  spot: [point: Point, team?: string];
+  /** Протянули связь от одной карточки к другой. */
+  link: [from: string, to: string];
 }>();
 
 const host = ref<HTMLElement | null>(null);
@@ -120,9 +127,21 @@ function origin(): { left: number; top: number } {
   return { left: r.left, top: r.top };
 }
 
-function clientToWorld(e: PointerEvent): Point {
+function clientToWorld(e: { clientX: number; clientY: number }): Point {
   const o = origin();
   return pan.screenToWorld(e.clientX - o.left, e.clientY - o.top);
+}
+
+function onContextMenu(e: MouseEvent): void {
+  const point = clientToWorld(e);
+  emit("context", hitTest(hitContext.value, point), point, { x: e.clientX, y: e.clientY });
+}
+
+function onDoubleClick(e: MouseEvent): void {
+  const point = clientToWorld(e);
+  const target = hitTest(hitContext.value, point);
+  if (target?.kind === "card") return;
+  emit("spot", point, target?.kind === "team" ? target.id : undefined);
 }
 
 function isAdditive(e: PointerEvent): boolean {
@@ -234,6 +253,35 @@ function onBackgroundDown(e: PointerEvent): void {
   svg.value?.setPointerCapture(e.pointerId);
 }
 
+/** Протяжка связи: от ручки карточки к другой карточке. */
+const linking = ref<{ from: string; x1: number; y1: number; x2: number; y2: number } | null>(null);
+const linkTarget = ref<string | null>(null);
+
+function onLinkStart(e: PointerEvent, id: string): void {
+  const card = props.layout.cards.find((c) => c.id === id);
+  if (!card || e.button !== 0) return;
+  const start = { x: card.x + card.width, y: card.y + card.height / 2 };
+  const at = clientToWorld(e);
+  linking.value = { from: id, x1: start.x, y1: start.y, x2: at.x, y2: at.y };
+  linkTarget.value = null;
+  svg.value?.setPointerCapture(e.pointerId);
+}
+
+function updateLink(at: Point): void {
+  if (!linking.value) return;
+  linking.value = { ...linking.value, x2: at.x, y2: at.y };
+  const hit = hitTest(hitContext.value, at);
+  linkTarget.value = hit?.kind === "card" && hit.id !== linking.value.from ? hit.id : null;
+}
+
+function finishLink(): void {
+  const link = linking.value;
+  const target = linkTarget.value;
+  linking.value = null;
+  linkTarget.value = null;
+  if (link && target) emit("link", link.from, target);
+}
+
 function onCardDown(e: PointerEvent, id: string): void {
   if (e.button !== 0) return;
   e.stopPropagation();
@@ -293,6 +341,10 @@ function onFrameDown(e: PointerEvent, id: string): void {
 }
 
 function onPointerMove(e: PointerEvent): void {
+  if (linking.value) {
+    updateLink(clientToWorld(e));
+    return;
+  }
   if (dragging.value) {
     const drag = dragging.value;
     if (!drag.moved) {
@@ -326,6 +378,10 @@ function onPointerMove(e: PointerEvent): void {
 }
 
 function onPointerUp(): void {
+  if (linking.value) {
+    finishLink();
+    return;
+  }
   if (marquee.value) {
     const rect = normalizeRect(marquee.value.from, marquee.value.current);
     const tiny = rect.width < 4 && rect.height < 4;
@@ -368,6 +424,8 @@ defineExpose({ fit, isDragging });
       :height="size.h"
       :class="{ grab: spaceDown }"
       @wheel="onWheel"
+      @contextmenu.prevent="onContextMenu"
+      @dblclick="onDoubleClick"
       @pointerdown="onBackgroundDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
@@ -432,7 +490,17 @@ defineExpose({ fit, isDragging });
           :card="card"
           :selected="selectedCards.has(card.id)"
           :drag="dragging && dragging.items.some((i) => i.id === card.id) ? dragging.offset : null"
+          :link-target="linkTarget === card.id"
           @pointerdown="onCardDown($event, card.id)"
+          @link-start="onLinkStart($event, card.id)"
+        />
+        <line
+          v-if="linking"
+          class="linking"
+          :x1="linking.x1"
+          :y1="linking.y1"
+          :x2="linking.x2"
+          :y2="linking.y2"
         />
         <rect
           v-if="marqueeRect"
@@ -465,6 +533,12 @@ defineExpose({ fit, isDragging });
 </template>
 
 <style scoped>
+.linking {
+  stroke: #1a7f37;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
 .guides line {
   stroke: var(--pm-guide, #0969da);
   stroke-width: 1;
