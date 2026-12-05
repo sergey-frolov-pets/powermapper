@@ -21,6 +21,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Полная история: локально номер сборки берётся из числа коммитов,
+          # на Pages — из github.run_number (передаётся в APP_BUILD ниже).
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -38,6 +42,10 @@ jobs:
         run: npm run test
 
       - name: Build static site
+        # APP_BUILD попадает в бейдж версии: v0.1.0·<run_number>,
+        # то есть версия меняется на каждой заливке на Pages.
+        env:
+          APP_BUILD: ${{ github.run_number }}
         run: npm run build
 
       - name: Upload artifact

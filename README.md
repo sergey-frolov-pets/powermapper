@@ -97,7 +97,19 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # vitest
 npm run typecheck  # vue-tsc
-npm run build
+npm run build      # APP_BUILD=123 npm run build — подставить номер сборки
+```
+
+## Версия сборки
+
+Бейдж рядом с названием (`v0.1.0·48`) собирается на каждом билде: база — `version`
+из `package.json`, номер — переменная `APP_BUILD` (в CI это `github.run_number`),
+локально — число коммитов. Подсказка при наведении — коммит и дата по Москве.
+
+Проверить, что на Pages уехала нужная сборка:
+
+```bash
+curl -s https://powermap.code2graph.ru/version.json
 ```
 
 ## Структура
