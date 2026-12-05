@@ -55,6 +55,8 @@ export interface Point {
 }
 
 export interface InfluencePath {
+  /** id связи из документа — по нему выделяем ребро. */
+  id: string;
   relation: Relation;
   d: string;
   from: Point;
@@ -63,6 +65,8 @@ export interface InfluencePath {
   color: string;
   dashed: boolean;
   both: boolean;
+  /** Ломаная (17 сэмплов кривой) — для попадания курсором и выделения рамкой. */
+  points: Point[];
 }
 
 export interface TeamFrame {
@@ -151,8 +155,11 @@ function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Re
     };
   };
   const mid = bez(0.5);
+  const points: Point[] = [];
+  for (let i = 0; i <= 16; i += 1) points.push(bez(i / 16));
   const d = `M ${round(start.x)} ${round(start.y)} C ${round(c1.x)} ${round(c1.y)}, ${round(c2.x)} ${round(c2.y)}, ${round(end.x)} ${round(end.y)}`;
   return {
+    id: r.id,
     relation: r,
     d,
     from: start,
@@ -161,7 +168,26 @@ function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Re
     color: linkColor(doc, r.linkType),
     dashed: linkDashed(doc, r.linkType),
     both: r.both === true,
+    points,
   };
+}
+
+/** Ломаная ортогонального ребра подчинения — та же геометрия, что в SVG-пути. */
+export function elbowPolyline(e: ReportingElbow): Point[] {
+  if (e.midX !== undefined) {
+    return [
+      { x: e.x1, y: e.y1 },
+      { x: e.midX, y: e.y1 },
+      { x: e.midX, y: e.y2 },
+      { x: e.x2, y: e.y2 },
+    ];
+  }
+  return [
+    { x: e.x1, y: e.y1 },
+    { x: e.x1, y: e.midY },
+    { x: e.x2, y: e.midY },
+    { x: e.x2, y: e.y2 },
+  ];
 }
 
 function round(n: number): number {

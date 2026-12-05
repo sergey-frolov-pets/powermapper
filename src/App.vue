@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
@@ -7,9 +7,19 @@ import { computeLayout, withPinned } from "@/core/layout/layout";
 import { listDocs, loadDoc, saveDoc } from "@/data/idb/store";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { SAMPLE_TEAMS } from "@/samples";
+import {
+  describeSelection,
+  emptySelection,
+  isSelectionEmpty,
+  mergeSelection,
+  setSingle,
+  toggleTarget,
+  type Selection,
+  type Target,
+} from "@/core/selection";
 
 const doc = shallowRef<PowerMapDoc | null>(null);
-const selected = ref<string | null>(null);
+const selection = ref<Selection>(emptySelection());
 const errors = ref<string[]>([]);
 const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
@@ -26,7 +36,7 @@ function loadSource(text: string): void {
   }
   errors.value = [];
   doc.value = res.doc;
-  selected.value = null;
+  selection.value = emptySelection();
   importOpen.value = false;
 }
 
@@ -38,6 +48,24 @@ function onMove(id: string, x: number, y: number): void {
   if (!doc.value) return;
   doc.value = withPinned(doc.value, id, x, y);
 }
+
+function onPick(target: Target | null, additive: boolean): void {
+  selection.value = additive && target ? toggleTarget(selection.value, target) : setSingle(target);
+}
+
+function onMarquee(found: Selection, additive: boolean): void {
+  selection.value = additive ? mergeSelection(selection.value, found) : found;
+}
+
+function clearSelection(): void {
+  selection.value = emptySelection();
+}
+
+function onKeyDown(e: KeyboardEvent): void {
+  if (e.key === "Escape") clearSelection();
+}
+
+onMounted(() => window.addEventListener("keydown", onKeyDown));
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -58,6 +86,7 @@ watch(
 
 onBeforeUnmount(() => {
   if (saveTimer) clearTimeout(saveTimer);
+  window.removeEventListener("keydown", onKeyDown);
 });
 
 async function refreshDocs(): Promise<void> {
@@ -107,10 +136,15 @@ void refreshDocs();
         v-if="doc && layout"
         :doc="doc"
         :layout="layout"
-        :selected="selected"
+        :selection="selection"
         @move="onMove"
-        @select="selected = $event"
+        @pick="onPick"
+        @marquee="onMarquee"
       />
+      <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
+        <span>{{ describeSelection(selection) }}</span>
+        <button type="button" @click="clearSelection">Снять</button>
+      </div>
       <div v-else class="empty">
         <p>Карта не загружена.</p>
         <button type="button" class="primary" @click="startSample">Открыть пример</button>
@@ -191,7 +225,32 @@ button.primary {
   margin-bottom: 4px;
 }
 .stage {
+  position: relative;
   min-width: 0;
+}
+.selection-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: rgb(255 255 255 / 96%);
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  padding: 5px 8px 5px 12px;
+  font: 12px system-ui, sans-serif;
+  color: #1f2328;
+  box-shadow: 0 2px 8px rgb(31 35 40 / 10%);
+}
+.selection-bar button {
+  font: 12px system-ui, sans-serif;
+  padding: 2px 8px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #f6f8fa;
+  cursor: pointer;
 }
 .empty {
   height: 100%;

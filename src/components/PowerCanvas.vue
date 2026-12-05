@@ -2,13 +2,23 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import PersonCard from "./PersonCard.vue";
 import { usePanZoom } from "@/composables/usePanZoom";
-import type { LayoutResult } from "@/core/layout/layout";
+import { elbowPolyline, type LayoutResult, type Point } from "@/core/layout/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
+import {
+  emptySelection,
+  normalizeRect,
+  targetsInRect,
+  type EdgeGeometry,
+  type HitContext,
+  type Selection,
+  type Target,
+} from "@/core/selection";
 
-const props = defineProps<{ doc: PowerMapDoc; layout: LayoutResult; selected?: string | null }>();
+const props = defineProps<{ doc: PowerMapDoc; layout: LayoutResult; selection?: Selection }>();
 const emit = defineEmits<{
   move: [id: string, x: number, y: number];
-  select: [id: string | null];
+  pick: [target: Target | null, additive: boolean];
+  marquee: [selection: Selection, additive: boolean];
 }>();
 
 const host = ref<HTMLElement | null>(null);
@@ -17,6 +27,13 @@ const size = ref({ w: 800, h: 600 });
 const pan = usePanZoom();
 
 const dragging = ref<{ id: string; dx: number; dy: number } | null>(null);
+const marquee = ref<{ from: Point; current: Point; additive: boolean } | null>(null);
+const spaceDown = ref(false);
+
+const selection = computed<Selection>(() => props.selection ?? emptySelection());
+const selectedCards = computed(() => new Set(selection.value.cards));
+const selectedEdges = computed(() => new Set(selection.value.edges));
+const selectedTeams = computed(() => new Set(selection.value.teams));
 
 const ATTITUDE: Record<string, string> = {
   "++": "#1a7f37",
@@ -29,6 +46,8 @@ const ATTITUDE: Record<string, string> = {
 let observer: ResizeObserver | null = null;
 
 onMounted(() => {
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
   if (!host.value) return;
   observer = new ResizeObserver(() => {
     const r = host.value!.getBoundingClientRect();
@@ -39,53 +58,46 @@ onMounted(() => {
   size.value = { w: r.width, h: r.height };
 });
 
-onBeforeUnmount(() => observer?.disconnect());
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  window.removeEventListener("keydown", onKeyDown);
+  window.removeEventListener("keyup", onKeyUp);
+});
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || !el.tagName) return false;
+  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
+}
+
+function onKeyDown(e: KeyboardEvent): void {
+  if (e.key === " " && !isTypingTarget(e.target)) spaceDown.value = true;
+}
+
+function onKeyUp(e: KeyboardEvent): void {
+  if (e.key === " ") spaceDown.value = false;
+}
 
 function origin(): { left: number; top: number } {
   const r = svg.value!.getBoundingClientRect();
   return { left: r.left, top: r.top };
 }
 
+function clientToWorld(e: PointerEvent): Point {
+  const o = origin();
+  return pan.screenToWorld(e.clientX - o.left, e.clientY - o.top);
+}
+
+function isAdditive(e: PointerEvent): boolean {
+  return e.shiftKey || e.metaKey || e.ctrlKey;
+}
+
 function onWheel(e: WheelEvent): void {
   pan.onWheel(e, origin());
 }
 
-function onBackgroundDown(e: PointerEvent): void {
-  if (e.button !== 0) return;
-  emit("select", null);
-  pan.startPan(e);
-  svg.value?.setPointerCapture(e.pointerId);
-}
-
-function onCardDown(e: PointerEvent, id: string): void {
-  if (e.button !== 0) return;
-  e.stopPropagation();
-  emit("select", id);
-  const card = props.layout.cards.find((c) => c.id === id);
-  if (!card) return;
-  const o = origin();
-  const w = pan.screenToWorld(e.clientX - o.left, e.clientY - o.top);
-  dragging.value = { id, dx: w.x - card.x, dy: w.y - card.y };
-  svg.value?.setPointerCapture(e.pointerId);
-}
-
-function onPointerMove(e: PointerEvent): void {
-  if (dragging.value) {
-    const o = origin();
-    const w = pan.screenToWorld(e.clientX - o.left, e.clientY - o.top);
-    emit("move", dragging.value.id, w.x - dragging.value.dx, w.y - dragging.value.dy);
-    return;
-  }
-  pan.movePan(e);
-}
-
-function onPointerUp(): void {
-  dragging.value = null;
-  pan.endPan();
-}
-
-function fit(): void {
-  pan.fit(size.value.w, size.value.h, props.layout.width, props.layout.height);
+function pathOf(points: Point[]): string {
+  return points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
 }
 
 function elbowPath(x1: number, y1: number, x2: number, y2: number, midY: number, midX?: number): string {
@@ -93,20 +105,114 @@ function elbowPath(x1: number, y1: number, x2: number, y2: number, midY: number,
   return `M ${x1} ${y1} V ${midY} H ${x2} V ${y2}`;
 }
 
-const reportPaths = computed(() => {
-  const byPair = new Map<string, { style: string }>();
+interface RenderedEdge {
+  id: string;
+  d: string;
+  points: Point[];
+  dashed: boolean;
+}
+
+const reportEdges = computed<RenderedEdge[]>(() => {
+  const idByPair = new Map<string, string>();
   for (const r of props.doc.relations) {
-    if (r.kind === "reports") byPair.set(`${r.from}\u0000${r.to}`, { style: r.style ?? "solid" });
+    if (r.kind === "reports") idByPair.set(`${r.from}\u0000${r.to}`, r.id);
   }
-  return props.layout.elbows.map((e) => {
+  return props.layout.elbows.map((e, index) => {
+    const points = elbowPolyline(e);
     const key = `${e.from ?? ""}\u0000${e.to ?? ""}`;
-    const style = byPair.get(key)?.style ?? "solid";
+    const id = idByPair.get(key) ?? `reports:${e.from ?? index}>${e.to ?? index}`;
+    const style = props.doc.relations.find((r) => r.id === id)?.style ?? "solid";
     return {
+      id,
       d: elbowPath(e.x1, e.y1, e.x2, e.y2, e.midY, e.midX),
+      points,
       dashed: style !== "solid",
     };
   });
 });
+
+const influenceEdges = computed(() => props.layout.influences);
+
+const hitContext = computed<HitContext>(() => {
+  const edges: EdgeGeometry[] = [
+    ...props.layout.influences.map((p) => ({ id: p.id, points: p.points })),
+    ...reportEdges.value.map((e) => ({ id: e.id, points: e.points })),
+  ];
+  return { cards: props.layout.cards, frames: props.layout.frames, edges };
+});
+
+const marqueeRect = computed(() => (marquee.value ? normalizeRect(marquee.value.from, marquee.value.current) : null));
+
+function onBackgroundDown(e: PointerEvent): void {
+  const wantPan = e.button === 1 || spaceDown.value;
+  if (e.button !== 0 && e.button !== 1) return;
+  if (wantPan) {
+    pan.startPan(e);
+    svg.value?.setPointerCapture(e.pointerId);
+    return;
+  }
+  marquee.value = { from: clientToWorld(e), current: clientToWorld(e), additive: isAdditive(e) };
+  svg.value?.setPointerCapture(e.pointerId);
+}
+
+function onCardDown(e: PointerEvent, id: string): void {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  const additive = isAdditive(e);
+  emit("pick", { kind: "card", id }, additive);
+  if (spaceDown.value) {
+    pan.startPan(e);
+    svg.value?.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (additive) return;
+  const card = props.layout.cards.find((c) => c.id === id);
+  if (!card) return;
+  const w = clientToWorld(e);
+  dragging.value = { id, dx: w.x - card.x, dy: w.y - card.y };
+  svg.value?.setPointerCapture(e.pointerId);
+}
+
+function onEdgeDown(e: PointerEvent, id: string): void {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  emit("pick", { kind: "edge", id }, isAdditive(e));
+}
+
+function onFrameDown(e: PointerEvent, id: string): void {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  emit("pick", { kind: "team", id }, isAdditive(e));
+}
+
+function onPointerMove(e: PointerEvent): void {
+  if (dragging.value) {
+    const w = clientToWorld(e);
+    emit("move", dragging.value.id, w.x - dragging.value.dx, w.y - dragging.value.dy);
+    return;
+  }
+  if (marquee.value) {
+    marquee.value = { ...marquee.value, current: clientToWorld(e) };
+    return;
+  }
+  pan.movePan(e);
+}
+
+function onPointerUp(): void {
+  if (marquee.value) {
+    const rect = normalizeRect(marquee.value.from, marquee.value.current);
+    const tiny = rect.width < 4 && rect.height < 4;
+    if (tiny) emit("pick", null, false);
+    else emit("marquee", targetsInRect(hitContext.value, rect), marquee.value.additive);
+    marquee.value = null;
+  }
+  dragging.value = null;
+  pan.endPan();
+}
+
+function fit(): void {
+  pan.fit(size.value.w, size.value.h, props.layout.width, props.layout.height);
+}
 
 defineExpose({ fit });
 </script>
@@ -117,6 +223,7 @@ defineExpose({ fit });
       ref="svg"
       :width="size.w"
       :height="size.h"
+      :class="{ grab: spaceDown }"
       @wheel="onWheel"
       @pointerdown="onBackgroundDown"
       @pointermove="onPointerMove"
@@ -130,7 +237,12 @@ defineExpose({ fit });
       </defs>
       <g :transform="pan.transform.value">
         <g class="frames">
-          <g v-for="f in layout.frames" :key="f.id">
+          <g
+            v-for="f in layout.frames"
+            :key="f.id"
+            :class="{ selected: selectedTeams.has(f.id) }"
+            @pointerdown="onFrameDown($event, f.id)"
+          >
             <rect
               :x="f.x"
               :y="f.y"
@@ -147,14 +259,19 @@ defineExpose({ fit });
         </g>
         <g class="edges">
           <path
-            v-for="(p, i) in reportPaths"
-            :key="`r${i}`"
+            v-for="p in reportEdges"
+            :key="`r${p.id}`"
             :d="p.d"
-            :class="{ dashed: p.dashed }"
+            :class="{ dashed: p.dashed, selected: selectedEdges.has(p.id) }"
             class="report"
             marker-end="url(#pm-arrow)"
           />
-          <g v-for="(p, i) in layout.influences" :key="`i${i}`" class="influence">
+          <g
+            v-for="p in influenceEdges"
+            :key="`i${p.id}`"
+            class="influence"
+            :class="{ selected: selectedEdges.has(p.id) }"
+          >
             <path
               :d="p.d"
               :stroke="p.color"
@@ -168,12 +285,37 @@ defineExpose({ fit });
             </text>
           </g>
         </g>
+        <g class="edge-hits">
+          <path
+            v-for="p in reportEdges"
+            :key="`rh${p.id}`"
+            :d="p.d"
+            class="edge-hit"
+            @pointerdown="onEdgeDown($event, p.id)"
+          />
+          <path
+            v-for="p in influenceEdges"
+            :key="`ih${p.id}`"
+            :d="p.d"
+            class="edge-hit"
+            @pointerdown="onEdgeDown($event, p.id)"
+          />
+        </g>
         <PersonCard
           v-for="card in layout.cards"
           :key="card.id"
           :card="card"
-          :selected="card.id === props.selected"
+          :selected="selectedCards.has(card.id)"
           @pointerdown="onCardDown($event, card.id)"
+        />
+        <rect
+          v-if="marqueeRect"
+          :x="marqueeRect.x"
+          :y="marqueeRect.y"
+          :width="marqueeRect.width"
+          :height="marqueeRect.height"
+          class="marquee"
+          rx="2"
         />
       </g>
     </svg>
@@ -187,6 +329,7 @@ defineExpose({ fit });
       <button type="button" @click="pan.reset()">100%</button>
       <span class="zoom">{{ Math.round(pan.scale.value * 100) }}%</span>
     </div>
+    <p class="hint">рамка — выделение · Shift — добавить · пробел или средняя кнопка — панорама</p>
   </div>
 </template>
 
@@ -206,6 +349,9 @@ defineExpose({ fit });
 svg {
   display: block;
 }
+svg.grab {
+  cursor: grab;
+}
 .report {
   fill: none;
   stroke: #8c959f;
@@ -214,14 +360,43 @@ svg {
 .report.dashed {
   stroke-dasharray: 5 4;
 }
+.report.selected {
+  stroke: #0969da;
+  stroke-width: 2.8;
+}
 .influence path {
   stroke-width: 1.8;
+}
+.influence.selected path {
+  stroke-width: 3.4;
+  filter: drop-shadow(0 0 3px rgb(9 105 218 / 45%));
 }
 .influence text {
   font: 11px system-ui, sans-serif;
   paint-order: stroke;
   stroke: #fff;
   stroke-width: 3px;
+}
+.frames g.selected rect {
+  stroke-dasharray: none;
+  stroke-width: 2.4;
+  fill-opacity: 0.75;
+}
+.frames g {
+  cursor: pointer;
+}
+.edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.marquee {
+  fill: rgb(31 136 61 / 8%);
+  stroke: #1f883d;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
 }
 .tools {
   position: absolute;
@@ -275,5 +450,14 @@ button {
   color: #57606a;
   min-width: 40px;
   text-align: right;
+}
+.hint {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  margin: 0;
+  font: 11px system-ui, sans-serif;
+  color: #8c959f;
+  pointer-events: none;
 }
 </style>
