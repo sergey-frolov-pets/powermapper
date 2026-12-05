@@ -6,12 +6,21 @@ import TeamFrameLabel from "./canvas/TeamFrameLabel.vue";
 import ReportEdge from "./canvas/ReportEdge.vue";
 import InfluenceEdge from "./canvas/InfluenceEdge.vue";
 import EdgeHits from "./canvas/EdgeHits.vue";
+import EdgeWaypoints from "./canvas/EdgeWaypoints.vue";
 import CanvasLegend from "./canvas/CanvasLegend.vue";
 import MiniMap from "./canvas/MiniMap.vue";
 import CommsTable from "./canvas/CommsTable.vue";
 import { usePanZoom } from "@/composables/usePanZoom";
 import { buildComms, COMMS_GAP } from "@/core/render/comms";
-import { elbowPolyline, reportEdges, type LayoutResult, type Point, type RenderedEdge } from "@/core/layout/layout";
+import {
+  computeInfluence,
+  elbowPolyline,
+  reportEdges,
+  type LayoutResult,
+  type Point,
+  type RenderedEdge,
+} from "@/core/layout/layout";
+import { projectOnPolyline, removeWaypoint } from "@/core/layout/route";
 import { snapCard, type Guide } from "@/core/layout/snap";
 import { previewBridge } from "@/core/layout/preview";
 import type { PowerMapDoc } from "@/core/model/doc";
@@ -42,7 +51,22 @@ const emit = defineEmits<{
   link: [from: string, to: string];
   /** Повторный тап по уже выбранному элементу — открыть свойства (тач). */
   inspect: [target: Target];
+  /** Ручные изгибы связи изменились — сохраняем в документ при отпускании. */
+  route: [id: string, via: Point[]];
 }>();
+
+/** Драг изгиба связи: тянем линию или уже существующую опорную точку. */
+interface EdgeDragState {
+  id: string;
+  /** Рабочая копия изгибов — в документ уходит только на отпускании. */
+  via: Point[];
+  /** Какой изгиб двигаем. */
+  index: number;
+  start: Point;
+  moved: boolean;
+}
+
+const edgeDrag = ref<EdgeDragState | null>(null);
 
 const host = ref<HTMLElement | null>(null);
 const svg = ref<SVGSVGElement | null>(null);
@@ -118,6 +142,18 @@ let touchTap: { x: number; y: number; active: boolean } | null = null;
 const selection = computed<Selection>(() => props.selection ?? emptySelection());
 const selectedCards = computed(() => new Set(selection.value.cards));
 const selectedEdges = computed(() => new Set(selection.value.edges));
+
+/** Изгибы выделенных связей: точки рисуем и даём тянуть (плюс точка, которую тянут сейчас). */
+const waypointEdges = computed(() => {
+  const drag = edgeDrag.value;
+  const list: { id: string; points: Point[] }[] = [];
+  for (const r of props.doc.relations) {
+    if (!r.via?.length || !selectedEdges.value.has(r.id)) continue;
+    list.push({ id: r.id, points: drag?.id === r.id ? drag.via : r.via });
+  }
+  if (drag && !list.some((e) => e.id === drag.id)) list.push({ id: drag.id, points: drag.via });
+  return list;
+});
 const selectedTeams = computed(() => new Set(selection.value.teams));
 
 
@@ -227,12 +263,22 @@ const previewCards = computed(() => {
   return map;
 });
 
+/** Документ с изгибами, которые сейчас тянут: путь пересчитываем на каждый сдвиг. */
+const routeDoc = computed(() => {
+  const drag = edgeDrag.value;
+  if (!drag) return props.doc;
+  return {
+    ...props.doc,
+    relations: props.doc.relations.map((r) => (r.id === drag.id ? { ...r, via: drag.via } : r)),
+  };
+});
+
 /**
  * Cheap-режим: рёбра перетаскиваемой карточки — прямая от кромки до кромки,
  * остальные остаются на месте. Полный роутинг — на отпускании.
  */
 const reportEdgesList = computed(() => {
-  const list = reportEdges(props.doc, props.layout);
+  const list = reportEdges(routeDoc.value, props.layout);
   const moved = previewCards.value;
   if (moved.size === 0) return list;
   // reportEdges идут в порядке layout.elbows — по нему и находим концы связи.
@@ -252,7 +298,15 @@ const reportEdgesList = computed(() => {
   });
 });
 
-const influenceEdges = computed(() => props.layout.influences);
+const influenceEdges = computed(() => {
+  const list = props.layout.influences;
+  const drag = edgeDrag.value;
+  if (!drag) return list;
+  const relation = routeDoc.value.relations.find((r) => r.id === drag.id);
+  if (!relation || relation.kind !== "influence") return list;
+  const next = computeInfluence(routeDoc.value, props.layout, relation);
+  return next ? list.map((p) => (p.id === drag.id ? next : p)) : list;
+});
 const comms = computed(() => buildComms(props.doc, props.layout));
 const commsY = computed(
   () => (props.layout.origin?.y ?? 0) + props.layout.height + COMMS_GAP,
@@ -308,6 +362,7 @@ function onCanvasTouchDown(e: PointerEvent): void {
     clearPress();
     clearTap();
     dragging.value = null;
+    edgeDrag.value = null;
     marquee.value = null;
     touchTap = null;
     pan.endPan();
@@ -426,7 +481,6 @@ function onEdgeDown(e: PointerEvent, id: string): void {
   if (e.button !== 0) return;
   e.stopPropagation();
   const additive = isAdditive(e);
-  // Связь не тянется: тап выделяет, повторный тап — открывает её свойства.
   if (isDirectPointer(e)) {
     tapCandidate = {
       target: { kind: "edge", id },
@@ -437,6 +491,51 @@ function onEdgeDown(e: PointerEvent, id: string): void {
     };
   }
   emit("pick", { kind: "edge", id }, additive);
+  if (additive || spaceDown.value) return;
+  // Линия тянется: на сдвиге вставляем изгиб там, где схватили (как в draw.io).
+  beginEdgeDrag(e, id);
+}
+
+/** Начать драг изгиба: index задан — двигаем существующую точку, нет — создаём новую. */
+function beginEdgeDrag(e: PointerEvent, id: string, index?: number): void {
+  const relation = props.doc.relations.find((r) => r.id === id);
+  if (!relation) return;
+  const via = (relation.via ?? []).map((p) => ({ x: p.x, y: p.y }));
+  let slot = index;
+  if (slot === undefined) {
+    const geom =
+      props.layout.influences.find((p) => p.id === id) ??
+      reportEdgesList.value.find((p) => p.id === id);
+    if (!geom) return;
+    const from = geom.from ?? geom.points[0];
+    const to = geom.to ?? geom.points[geom.points.length - 1];
+    // Проекция на «простой» путь без ортогональных углов: так номер сегмента
+    // совпадает с номером вставки в массив изгибов.
+    const proj = projectOnPolyline([from, ...via, to], clientToWorld(e));
+    slot = proj.index;
+    via.splice(slot, 0, { x: Math.round(proj.point.x), y: Math.round(proj.point.y) });
+  }
+  edgeDrag.value = {
+    id,
+    via,
+    index: slot,
+    start: { x: e.clientX, y: e.clientY },
+    moved: false,
+  };
+  svg.value?.setPointerCapture(e.pointerId);
+}
+
+function onWaypointGrab(e: PointerEvent, id: string, index: number): void {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  emit("pick", { kind: "edge", id }, isAdditive(e));
+  beginEdgeDrag(e, id, index);
+}
+
+function onWaypointRemove(id: string, index: number): void {
+  const relation = props.doc.relations.find((r) => r.id === id);
+  if (!relation?.via) return;
+  emit("route", id, removeWaypoint(relation.via, index));
 }
 
 function onFrameDown(e: PointerEvent, id: string): void {
@@ -505,6 +604,18 @@ function onPointerMove(e: PointerEvent): void {
       if (moved > 4) touchTap.active = false;
     }
   }
+  if (edgeDrag.value) {
+    const drag = edgeDrag.value;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.start.x, e.clientY - drag.start.y) < DRAG_THRESHOLD) return;
+      drag.moved = true;
+    }
+    const w = clientToWorld(e);
+    const via = drag.via.slice();
+    via[drag.index] = { x: Math.round(w.x), y: Math.round(w.y) };
+    drag.via = via;
+    return;
+  }
   if (dragging.value) {
     const drag = dragging.value;
     if (!drag.moved) {
@@ -552,6 +663,11 @@ function onPointerUp(e?: PointerEvent): void {
     if (!pinch && touchTap && touchTap.active) emit("pick", null, false);
     touchTap = null;
   }
+  const edgeRoute = edgeDrag.value;
+  if (edgeRoute) {
+    edgeDrag.value = null;
+    if (edgeRoute.moved) emit("route", edgeRoute.id, edgeRoute.via);
+  }
   if (marquee.value) {
     const rect = normalizeRect(marquee.value.from, marquee.value.current);
     const tiny = rect.width < 4 && rect.height < 4;
@@ -588,6 +704,7 @@ function onPointerCancel(e: PointerEvent): void {
     touchTap = null;
   }
   marquee.value = null;
+  edgeDrag.value = null;
   cancelDrag();
   pan.endPan();
 }
@@ -610,7 +727,7 @@ function fit(): void {
 
 /** Идёт ли перетаскивание: родитель по Esc не сбрасывает выделение, пока тянем карточку. */
 function isDragging(): boolean {
-  return Boolean(dragging.value?.moved);
+  return Boolean(dragging.value?.moved || edgeDrag.value?.moved);
 }
 
 defineExpose({ fit, isDragging });
@@ -665,6 +782,11 @@ defineExpose({ fit, isDragging });
           :reports="reportEdgesList"
           :influences="influenceEdges"
           @press="onEdgeDown"
+        />
+        <EdgeWaypoints
+          :edges="waypointEdges"
+          @grab="onWaypointGrab"
+          @remove="onWaypointRemove"
         />
         <CommsTable v-if="comms" :block="comms" :y="commsY" />
         <g v-if="dragging && dragging.guides.length" class="guides" aria-hidden="true">

@@ -39,6 +39,9 @@ import {
 } from "@/core/selection";
 
 const doc = shallowRef<PowerMapDoc | null>(null);
+/** Версия из package.json — подставляется Vite на сборке (define). */
+const appVersion = __APP_VERSION__;
+
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
 const selection = ref<Selection>(emptySelection());
 /**
@@ -156,6 +159,11 @@ function onMoveMany(moves: { id: string; x: number; y: number }[]): void {
   let next = doc.value;
   for (const m of moves) next = withPinned(next, m.id, m.x, m.y);
   applyDoc(next, `перемещение команды (${moves.length})`);
+}
+
+/** Ручные изгибы связи: пустой массив убирает поле из документа и возвращает авто-роутинг. */
+function onRoute(id: string, via: { x: number; y: number }[]): void {
+  patchRelation(id, { via: via.length ? via : undefined });
 }
 
 /** Правка документа с записью шага в историю. */
@@ -370,10 +378,13 @@ const ctxItems = computed<MenuItem[]>(() => {
     ];
   }
   if (target?.kind === "edge") {
-    return [
-      { id: "delete-edge", label: "Удалить связь" },
-      { id: "new", label: "Новая карточка здесь", before: true },
-    ];
+    const relation = doc.value?.relations.find((r) => r.id === target.id);
+    const items: MenuItem[] = [];
+    // Пункт только когда изгибы действительно есть — пустое меню не показываем.
+    if (relation?.via?.length) items.push({ id: "straighten", label: "Выпрямить связь" });
+    items.push({ id: "delete-edge", label: "Удалить связь" });
+    items.push({ id: "new", label: "Новая карточка здесь", before: true });
+    return items;
   }
   return [
     { id: "new", label: "Новая карточка здесь" },
@@ -384,13 +395,15 @@ const ctxItems = computed<MenuItem[]>(() => {
 
 function onCtxPick(id: string): void {
   const at = ctxMenu.value?.point;
+  const target = ctxMenu.value?.target;
   ctxMenu.value = null;
   if (id === "duplicate") duplicateSelection();
   else if (id === "delete") askDelete();
   else if (id === "delete-edge") {
     pendingDelete.value = { cards: [], edges: [...selection.value.edges] };
     doDelete();
-  } else if (id === "new" && at) void createAt(at);
+  } else if (id === "straighten" && target?.kind === "edge") onRoute(target.id, []);
+  else if (id === "new" && at) void createAt(at);
   else if (id === "relayout") void relayoutAll(true);
   else if (id === "fit") canvasRef.value?.fit();
 }
@@ -513,7 +526,10 @@ void refreshDocs();
   <main class="app" :class="{ 'drawer-open': drawerOpen }">
     <header class="mobile-bar">
       <button type="button" class="mb-btn" aria-label="Меню" @click="drawerOpen = true">☰</button>
-      <span class="mb-title">{{ doc ? doc.meta.title || "Карта" : "PowerMap Studio" }}</span>
+      <span class="mb-title">
+        {{ doc ? doc.meta.title || "Карта" : "PowerMap Studio" }}
+        <span class="app-ver">{{ appVersion }}</span>
+      </span>
       <button type="button" class="mb-btn" aria-label="Отменить" :disabled="!canUndo" @click="undo">↶</button>
       <button type="button" class="mb-btn" aria-label="Повторить" :disabled="!canRedo" @click="redo">↷</button>
     </header>
@@ -522,7 +538,7 @@ void refreshDocs();
       <header class="brand">
         <span class="logo" aria-hidden="true">PM</span>
         <div class="brand-text">
-          <h1>PowerMap Studio</h1>
+          <h1>PowerMap Studio <span class="app-ver">{{ appVersion }}</span></h1>
           <p class="brand-sub">
             <template v-if="doc">{{ doc.meta.title || "Карта" }} · {{ doc.people.length }} чел. · {{ doc.relations.length }} связей</template>
             <template v-else>карта не открыта</template>
@@ -609,6 +625,7 @@ void refreshDocs();
           @context="onContext"
           @spot="createAt"
           @link="(from, to) => addLink(from, to, 'influence')"
+          @route="onRoute"
         />
         <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
           <span>{{ describeSelection(selection) }}</span>
@@ -745,6 +762,14 @@ h1 {
   font-size: var(--ui-text-lg);
   font-weight: 650;
   line-height: 1.2;
+}
+.app-ver {
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  opacity: 0.55;
+  vertical-align: baseline;
 }
 .brand-sub {
   margin: 2px 0 0;
