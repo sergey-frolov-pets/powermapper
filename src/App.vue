@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchEffect } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
 import { parseMermaid } from "@/core/parse/adapter";
+import type { ExtParseError } from "@/vendor/code2graph/types";
+import ImportDialog from "@/components/ImportDialog.vue";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout, withPinned } from "@/core/layout/layout";
 import { renderSvg } from "@/core/render/svg";
@@ -25,7 +27,7 @@ import {
 const doc = shallowRef<PowerMapDoc | null>(null);
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
 const selection = ref<Selection>(emptySelection());
-const errors = ref<string[]>([]);
+const issues = ref<ExtParseError[]>([]);
 const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
 const docs = ref<{ id: string; title: string; updatedAt: number }[]>([]);
@@ -72,13 +74,34 @@ watch(doc, async (next) => {
   canvasRef.value?.fit();
 });
 
+/** Ошибки пересчитываются по ходу набора — подсветка всегда про текущий текст. */
+let validateTimer: ReturnType<typeof setTimeout> | undefined;
+
+function validateNow(): void {
+  if (validateTimer) clearTimeout(validateTimer);
+  validateTimer = undefined;
+  const res = parseMermaid(importText.value);
+  issues.value = res.ok || !res.doc ? res.errors : [];
+}
+
+function onImportText(value: string): void {
+  importText.value = value;
+  if (validateTimer) clearTimeout(validateTimer);
+  validateTimer = setTimeout(validateNow, 250);
+}
+
+function toggleImport(): void {
+  importOpen.value = !importOpen.value;
+  if (importOpen.value) validateNow();
+}
+
 function loadSource(text: string): void {
   const res = parseMermaid(text);
   if (!res.ok || !res.doc) {
-    errors.value = res.errors.map((e) => `строка ${e.line}: ${e.message}`);
+    issues.value = res.errors;
     return;
   }
-  errors.value = [];
+  issues.value = [];
   doc.value = res.doc;
   history.reset();
   historyTick.value += 1;
@@ -204,7 +227,7 @@ async function openDoc(id: string): Promise<void> {
     doc.value = record.doc;
     history.reset();
     historyTick.value += 1;
-    errors.value = [];
+    issues.value = [];
   }
 }
 
@@ -242,11 +265,11 @@ void refreshDocs();
       </label>
       <div class="actions">
         <button type="button" class="primary" @click="startSample">Пример</button>
-        <button type="button" @click="importOpen = !importOpen">Импорт</button>
+        <button type="button" @click="toggleImport">Импорт</button>
       </div>
       <div v-if="doc" class="actions">
-        <button type="button" :disabled="!canUndo" :title="undoLabel ? `Отменить: ${undoLabel}` : 'Нечего отменять'" @click="undo">↩ Отменить</button>
-        <button type="button" :disabled="!canRedo" :title="redoLabel ? `Повторить: ${redoLabel}` : 'Нечего повторять'" @click="redo">↷ Повторить</button>
+        <button type="button" :disabled="!canUndo" :title="undoLabel ? `Отменить: ${undoLabel} (${shortcuts.comboLabel('undo')})` : 'Нечего отменять'" @click="undo">↩ Отменить</button>
+        <button type="button" :disabled="!canRedo" :title="redoLabel ? `Повторить: ${redoLabel} (${shortcuts.comboLabel('redo')})` : 'Нечего повторять'" @click="redo">↷ Повторить</button>
       </div>
       <div v-if="doc" class="actions">
         <button type="button" @click="downloadSvg">Скачать SVG</button>
@@ -299,19 +322,14 @@ void refreshDocs();
       </div>
     </section>
 
-    <div v-if="importOpen" class="modal">
-      <div class="dialog">
-        <h2>Импорт Mermaid powermap</h2>
-        <textarea v-model="importText" spellcheck="false" />
-        <ul v-if="errors.length" class="errors">
-          <li v-for="(e, i) in errors" :key="i">{{ e }}</li>
-        </ul>
-        <div class="row">
-          <button type="button" @click="importOpen = false">Отмена</button>
-          <button type="button" class="primary" @click="loadSource(importText)">Импортировать</button>
-        </div>
-      </div>
-    </div>
+    <ImportDialog
+      :open="importOpen"
+      :text="importText"
+      :issues="issues"
+      @update:text="onImportText"
+      @close="importOpen = false"
+      @submit="loadSource(importText)"
+    />
 
     <details v-if="doc" class="source">
       <summary>Mermaid-представление</summary>
@@ -440,23 +458,8 @@ button.primary {
   border-radius: 10px;
   color: var(--pm-ink-muted, #57606a);
 }
-.modal {
-  position: fixed;
-  inset: 0;
-  background: rgb(31 35 40 / 40%);
-  display: grid;
-  place-items: center;
-}
-.dialog {
-  width: min(720px, 92vw);
-  background: var(--pm-card-fill, #fff);
-  color: var(--pm-ink, #1f2328);
-  border-radius: 12px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
+
+
 textarea {
   min-height: 260px;
   font: 12px/1.5 ui-monospace, monospace;
@@ -471,12 +474,7 @@ textarea {
   justify-content: flex-end;
   gap: 8px;
 }
-.errors {
-  color: #cf222e;
-  font-size: 12px;
-  margin: 0;
-  padding-left: 18px;
-}
+
 .state {
   font-size: 11px;
   color: var(--pm-ink-muted, #57606a);
