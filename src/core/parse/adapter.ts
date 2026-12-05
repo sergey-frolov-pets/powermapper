@@ -16,6 +16,105 @@ export interface ParseOutcome {
   errors: ExtParseError[];
 }
 
+type EdgeLine = NonNullable<Relation["line"]>;
+type Point = { x: number; y: number };
+
+interface EdgeExtra {
+  line?: EdgeLine;
+  via?: Point[];
+}
+
+const LINE_ATTR_RE = /\sline=(straight|elbow|curve)\b/i;
+const VIA_ATTR_RE = /\svia=("[^"]*"|'[^']*'|\S+)/;
+/** Стрелка со своим именем: `A -enemy-> B` и `A <-enemy-> B`. */
+const NAMED_EDGE_RE = /^(.*?)\s+-\s*[\p{L}][\p{L}\p{N}_-]*\s*->\s*(.+)$/u;
+const NAMED_BOTH_RE = /^(.*?)\s+<-\s*[\p{L}][\p{L}\p{N}_-]*\s*->\s*(.+)$/u;
+const TRAILING_LABEL_RE = /\slabel=("[^"]*"|'[^']*'|\S+)\s*$/i;
+const MAX_VIA_POINTS = 32;
+
+function unquoteToken(text: string): string {
+  const t = text.trim();
+  const quoted =
+    t.length > 1 &&
+    ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'")));
+  return quoted ? t.slice(1, -1).replace(/\\(["'])/g, "$1") : t;
+}
+
+/** `120,340;210,340` → точки. Битые пары пропускаются, больше 32 точек не берём. */
+function parseViaValue(token: string): Point[] {
+  const points: Point[] = [];
+  for (const chunk of unquoteToken(token).split(";")) {
+    const [rawX, rawY] = chunk.split(",");
+    if (rawX === undefined || rawY === undefined) continue;
+    const x = Number(rawX.trim());
+    const y = Number(rawY.trim());
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    points.push({ x, y });
+    if (points.length === MAX_VIA_POINTS) break;
+  }
+  return points;
+}
+
+/**
+ * Снимает с хвоста стрелки наши атрибуты `line=` и `via=`: движок code2graph их не знает,
+ * а имя узла с ними разберёт как мусор. Хвост после снятия остаётся обычным (`label=`).
+ */
+function takeEdgeExtra(raw: string): { text: string; extra: EdgeExtra | null } {
+  let text = raw;
+  const extra: EdgeExtra = {};
+  const lineMatch = LINE_ATTR_RE.exec(text);
+  if (lineMatch) {
+    extra.line = lineMatch[1]!.toLowerCase() as EdgeLine;
+    text = text.slice(0, lineMatch.index) + text.slice(lineMatch.index + lineMatch[0].length);
+  }
+  const viaMatch = VIA_ATTR_RE.exec(text);
+  if (viaMatch) {
+    const via = parseViaValue(viaMatch[1]!);
+    if (via.length) extra.via = via;
+    text = text.slice(0, viaMatch.index) + text.slice(viaMatch.index + viaMatch[0].length);
+  }
+  if (!extra.line && !extra.via) return { text: raw, extra: null };
+  return { text: text.replace(/\s{2,}/g, " ").trim(), extra };
+}
+
+/** Ключ связи `from->to` по очищенной стрелке; для `->`/`-.->` возвращает null. */
+function edgeKey(text: string): string | null {
+  const match = NAMED_BOTH_RE.exec(text) ?? NAMED_EDGE_RE.exec(text);
+  if (!match) return null;
+  const from = unquoteToken(match[1]!);
+  const to = unquoteToken(match[2]!.replace(TRAILING_LABEL_RE, "").trim());
+  if (!from || !to) return null;
+  return `${from}->${to}`;
+}
+
+function extractEdgeExtras(source: string): { text: string; extras: Map<string, EdgeExtra[]> } {
+  const extras = new Map<string, EdgeExtra[]>();
+  const lines = source.split("\n").map((raw) => {
+    if (!raw.includes("->")) return raw;
+    const { text, extra } = takeEdgeExtra(raw);
+    if (!extra) return raw;
+    const key = edgeKey(text);
+    if (!key) return raw;
+    const queue = extras.get(key);
+    if (queue) queue.push(extra);
+    else extras.set(key, [extra]);
+    return text;
+  });
+  return { text: lines.join("\n"), extras };
+}
+
+/** Раздаёт снятые атрибуты связям по порядку: вторая `A -x-> B` получает второй `line=`/`via=`. */
+function applyEdgeExtras(doc: PowerMapDoc, extras: Map<string, EdgeExtra[]>): void {
+  if (extras.size === 0) return;
+  for (const r of doc.relations) {
+    if (r.kind !== "influence") continue;
+    const extra = extras.get(`${r.from}->${r.to}`)?.shift();
+    if (!extra) continue;
+    if (extra.line) r.line = extra.line;
+    if (extra.via) r.via = extra.via.map((p) => ({ ...p }));
+  }
+}
+
 function codeOf(swatch: { code: string } | undefined): string | undefined {
   return swatch?.code;
 }
@@ -106,10 +205,12 @@ export function fromPowerModel(model: PowerModel, sourceTitle?: string): PowerMa
 }
 
 export function parseMermaid(source: string): ParseOutcome {
-  const res = parsePowermap(source);
+  const { text, extras } = extractEdgeExtras(source);
+  const res = parsePowermap(text);
   if (!res.ok || !res.value) return { ok: false, errors: res.errors };
   try {
     const doc = fromPowerModel(res.value);
+    applyEdgeExtras(doc, extras);
     return { ok: true, doc, errors: [] };
   } catch (e) {
     return {

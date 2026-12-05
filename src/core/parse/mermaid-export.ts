@@ -36,8 +36,13 @@ function relationLine(r: Relation): string {
   }
   const name = r.linkType ?? "supporter";
   const arrow = r.both ? `<-${name}->` : `-${name}->`;
-  const label = r.label ? ` label=${quoteLabel(r.label)}` : "";
-  return `${r.from} ${arrow} ${r.to}${label}`;
+  const tail: string[] = [];
+  if (r.label) tail.push(`label=${quoteLabel(r.label)}`);
+  // Ручные настройки трассы пишем только когда заданы: чистый файл остаётся
+  // совместимым с движками, которые `line=`/`via=` ещё не знают (профиль BL-144).
+  if (r.line) tail.push(`line=${r.line}`);
+  if (r.via?.length) tail.push(`via=${r.via.map((p) => `${coord(p.x)},${coord(p.y)}`).join(";")}`);
+  return `${r.from} ${arrow} ${r.to}${tail.length ? " " + tail.join(" ") : ""}`;
 }
 
 export interface ExportOptions {
