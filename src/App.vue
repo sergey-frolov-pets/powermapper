@@ -19,6 +19,7 @@ import {
 } from "@/core/edit/ops";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout, withPinned, withUnpinned } from "@/core/layout/layout";
+import { autoRelayout, pinnedCount } from "@/core/layout/relayout";
 import { renderSvg } from "@/core/render/svg";
 import { listDocs, loadDoc, saveDoc } from "@/data/idb/store";
 import { DocHistory } from "@/core/history";
@@ -279,6 +280,18 @@ function addLink(from: string, to: string, kind: Relation["kind"]): void {
   selection.value = { cards: [], edges: [res.id], teams: [] };
 }
 
+const pinnedNow = computed(() => (doc.value ? pinnedCount(doc.value) : 0));
+
+/** Авто-раскладка: закреплённые карточки остаются, остальные раздвигаются вокруг них. */
+async function relayoutAll(keepPins = true): Promise<void> {
+  if (!doc.value) return;
+  const next = autoRelayout(doc.value, themeTokens.value, { keepPins });
+  if (next === doc.value) return;
+  applyDoc(next, keepPins ? "авто-раскладка" : "раскладка заново");
+  await nextTick();
+  canvasRef.value?.fit();
+}
+
 function unpin(id: string): void {
   if (!doc.value) return;
   const next = withUnpinned(doc.value, id);
@@ -321,7 +334,8 @@ const ctxItems = computed<MenuItem[]>(() => {
   }
   return [
     { id: "new", label: "Новая карточка здесь" },
-    { id: "fit", label: "Вписать в окно", before: true },
+    { id: "relayout", label: "Авто-раскладка", before: true },
+    { id: "fit", label: "Вписать в окно" },
   ];
 });
 
@@ -334,6 +348,7 @@ function onCtxPick(id: string): void {
     pendingDelete.value = { cards: [], edges: [...selection.value.edges] };
     doDelete();
   } else if (id === "new" && at) void createAt(at);
+  else if (id === "relayout") void relayoutAll(true);
   else if (id === "fit") canvasRef.value?.fit();
 }
 
@@ -344,6 +359,7 @@ shortcuts.register({ id: "redo", label: "Повторить", combo: "Ctrl+Shift
 shortcuts.register({ id: "redo-alt", label: "Повторить (альтернатива)", combo: "Ctrl+Y", run: () => redo() });
 shortcuts.register({ id: "delete", label: "Удалить выбранное", combo: "Delete", run: () => askDelete() });
 shortcuts.register({ id: "delete-backspace", label: "Удалить выбранное", combo: "Backspace", run: () => askDelete() });
+shortcuts.register({ id: "relayout", label: "Авто-раскладка", combo: "L", run: () => void relayoutAll(true) });
 shortcuts.register({ id: "duplicate", label: "Дублировать карточку", combo: "Ctrl+D", run: () => duplicateSelection() });
 shortcuts.register({
   id: "escape",
@@ -478,6 +494,11 @@ void refreshDocs();
         <h2>{{ doc.meta.title }}</h2>
         <p>{{ doc.people.length }} человек · {{ doc.relations.length }} связей</p>
         <p class="state">{{ saveState === "saved" ? "сохранено" : saveState === "saving" ? "сохраняю…" : "" }}</p>
+        <button type="button" class="layout-btn" title="L" @click="relayoutAll(true)">
+          Авто-раскладка
+        </button>
+        <p v-if="pinnedNow" class="pin-note">закреплено: {{ pinnedNow }} — останутся на месте</p>
+        <button type="button" class="layout-link" @click="relayoutAll(false)">Разложить всё заново</button>
       </section>
     </aside>
 
@@ -638,6 +659,35 @@ button.primary {
   width: 100%;
   text-align: left;
   margin-bottom: 4px;
+}
+.layout-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 8px;
+  font: 12px system-ui, sans-serif;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+.layout-btn:hover {
+  border-color: var(--pm-selection, #0969da);
+  color: var(--pm-selection, #0969da);
+}
+.pin-note {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--pm-ink-muted, #57606a);
+}
+.layout-link {
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: 11px system-ui, sans-serif;
+  color: var(--pm-ink-muted, #57606a);
+  text-decoration: underline;
+  cursor: pointer;
 }
 .stage {
   display: flex;

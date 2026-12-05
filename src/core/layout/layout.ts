@@ -271,7 +271,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
       width: pl.width,
       height: pl.height,
       depth: Number.isFinite(minDepth) ? pl.depth - minDepth : 0,
-      pinned: Boolean(pin),
+      pinned: pin?.pinned === true,
     };
   });
 
