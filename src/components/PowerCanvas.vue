@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import PersonCard from "./PersonCard.vue";
+import TeamFrameNode from "./canvas/TeamFrameNode.vue";
+import ReportEdge from "./canvas/ReportEdge.vue";
+import InfluenceEdge from "./canvas/InfluenceEdge.vue";
+import EdgeHits from "./canvas/EdgeHits.vue";
+import CanvasLegend from "./canvas/CanvasLegend.vue";
+import MiniMap from "./canvas/MiniMap.vue";
 import { usePanZoom } from "@/composables/usePanZoom";
 import { elbowPolyline, reportEdges, type LayoutResult, type Point } from "@/core/layout/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
@@ -35,13 +41,6 @@ const selectedCards = computed(() => new Set(selection.value.cards));
 const selectedEdges = computed(() => new Set(selection.value.edges));
 const selectedTeams = computed(() => new Set(selection.value.teams));
 
-const ATTITUDE: Record<string, string> = {
-  "++": "var(--pm-attitude-plusplus, #1a7f37)",
-  "+": "var(--pm-attitude-plus, #4ac26b)",
-  "0": "var(--pm-attitude-0, #8c959f)",
-  "-": "var(--pm-attitude-minus, #f0883e)",
-  "--": "var(--pm-attitude-minusminus, #cf222e)",
-};
 
 let observer: ResizeObserver | null = null;
 
@@ -90,6 +89,12 @@ function clientToWorld(e: PointerEvent): Point {
 
 function isAdditive(e: PointerEvent): boolean {
   return e.shiftKey || e.metaKey || e.ctrlKey;
+}
+
+/** Клик по миникарте уже посчитал tx/ty: ставим как есть. */
+function onMiniNavigate(tx: number, ty: number): void {
+  pan.tx.value = tx;
+  pan.ty.value = ty;
 }
 
 function onWheel(e: WheelEvent): void {
@@ -208,69 +213,33 @@ defineExpose({ fit });
       </defs>
       <g :transform="pan.transform.value">
         <g class="frames">
-          <g
+          <TeamFrameNode
             v-for="f in layout.frames"
             :key="f.id"
-            :class="{ selected: selectedTeams.has(f.id) }"
-            @pointerdown="onFrameDown($event, f.id)"
-          >
-            <rect
-              :x="f.x"
-              :y="f.y"
-              :width="f.width"
-              :height="f.height"
-              rx="14"
-              :fill="f.fill"
-              :stroke="f.stroke"
-              stroke-dasharray="4 3"
-            />
-            <text :x="f.x + 14" :y="f.y + 15" class="frame-label">{{ f.label }}</text>
-          </g>
+            :frame="f"
+            :selected="selectedTeams.has(f.id)"
+            @press="onFrameDown"
+          />
         </g>
         <g class="edges">
-          <path
+          <ReportEdge
             v-for="p in reportEdgesList"
             :key="`r${p.id}`"
-            :d="p.d"
-            :class="{ dashed: p.dashed, selected: selectedEdges.has(p.id) }"
-            class="report"
-            marker-end="url(#pm-arrow)"
+            :edge="p"
+            :selected="selectedEdges.has(p.id)"
           />
-          <g
+          <InfluenceEdge
             v-for="p in influenceEdges"
             :key="`i${p.id}`"
-            class="influence"
-            :class="{ selected: selectedEdges.has(p.id) }"
-          >
-            <path
-              :d="p.d"
-              :stroke="p.color"
-              :stroke-dasharray="p.dashed ? '6 4' : undefined"
-              fill="none"
-              marker-end="url(#pm-arrow)"
-              :class="{ reverse: p.both }"
-            />
-            <text v-if="p.relation.label" :x="p.mid.x" :y="p.mid.y" text-anchor="middle" :fill="p.color">
-              {{ p.relation.label }}
-            </text>
-          </g>
-        </g>
-        <g class="edge-hits">
-          <path
-            v-for="p in reportEdgesList"
-            :key="`rh${p.id}`"
-            :d="p.d"
-            class="edge-hit"
-            @pointerdown="onEdgeDown($event, p.id)"
-          />
-          <path
-            v-for="p in influenceEdges"
-            :key="`ih${p.id}`"
-            :d="p.d"
-            class="edge-hit"
-            @pointerdown="onEdgeDown($event, p.id)"
+            :path="p"
+            :selected="selectedEdges.has(p.id)"
           />
         </g>
+        <EdgeHits
+          :reports="reportEdgesList"
+          :influences="influenceEdges"
+          @press="onEdgeDown"
+        />
         <PersonCard
           v-for="card in layout.cards"
           :key="card.id"
@@ -289,11 +258,16 @@ defineExpose({ fit });
         />
       </g>
     </svg>
-    <div v-if="doc.people.some((p) => p.attitude)" class="legend">
-      <span v-for="(color, key) in ATTITUDE" :key="key" class="chip">
-        <i :style="{ background: color }" />{{ key }}
-      </span>
-    </div>
+    <CanvasLegend :visible="doc.people.some((p) => p.attitude)" />
+    <MiniMap
+      :layout="layout"
+      :scale="pan.scale.value"
+      :tx="pan.tx.value"
+      :ty="pan.ty.value"
+      :view-width="size.w"
+      :view-height="size.h"
+      @navigate="onMiniNavigate"
+    />
     <div class="tools">
       <button type="button" @click="fit">Вписать</button>
       <button type="button" @click="pan.reset()">100%</button>
@@ -349,24 +323,6 @@ svg.grab {
   stroke: var(--pm-halo, #fff);
   stroke-width: 3px;
 }
-.frames rect {
-  fill-opacity: var(--pm-frame-opacity, 0.55);
-}
-.frames g.selected rect {
-  stroke-dasharray: none;
-  stroke-width: 2.4;
-  fill-opacity: calc(var(--pm-frame-opacity, 0.55) * 1.8);
-}
-.frames g {
-  cursor: pointer;
-}
-.edge-hit {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 14;
-  pointer-events: stroke;
-  cursor: pointer;
-}
 .marquee {
   fill: color-mix(in srgb, var(--pm-marquee, #1f883d) 10%, transparent);
   stroke: var(--pm-marquee, #1f883d);
@@ -397,24 +353,6 @@ button {
 .frame-label {
   font: 600 11px system-ui, sans-serif;
   fill: var(--pm-frame-label, #3d444d);
-}
-.legend {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  display: flex;
-  gap: 10px;
-  background: color-mix(in srgb, var(--pm-surface, #fff) 92%, transparent);
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 8px;
-  padding: 6px 10px;
-  font: 11px system-ui, sans-serif;
-  color: var(--pm-ink-muted, #57606a);
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 .chip i {
   width: 9px;
