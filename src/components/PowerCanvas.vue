@@ -62,6 +62,12 @@ const dragging = ref<DragState | null>(null);
 const marquee = ref<{ from: Point; current: Point; additive: boolean } | null>(null);
 const spaceDown = ref(false);
 
+/** Тач: активные касания по client-координатам и текущий пинч. */
+const touchPoints = new Map<number, Point>();
+let pinch: { dist: number; mid: Point } | null = null;
+/** Одиночное касание фона: тап без сдвига снимает выделение, сдвиг — панорама. */
+let touchTap: { x: number; y: number; active: boolean } | null = null;
+
 const selection = computed<Selection>(() => props.selection ?? emptySelection());
 const selectedCards = computed(() => new Set(selection.value.cards));
 const selectedEdges = computed(() => new Set(selection.value.edges));
@@ -222,9 +228,30 @@ const orderedCards = computed(() => {
   return [...props.layout.cards].sort((a, b) => Number(ids.has(a.id)) - Number(ids.has(b.id)));
 });
 
+/** Пара касаний: расстояние и середина — для пинч-зума. */
+function touchPair(): { dist: number; mid: Point } | null {
+  if (touchPoints.size < 2) return null;
+  const [a, b] = [...touchPoints.values()];
+  return { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+}
+
+/** Регистрируем тач на фазе захвата: второй палец по карточке тоже включает пинч. */
+function onCanvasTouchDown(e: PointerEvent): void {
+  if (e.pointerType !== "touch") return;
+  touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touchPoints.size === 2) {
+    dragging.value = null;
+    marquee.value = null;
+    touchTap = null;
+    pan.endPan();
+    pinch = touchPair();
+  }
+}
+
 function onBackgroundDown(e: PointerEvent): void {
-  const wantPan = e.button === 1 || spaceDown.value;
+  const wantPan = e.button === 1 || spaceDown.value || e.pointerType === "touch";
   if (e.button !== 0 && e.button !== 1) return;
+  if (e.pointerType === "touch") touchTap = { x: e.clientX, y: e.clientY, active: true };
   if (wantPan) {
     pan.startPan(e);
     svg.value?.setPointerCapture(e.pointerId);
@@ -293,6 +320,23 @@ function onFrameDown(e: PointerEvent, id: string): void {
 }
 
 function onPointerMove(e: PointerEvent): void {
+  if (e.pointerType === "touch" && touchPoints.has(e.pointerId)) {
+    touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pair = touchPair();
+    if (pinch && pair) {
+      const o = origin();
+      // Пинч: масштаб по отношению расстояний, центр — по сдвигу середины.
+      pan.zoomAt(pair.mid.x - o.left, pair.mid.y - o.top, pair.dist / pinch.dist);
+      pan.tx.value += pair.mid.x - pinch.mid.x;
+      pan.ty.value += pair.mid.y - pinch.mid.y;
+      pinch = pair;
+      return;
+    }
+    if (touchTap) {
+      const moved = Math.hypot(e.clientX - touchTap.x, e.clientY - touchTap.y);
+      if (moved > 4) touchTap.active = false;
+    }
+  }
   if (dragging.value) {
     const drag = dragging.value;
     if (!drag.moved) {
@@ -325,7 +369,14 @@ function onPointerMove(e: PointerEvent): void {
   pan.movePan(e);
 }
 
-function onPointerUp(): void {
+function onPointerUp(e?: PointerEvent): void {
+  if (e?.pointerType === "touch") {
+    touchPoints.delete(e.pointerId);
+    if (touchPoints.size < 2) pinch = null;
+    // Тап по фону одним пальцем снимает выделение; сдвиг — панорама, без клика.
+    if (!pinch && touchTap && touchTap.active) emit("pick", null, false);
+    touchTap = null;
+  }
   if (marquee.value) {
     const rect = normalizeRect(marquee.value.from, marquee.value.current);
     const tiny = rect.width < 4 && rect.height < 4;
@@ -368,6 +419,7 @@ defineExpose({ fit, isDragging });
       :height="size.h"
       :class="{ grab: spaceDown }"
       @wheel="onWheel"
+      @pointerdown.capture="onCanvasTouchDown"
       @pointerdown="onBackgroundDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
