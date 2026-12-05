@@ -5,6 +5,7 @@ import {
   type ReportingElbow,
 } from "@/vendor/code2graph/engines/orgchart";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
+import type { Theme } from "@/core/theme";
 
 export const CARD_MIN_W = 184;
 export const CARD_MAX_W = 340;
@@ -97,9 +98,14 @@ const DEFAULT_LINK_COLORS: Record<string, string> = {
   rival: "#bf3989",
 };
 
-export function linkColor(doc: PowerMapDoc, name: string | undefined): string {
+export function linkColor(doc: PowerMapDoc, name: string | undefined, theme?: Theme): string {
   const style = doc.linkStyles.find((l) => l.name === name);
-  return style?.color ?? DEFAULT_LINK_COLORS[name ?? ""] ?? "#6e7781";
+  // mono — режим печати: цвет из документа игнорируем, иначе карта останется цветной.
+  // Парсер кладёт в документ цвета палитры по умолчанию; такие считаем темой и в тёмной перекрашиваем.
+  const palette = DEFAULT_LINK_COLORS[name ?? ""]?.toLowerCase();
+  const isPaletteDefault = style !== undefined && palette !== undefined && style.color.toLowerCase() === palette;
+  if (style && theme?.name !== "mono" && !isPaletteDefault) return style.color;
+  return theme?.linkColors[name ?? ""] ?? DEFAULT_LINK_COLORS[name ?? ""] ?? theme?.linkFallback ?? "#6e7781";
 }
 
 export function linkDashed(doc: PowerMapDoc, name: string | undefined): boolean {
@@ -121,7 +127,7 @@ function borderPoint(card: PlacedCard, toward: Point): Point {
 }
 
 /** Кривая влияния: дуга в одну сторону; у соседних карточек — обход снизу, чтобы не было петли. */
-function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Relation): InfluencePath {
+function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Relation, theme?: Theme): InfluencePath {
   const ca = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
   const cb = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
   let start = borderPoint(from, cb);
@@ -155,6 +161,7 @@ function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Re
     };
   };
   const mid = bez(0.5);
+  const normal = { x: -dy / len, y: dx / len };
   const points: Point[] = [];
   for (let i = 0; i <= 16; i += 1) points.push(bez(i / 16));
   const d = `M ${round(start.x)} ${round(start.y)} C ${round(c1.x)} ${round(c1.y)}, ${round(c2.x)} ${round(c2.y)}, ${round(end.x)} ${round(end.y)}`;
@@ -164,8 +171,8 @@ function influencePath(doc: PowerMapDoc, from: PlacedCard, to: PlacedCard, r: Re
     d,
     from: start,
     to: end,
-    mid: { x: round(mid.x), y: round(mid.y + 14) },
-    color: linkColor(doc, r.linkType),
+    mid: { x: round(mid.x + normal.x * 10), y: round(mid.y + normal.y * 10) },
+    color: linkColor(doc, r.linkType, theme),
     dashed: linkDashed(doc, r.linkType),
     both: r.both === true,
     points,
@@ -194,7 +201,7 @@ function round(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-export function computeLayout(doc: PowerMapDoc): LayoutResult {
+export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
   const people = doc.people;
   const reportEdges = doc.relations
     .filter((r) => r.kind === "reports" && r.from !== r.to)
@@ -240,10 +247,10 @@ export function computeLayout(doc: PowerMapDoc): LayoutResult {
     const from = byId.get(r.from);
     const to = byId.get(r.to);
     if (!from || !to) continue;
-    influences.push(influencePath(doc, from, to, r));
+    influences.push(influencePath(doc, from, to, r, theme));
   }
 
-  const frames = computeTeamFrames(doc, cards);
+  const frames = computeTeamFrames(doc, cards, theme);
   const maxX = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.x + c.width), 0);
   const maxY = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.y + c.height), 0);
 
@@ -254,7 +261,7 @@ const FRAME_PAD = 18;
 const FRAME_HEADER = 20;
 
 /** Рамки команд: bounding box участников с отступом и заголовком. Без переукладки дерева. */
-export function computeTeamFrames(doc: PowerMapDoc, cards: PlacedCard[]): TeamFrame[] {
+export function computeTeamFrames(doc: PowerMapDoc, cards: PlacedCard[], theme?: Theme): TeamFrame[] {
   if (doc.teams.length === 0) return [];
   const frames: TeamFrame[] = [];
   for (const team of doc.teams) {
@@ -271,8 +278,8 @@ export function computeTeamFrames(doc: PowerMapDoc, cards: PlacedCard[]): TeamFr
       y,
       width: right - x,
       height: bottom - y,
-      fill: team.fill ?? "#f6f8fa",
-      stroke: team.stroke ?? "#d0d7de",
+      fill: (theme?.name !== "mono" && team.fill) || theme?.frameFill || "#f6f8fa",
+      stroke: (theme?.name !== "mono" && team.stroke) || theme?.frameStroke || "#d0d7de",
     });
   }
   // Вложенные команды рисуем поверх внешних: сортировка по площади, большие первыми.

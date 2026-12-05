@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchEffect } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout, withPinned } from "@/core/layout/layout";
 import { listDocs, loadDoc, saveDoc } from "@/data/idb/store";
+import { applyTheme, resolveTheme, THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { SAMPLE_TEAMS } from "@/samples";
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/core/selection";
 
 const doc = shallowRef<PowerMapDoc | null>(null);
+const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
 const selection = ref<Selection>(emptySelection());
 const errors = ref<string[]>([]);
 const importOpen = ref(false);
@@ -26,7 +28,37 @@ const importText = ref(SAMPLE_TEAMS);
 const docs = ref<{ id: string; title: string; updatedAt: number }[]>([]);
 const saveState = ref<"idle" | "saving" | "saved">("idle");
 
-const layout = computed(() => (doc.value ? computeLayout(doc.value) : null));
+const THEME_KEY = "powermapper.theme";
+
+function loadThemeName(): ThemeName {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved && saved in THEMES) return saved as ThemeName;
+  } catch {
+    // приватный режим — тема не сохраняется, работаем на светлой
+  }
+  return "light";
+}
+
+const theme = ref<ThemeName>(loadThemeName());
+const themeTokens = computed(() => resolveTheme(theme.value));
+watchEffect(() => applyTheme(themeTokens.value));
+watch(theme, (name) => {
+  try {
+    localStorage.setItem(THEME_KEY, name);
+  } catch {
+    // нет хранилища — не критично
+  }
+});
+
+const layout = computed(() => (doc.value ? computeLayout(doc.value, themeTokens.value) : null));
+
+// Новая карта открывается вписанной в окно; перетаскивание и смена темы вид не сбрасывают.
+watch(doc, async (next) => {
+  if (!next) return;
+  await nextTick();
+  canvasRef.value?.fit();
+});
 
 function loadSource(text: string): void {
   const res = parseMermaid(text);
@@ -114,6 +146,12 @@ void refreshDocs();
   <main class="app">
     <aside class="sidebar">
       <h1>PowerMap Studio</h1>
+      <label class="theme">
+        <span>Тема</span>
+        <select v-model="theme">
+          <option v-for="name in THEME_NAMES" :key="name" :value="name">{{ THEMES[name].label }}</option>
+        </select>
+      </label>
       <div class="actions">
         <button type="button" class="primary" @click="startSample">Пример</button>
         <button type="button" @click="importOpen = !importOpen">Импорт</button>
@@ -133,6 +171,7 @@ void refreshDocs();
 
     <section class="stage">
       <PowerCanvas
+        ref="canvasRef"
         v-if="doc && layout"
         :doc="doc"
         :layout="layout"
@@ -145,7 +184,7 @@ void refreshDocs();
         <span>{{ describeSelection(selection) }}</span>
         <button type="button" @click="clearSelection">Снять</button>
       </div>
-      <div v-else class="empty">
+      <div v-if="!doc" class="empty">
         <p>Карта не загружена.</p>
         <button type="button" class="primary" @click="startSample">Открыть пример</button>
       </div>
@@ -174,6 +213,8 @@ void refreshDocs();
 
 <style scoped>
 .app {
+  background: var(--pm-surface, #fff);
+  color: var(--pm-ink, #1f2328);
   display: grid;
   grid-template-columns: 260px 1fr;
   grid-template-rows: 1fr auto;
@@ -184,8 +225,8 @@ void refreshDocs();
   font-family: system-ui, sans-serif;
 }
 .sidebar {
-  background: #f6f8fa;
-  border: 1px solid #d0d7de;
+  background: var(--pm-frame-fill, #f6f8fa);
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 10px;
   padding: 12px;
   overflow: auto;
@@ -198,7 +239,7 @@ h2 {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #57606a;
+  color: var(--pm-ink-muted, #57606a);
   margin: 16px 0 6px;
 }
 .actions {
@@ -208,9 +249,10 @@ h2 {
 button {
   font: 12px system-ui, sans-serif;
   padding: 5px 10px;
-  border: 1px solid #d0d7de;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 6px;
-  background: #fff;
+  background: var(--pm-card-fill, #fff);
+  color: var(--pm-ink, #1f2328);
   cursor: pointer;
 }
 button.primary {
@@ -227,6 +269,8 @@ button.primary {
 .stage {
   position: relative;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 .selection-bar {
   position: absolute;
@@ -236,20 +280,21 @@ button.primary {
   display: flex;
   gap: 10px;
   align-items: center;
-  background: rgb(255 255 255 / 96%);
-  border: 1px solid #d0d7de;
+  background: color-mix(in srgb, var(--pm-surface, #fff) 96%, transparent);
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 8px;
   padding: 5px 8px 5px 12px;
   font: 12px system-ui, sans-serif;
-  color: #1f2328;
+  color: var(--pm-ink, #1f2328);
   box-shadow: 0 2px 8px rgb(31 35 40 / 10%);
 }
 .selection-bar button {
   font: 12px system-ui, sans-serif;
   padding: 2px 8px;
-  border: 1px solid #d0d7de;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 6px;
-  background: #f6f8fa;
+  background: var(--pm-frame-fill, #f6f8fa);
+  color: var(--pm-ink, #1f2328);
   cursor: pointer;
 }
 .empty {
@@ -257,9 +302,9 @@ button.primary {
   display: grid;
   place-content: center;
   gap: 10px;
-  border: 1px dashed #d0d7de;
+  border: 1px dashed var(--pm-card-stroke, #d0d7de);
   border-radius: 10px;
-  color: #57606a;
+  color: var(--pm-ink-muted, #57606a);
 }
 .modal {
   position: fixed;
@@ -270,7 +315,8 @@ button.primary {
 }
 .dialog {
   width: min(720px, 92vw);
-  background: #fff;
+  background: var(--pm-card-fill, #fff);
+  color: var(--pm-ink, #1f2328);
   border-radius: 12px;
   padding: 16px;
   display: flex;
@@ -281,7 +327,9 @@ textarea {
   min-height: 260px;
   font: 12px/1.5 ui-monospace, monospace;
   padding: 10px;
-  border: 1px solid #d0d7de;
+  background: var(--pm-surface, #fff);
+  color: var(--pm-ink, #1f2328);
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 8px;
 }
 .row {
@@ -297,7 +345,24 @@ textarea {
 }
 .state {
   font-size: 11px;
-  color: #57606a;
+  color: var(--pm-ink-muted, #57606a);
+}
+.theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--pm-ink-muted, #57606a);
+  margin-bottom: 10px;
+}
+.theme select {
+  font: 12px system-ui, sans-serif;
+  padding: 4px 6px;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border-radius: 6px;
+  background: var(--pm-card-fill, #fff);
+  color: var(--pm-ink, #1f2328);
 }
 .source {
   grid-column: 1 / -1;
@@ -306,7 +371,8 @@ textarea {
 .source pre {
   max-height: 220px;
   overflow: auto;
-  background: #f6f8fa;
+  background: var(--pm-frame-fill, #f6f8fa);
+  color: var(--pm-ink, #1f2328);
   padding: 10px;
   border-radius: 8px;
 }

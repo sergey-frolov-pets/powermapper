@@ -36,11 +36,11 @@ const selectedEdges = computed(() => new Set(selection.value.edges));
 const selectedTeams = computed(() => new Set(selection.value.teams));
 
 const ATTITUDE: Record<string, string> = {
-  "++": "#1a7f37",
-  "+": "#4ac26b",
-  "0": "#8c959f",
-  "-": "#f0883e",
-  "--": "#cf222e",
+  "++": "var(--pm-attitude-plusplus, #1a7f37)",
+  "+": "var(--pm-attitude-plus, #4ac26b)",
+  "0": "var(--pm-attitude-0, #8c959f)",
+  "-": "var(--pm-attitude-minus, #f0883e)",
+  "--": "var(--pm-attitude-minusminus, #cf222e)",
 };
 
 let observer: ResizeObserver | null = null;
@@ -250,11 +250,10 @@ defineExpose({ fit });
               :height="f.height"
               rx="14"
               :fill="f.fill"
-              fill-opacity="0.55"
               :stroke="f.stroke"
               stroke-dasharray="4 3"
             />
-            <text :x="f.x + 14" :y="f.y + 15" :fill="f.stroke" class="frame-label">{{ f.label }}</text>
+            <text :x="f.x + 14" :y="f.y + 15" class="frame-label">{{ f.label }}</text>
           </g>
         </g>
         <g class="edges">
@@ -335,16 +334,18 @@ defineExpose({ fit });
 
 <style scoped>
 .canvas-host {
-  position: relative;
-  height: 100%;
-  min-height: 420px;
-  background: #ffffff;
-  background-image: radial-gradient(#e5e8eb 1px, transparent 1px);
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  background: var(--pm-surface, #fff);
+  background-image: radial-gradient(var(--pm-grid, #e5e8eb) 1px, transparent 1px);
   background-size: 20px 20px;
   overflow: hidden;
-  border: 1px solid #d0d7de;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 10px;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 svg {
   display: block;
@@ -354,14 +355,14 @@ svg.grab {
 }
 .report {
   fill: none;
-  stroke: #8c959f;
+  stroke: var(--pm-edge, #8c959f);
   stroke-width: 1.4;
 }
 .report.dashed {
   stroke-dasharray: 5 4;
 }
 .report.selected {
-  stroke: #0969da;
+  stroke: var(--pm-selection, #0969da);
   stroke-width: 2.8;
 }
 .influence path {
@@ -369,18 +370,21 @@ svg.grab {
 }
 .influence.selected path {
   stroke-width: 3.4;
-  filter: drop-shadow(0 0 3px rgb(9 105 218 / 45%));
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pm-selection, #0969da) 45%, transparent));
 }
 .influence text {
   font: 11px system-ui, sans-serif;
   paint-order: stroke;
-  stroke: #fff;
+  stroke: var(--pm-halo, #fff);
   stroke-width: 3px;
+}
+.frames rect {
+  fill-opacity: var(--pm-frame-opacity, 0.55);
 }
 .frames g.selected rect {
   stroke-dasharray: none;
   stroke-width: 2.4;
-  fill-opacity: 0.75;
+  fill-opacity: calc(var(--pm-frame-opacity, 0.55) * 1.8);
 }
 .frames g {
   cursor: pointer;
@@ -393,8 +397,8 @@ svg.grab {
   cursor: pointer;
 }
 .marquee {
-  fill: rgb(31 136 61 / 8%);
-  stroke: #1f883d;
+  fill: color-mix(in srgb, var(--pm-marquee, #1f883d) 10%, transparent);
+  stroke: var(--pm-marquee, #1f883d);
   stroke-dasharray: 4 3;
   pointer-events: none;
 }
@@ -405,21 +409,23 @@ svg.grab {
   display: flex;
   gap: 6px;
   align-items: center;
-  background: rgb(255 255 255 / 92%);
-  border: 1px solid #d0d7de;
+  background: color-mix(in srgb, var(--pm-surface, #fff) 92%, transparent);
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 8px;
   padding: 6px 8px;
 }
 button {
   font: 12px system-ui, sans-serif;
   padding: 4px 8px;
-  border: 1px solid #d0d7de;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 6px;
-  background: #f6f8fa;
+  background: var(--pm-frame-fill, #f6f8fa);
+  color: var(--pm-ink, #1f2328);
   cursor: pointer;
 }
 .frame-label {
   font: 600 11px system-ui, sans-serif;
+  fill: var(--pm-frame-label, #3d444d);
 }
 .legend {
   position: absolute;
@@ -427,12 +433,12 @@ button {
   bottom: 10px;
   display: flex;
   gap: 10px;
-  background: rgb(255 255 255 / 92%);
-  border: 1px solid #d0d7de;
+  background: color-mix(in srgb, var(--pm-surface, #fff) 92%, transparent);
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 8px;
   padding: 6px 10px;
   font: 11px system-ui, sans-serif;
-  color: #57606a;
+  color: var(--pm-ink-muted, #57606a);
 }
 .chip {
   display: inline-flex;
@@ -447,7 +453,7 @@ button {
 }
 .zoom {
   font: 12px ui-monospace, monospace;
-  color: #57606a;
+  color: var(--pm-ink-muted, #57606a);
   min-width: 40px;
   text-align: right;
 }
@@ -457,7 +463,7 @@ button {
   top: 8px;
   margin: 0;
   font: 11px system-ui, sans-serif;
-  color: #8c959f;
+  color: var(--pm-edge, #8c959f);
   pointer-events: none;
 }
 </style>
