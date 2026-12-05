@@ -73,6 +73,12 @@ function loadSource(text: string): void {
   importOpen.value = false;
 }
 
+function toggleComms(event: Event): void {
+  if (!doc.value) return;
+  const on = (event.target as HTMLInputElement).checked;
+  doc.value = { ...doc.value, comms: on };
+}
+
 function startSample(): void {
   loadSource(SAMPLE_TEAMS);
 }
@@ -177,6 +183,10 @@ void refreshDocs();
       <div v-if="doc" class="actions">
         <button type="button" @click="downloadSvg">Скачать SVG</button>
       </div>
+      <label v-if="doc" class="toggle">
+        <input type="checkbox" :checked="doc.comms" @change="toggleComms" />
+        <span>Таблица коммуникаций</span>
+      </label>
       <section v-if="docs.length" class="docs">
         <h2>Сохранённые</h2>
         <button v-for="d in docs" :key="d.id" type="button" class="doc" @click="openDoc(d.id)">
@@ -367,6 +377,18 @@ textarea {
 .state {
   font-size: 11px;
   color: var(--pm-ink-muted, #57606a);
+}
+.toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: var(--pm-ink, #1f2328);
+  cursor: pointer;
+}
+.toggle input {
+  accent-color: var(--pm-selection, #0969da);
 }
 .theme {
   display: flex;

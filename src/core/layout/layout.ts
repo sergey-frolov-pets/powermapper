@@ -17,7 +17,7 @@ export const ROW_GAP = 64;
 export const AVATAR = 40;
 
 /** Оценка ширины строки без canvas: кириллица ~0.56em, латиница ~0.52em. */
-function textWidth(text: string, fontSize: number): number {
+export function textWidth(text: string, fontSize: number): number {
   let em = 0;
   for (const ch of text) em += /[а-яёА-ЯЁ]/.test(ch) ? 0.56 : 0.52;
   return Math.round(em * fontSize);
@@ -96,6 +96,8 @@ export interface LayoutResult {
   elbows: ReportingElbow[];
   influences: InfluencePath[];
   frames: TeamFrame[];
+  /** Сдвиг нормализации: на столько карта сдвинута, чтобы рамки команд не обрезались. */
+  offset: { x: number; y: number };
 }
 
 const DEFAULT_LINK_COLORS: Record<string, string> = {
@@ -273,11 +275,30 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
     };
   });
 
+  const frames = computeTeamFrames(doc, cards, theme);
+
+  // Рамка команды выходит за карточку вверх и влево (отступ + заголовок).
+  // Сдвигаем всю карту в положительные координаты, иначе холст обрежет рамку.
+  const minX = Math.min(0, ...cards.map((c) => c.x), ...frames.map((f) => f.x));
+  const minY = Math.min(0, ...cards.map((c) => c.y), ...frames.map((f) => f.y));
+  const dx = minX < 0 ? -minX : 0;
+  const dy = minY < 0 ? -minY : 0;
+  if (dx > 0 || dy > 0) {
+    for (const c of cards) {
+      c.x += dx;
+      c.y += dy;
+    }
+    for (const f of frames) {
+      f.x += dx;
+      f.y += dy;
+    }
+  }
+
   const elbows = reportingElbowRoutes(
     placed.map((pl) => ({ ...pl, x: doc.positions[pl.node.id]?.x ?? pl.x, y: doc.positions[pl.node.id]?.y ?? pl.y })),
     reportEdges,
-    0,
-    0,
+    dx,
+    dy,
   );
 
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -290,11 +311,10 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
     influences.push(influencePath(doc, from, to, r, theme));
   }
 
-  const frames = computeTeamFrames(doc, cards, theme);
   const maxX = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.x + c.width), 0);
   const maxY = cards.concat(frames as never).reduce((m, c) => Math.max(m, c.y + c.height), 0);
 
-  return { cards, width: maxX, height: maxY, elbows, influences, frames };
+  return { cards, width: maxX, height: maxY, elbows, influences, frames, offset: { x: dx, y: dy } };
 }
 
 const FRAME_PAD = 18;

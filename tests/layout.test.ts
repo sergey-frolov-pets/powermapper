@@ -103,9 +103,11 @@ describe("computeLayout", () => {
 
   it("закреплённая карточка стоит там, куда её поставили", () => {
     const moved = withPinned(doc, "sales", 500, 40);
-    const card = computeLayout(moved).cards.find((c) => c.id === "sales")!;
-    expect(card.x).toBe(500);
-    expect(card.y).toBe(40);
+    const layout = computeLayout(moved);
+    const card = layout.cards.find((c) => c.id === "sales")!;
+    // Координаты пина сохраняются относительно карты: сдвиг нормализации общий для всех.
+    expect(card.x).toBe(500 + layout.offset.x);
+    expect(card.y).toBe(40 + layout.offset.y);
     expect(card.pinned).toBe(true);
   });
 

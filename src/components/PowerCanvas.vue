@@ -7,7 +7,9 @@ import InfluenceEdge from "./canvas/InfluenceEdge.vue";
 import EdgeHits from "./canvas/EdgeHits.vue";
 import CanvasLegend from "./canvas/CanvasLegend.vue";
 import MiniMap from "./canvas/MiniMap.vue";
+import CommsTable from "./canvas/CommsTable.vue";
 import { usePanZoom } from "@/composables/usePanZoom";
+import { buildComms, COMMS_GAP } from "@/core/render/comms";
 import { elbowPolyline, reportEdges, type LayoutResult, type Point } from "@/core/layout/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
@@ -108,6 +110,8 @@ function pathOf(points: Point[]): string {
 const reportEdgesList = computed(() => reportEdges(props.doc, props.layout));
 
 const influenceEdges = computed(() => props.layout.influences);
+const comms = computed(() => buildComms(props.doc, props.layout));
+const commsY = computed(() => props.layout.height + COMMS_GAP);
 
 const hitContext = computed<HitContext>(() => {
   const edges: EdgeGeometry[] = [
@@ -240,6 +244,7 @@ defineExpose({ fit });
           :influences="influenceEdges"
           @press="onEdgeDown"
         />
+        <CommsTable v-if="comms" :block="comms" :y="commsY" />
         <PersonCard
           v-for="card in layout.cards"
           :key="card.id"

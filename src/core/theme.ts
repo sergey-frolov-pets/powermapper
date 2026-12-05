@@ -33,6 +33,8 @@ export interface Theme {
   halo: string;
   /** Прозрачность заливки рамки команды: на тёмном фоне цвет из документа глушим. */
   frameOpacity: number;
+  /** Шапка таблицы коммуникаций. */
+  commsHead: string;
   /** Цвета связей по типу; в mono перекрывают даже цвет из документа. */
   linkColors: Record<string, string>;
   /** Отношение человека к проекту: ++ плюс, +, 0, −, −−. */
@@ -68,6 +70,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     marquee: "#1f883d",
     halo: "#ffffff",
     frameOpacity: 0.55,
+    commsHead: "#f6f8fa",
     linkColors: {
       supporter: "#1a7f37",
       blocker: "#cf222e",
@@ -97,6 +100,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     marquee: "#3fb950",
     halo: "#0d1117",
     frameOpacity: 0.16,
+    commsHead: "#2a3036",
     linkColors: {
       supporter: "#3fb950",
       blocker: "#f85149",
@@ -132,6 +136,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     marquee: "#000000",
     halo: "#ffffff",
     frameOpacity: 0.5,
+    commsHead: "#eeeeee",
     linkColors: {
       supporter: "#1f1f1f",
       blocker: "#5a5a5a",
@@ -174,6 +179,7 @@ const VARS: Array<[keyof Theme, string]> = [
   ["marquee", "marquee"],
   ["halo", "halo"],
   ["frameOpacity", "frame-opacity"],
+  ["commsHead", "comms-head"],
 ];
 
 export function themeCssVars(theme: Theme): Record<string, string> {

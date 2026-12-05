@@ -10,6 +10,7 @@ import { reportEdges, type LayoutResult, type PlacedCard } from "@/core/layout/l
 import type { PowerMapDoc } from "@/core/model/doc";
 import { emptySelection, type Selection } from "@/core/selection";
 import { THEMES, type Theme } from "@/core/theme";
+import { buildComms, COMMS_FONT, COMMS_GAP, COMMS_HEADERS, COMMS_LINE, COMMS_PAD_Y, type CommsBlock } from "@/core/render/comms";
 
 export interface RenderOptions {
   theme?: Theme;
@@ -29,6 +30,8 @@ export interface SvgParts {
   frames: string;
   edges: string;
   cards: string;
+  /** Таблица коммуникаций; пустая строка, если `comms` выключен. */
+  comms: string;
 }
 
 const FONT_STACK = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
@@ -176,6 +179,67 @@ export function renderCards(layout: LayoutResult, theme: Theme, selection?: Sele
 }
 
 /** Слои по отдельности: удобно для golden-тестов и для отладки диффов. */
+export function renderComms(block: CommsBlock | null, theme: Theme): string {
+  if (!block) return "";
+  const out: string[] = ['<g data-comms="powermap">'];
+  out.push(
+    `<text x="0" y="14" font-size="13" font-weight="700" fill="${theme.ink}">${escapeXml(block.title)}</text>`,
+  );
+  let y = 24;
+  for (const group of block.groups) {
+    const { table } = group;
+    out.push(
+      `<text x="0" y="${n(y + 13)}" font-size="11" font-weight="600" fill="${theme.inkMuted}">${escapeXml(group.caption)}</text>`,
+    );
+    y += 20;
+    out.push(
+      `<rect x="0" y="${n(y)}" width="${n(table.width)}" height="${n(table.height)}" rx="4" fill="${theme.cardFill}" stroke="${theme.cardStroke}" stroke-width="1"/>`,
+    );
+    out.push(
+      `<rect x="1" y="${n(y + 1)}" width="${n(Math.max(0, table.width - 2))}" height="${n(table.headerHeight - 1)}" rx="3" fill="${theme.commsHead}"/>`,
+    );
+    let x = 0;
+    COMMS_HEADERS.forEach((header, index) => {
+      out.push(
+        `<text x="${n(x + table.pads[index])}" y="${n(y + COMMS_PAD_Y + 11)}" font-size="${COMMS_FONT}" font-weight="700" fill="${theme.ink}">${escapeXml(header)}</text>`,
+      );
+      x += table.columns[index];
+    });
+    let ruleX = 0;
+    for (let i = 0; i < table.columns.length - 1; i += 1) {
+      ruleX += table.columns[i];
+      out.push(
+        `<line x1="${n(ruleX)}" y1="${n(y)}" x2="${n(ruleX)}" y2="${n(y + table.height)}" stroke="${theme.cardStroke}" stroke-width="1"/>`,
+      );
+    }
+    let rowY = y + table.headerHeight;
+    out.push(
+      `<line x1="0" y1="${n(rowY)}" x2="${n(table.width)}" y2="${n(rowY)}" stroke="${theme.cardStroke}" stroke-width="1"/>`,
+    );
+    table.rows.forEach((row, rowIndex) => {
+      const cells = [[row.name], row.manager, row.contacts, row.links];
+      let cellX = 0;
+      cells.forEach((lines, index) => {
+        lines.forEach((line, lineIndex) => {
+          out.push(
+            `<text x="${n(cellX + table.pads[index])}" y="${n(rowY + COMMS_PAD_Y + 11 + lineIndex * COMMS_LINE)}" font-size="${COMMS_FONT}" fill="${theme.ink}">${escapeXml(line)}</text>`,
+          );
+        });
+        cellX += table.columns[index];
+      });
+      rowY += table.rowHeights[rowIndex];
+      if (rowIndex < table.rows.length - 1) {
+        out.push(
+          `<line x1="0" y1="${n(rowY)}" x2="${n(table.width)}" y2="${n(rowY)}" stroke="${theme.cardStroke}" stroke-width="1"/>`,
+        );
+      }
+    });
+    y += table.height + 26;
+  }
+  out.push("</g>");
+  return out.join("");
+}
+
 export function renderParts(
   doc: PowerMapDoc,
   layout: LayoutResult,
@@ -184,8 +248,9 @@ export function renderParts(
   const theme = options.theme ?? THEMES.light;
   const selection = options.selection;
   const padding = options.padding ?? 0;
-  const width = layout.width + padding * 2;
-  const height = layout.height + padding * 2;
+  const comms = buildComms(doc, layout);
+  const width = Math.max(layout.width, comms?.width ?? 0) + padding * 2;
+  const height = layout.height + (comms ? COMMS_GAP + comms.height : 0) + padding * 2;
   return {
     defs: renderDefs(),
     style: renderStyle(theme),
@@ -193,6 +258,7 @@ export function renderParts(
     frames: renderFrames(layout, theme, selection),
     edges: renderEdges(doc, layout, theme, selection),
     cards: renderCards(layout, theme, selection),
+    comms: renderComms(comms, theme),
   };
 }
 
@@ -203,10 +269,14 @@ export function renderSvg(
 ): string {
   const theme = options.theme ?? THEMES.light;
   const padding = options.padding ?? 0;
-  const width = layout.width + padding * 2;
-  const height = layout.height + padding * 2;
   const parts = renderParts(doc, layout, options);
-  const content = [parts.frames, parts.edges, parts.cards].join("");
+  const comms = buildComms(doc, layout);
+  const width = Math.max(layout.width, comms?.width ?? 0) + padding * 2;
+  const height = layout.height + (comms ? COMMS_GAP + comms.height : 0) + padding * 2;
+  const table = parts.comms
+    ? `<g transform="translate(0 ${n(layout.height + COMMS_GAP)})">${parts.comms}</g>`
+    : "";
+  const content = [parts.frames, parts.edges, parts.cards, table].join("");
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(width)}" height="${n(height)}" viewBox="0 0 ${n(width)} ${n(height)}" data-theme="${theme.name}">`,
     parts.defs,
