@@ -18,6 +18,7 @@ import {
   type Point,
 } from "@/core/layout/layout";
 import { projectOnPolyline } from "@/core/layout/route";
+import { backgroundIntent, elementIntent, loadLock, saveLock } from "@/core/edit/gestures";
 import { snapCard, type Guide } from "@/core/layout/snap";
 import { previewLink } from "@/core/layout/preview";
 import type { PowerMapDoc, Relation } from "@/core/model/doc";
@@ -140,6 +141,35 @@ const dragging = ref<DragState | null>(null);
 const marquee = ref<{ from: Point; current: Point; additive: boolean } | null>(null);
 const spaceDown = ref(false);
 
+/** Хранилище браузера может быть недоступно (приватный режим, запрет cookies). */
+function browserStorage() {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Замок: пока он включён, карточки, рамки команд и изгибы связей не двигаются,
+ * а протягивание по диаграмме переносит холст (два пальца — зум).
+ */
+const locked = ref(loadLock(browserStorage()));
+
+function toggleLock(): void {
+  locked.value = !locked.value;
+  saveLock(browserStorage(), locked.value);
+  // Незаконченный жест бросаем: после щелчка ничего не должно «доехать».
+  clearPress();
+  clearTap();
+  dragging.value = null;
+  edgeDrag.value = null;
+  marquee.value = null;
+  linking.value = null;
+  linkTarget.value = null;
+  pan.endPan();
+}
+
 /** Тач: активные касания по client-координатам и текущий пинч. */
 const touchPoints = new Map<number, Point>();
 let pinch: { dist: number; mid: Point } | null = null;
@@ -233,6 +263,8 @@ function onContextMenu(e: MouseEvent): void {
 }
 
 function onDoubleClick(e: MouseEvent): void {
+  // Замок: двойной клик не создаёт карточку — холст только смотрят.
+  if (locked.value) return;
   const point = clientToWorld(e);
   const target = hitTest(hitContext.value, point);
   if (target?.kind === "card") return;
@@ -375,10 +407,16 @@ function onCanvasTouchDown(e: PointerEvent): void {
 }
 
 function onBackgroundDown(e: PointerEvent): void {
-  const wantPan = e.button === 1 || spaceDown.value || e.pointerType === "touch";
-  if (e.button !== 0 && e.button !== 1) return;
+  const intent = backgroundIntent({
+    locked: locked.value,
+    button: e.button,
+    pointerType: e.pointerType,
+    shiftKey: e.shiftKey,
+    space: spaceDown.value,
+  });
+  if (intent === "none") return;
   if (e.pointerType === "touch") touchTap = { x: e.clientX, y: e.clientY, active: true };
-  if (wantPan) {
+  if (intent === "pan") {
     pan.startPan(e);
     svg.value?.setPointerCapture(e.pointerId);
     return;
@@ -394,6 +432,12 @@ const linkTarget = ref<string | null>(null);
 function onLinkStart(e: PointerEvent, id: string): void {
   const card = props.layout.cards.find((c) => c.id === id);
   if (!card || e.button !== 0) return;
+  // Замок: ручка не тянет связь — жест по ней переносит холст, как и везде.
+  if (locked.value) {
+    pan.startPan(e);
+    svg.value?.setPointerCapture(e.pointerId);
+    return;
+  }
   const start = { x: card.x + card.width, y: card.y + card.height / 2 };
   const at = clientToWorld(e);
   linking.value = { from: id, x1: start.x, y1: start.y, x2: at.x, y2: at.y };
@@ -424,12 +468,22 @@ function onCardDown(e: PointerEvent, id: string): void {
   // Повторный тап по выбранной карточке — свойства; драг её по-прежнему двигает.
   const reopen = direct && !additive && isOnlySelected({ kind: "card", id });
   emit("pick", { kind: "card", id }, additive);
-  if (spaceDown.value) {
+  const intent = elementIntent({
+    locked: locked.value,
+    button: e.button,
+    space: spaceDown.value,
+    additive,
+  });
+  if (intent === "pan") {
+    // Замок или пробел: карточка стоит, протяжка уводит холст. Тап по-прежнему выделяет.
     pan.startPan(e);
     svg.value?.setPointerCapture(e.pointerId);
+    if (direct) {
+      tapCandidate = { target: { kind: "card", id }, x: e.clientX, y: e.clientY, reopen, moved: false };
+    }
     return;
   }
-  if (additive) return;
+  if (intent === "none") return;
   const card = props.layout.cards.find((c) => c.id === id);
   if (!card) return;
   startDrag(e, [{ id, x: card.x, y: card.y }]);
@@ -495,7 +549,18 @@ function onEdgeDown(e: PointerEvent, id: string): void {
     };
   }
   emit("pick", { kind: "edge", id }, additive);
-  if (additive || spaceDown.value) return;
+  const intent = elementIntent({
+    locked: locked.value,
+    button: e.button,
+    space: spaceDown.value,
+    additive,
+  });
+  if (intent === "none") return;
+  if (intent === "pan") {
+    pan.startPan(e);
+    svg.value?.setPointerCapture(e.pointerId);
+    return;
+  }
   // Линия тянется: на сдвиге вставляем изгиб там, где схватили (как в draw.io).
   beginEdgeDrag(e, id);
 }
@@ -531,6 +596,12 @@ function onWaypointGrab(e: PointerEvent, id: string, index: number): void {
   if (e.button !== 0) return;
   e.stopPropagation();
   emit("pick", { kind: "edge", id }, isAdditive(e));
+  // Замок: изгиб не тянется — нажатие работает как панорама.
+  if (locked.value || spaceDown.value) {
+    pan.startPan(e);
+    svg.value?.setPointerCapture(e.pointerId);
+    return;
+  }
   emit("waypoint", id, index);
   beginEdgeDrag(e, id, index);
 }
@@ -546,12 +617,19 @@ function onFrameDown(e: PointerEvent, id: string): void {
   e.stopPropagation();
   const additive = isAdditive(e);
   emit("pick", { kind: "team", id }, additive);
-  if (spaceDown.value) {
+  const intent = elementIntent({
+    locked: locked.value,
+    button: e.button,
+    space: spaceDown.value,
+    additive,
+  });
+  if (intent === "none") return;
+  // Замок: рамка не тянет команду, протяжка переносит холст.
+  if (intent === "pan") {
     pan.startPan(e);
     svg.value?.setPointerCapture(e.pointerId);
     return;
   }
-  if (additive) return;
   // Рамка тянет всю команду: участники двигаются вместе, рамка и подпись — за ними.
   const members = props.layout.cards
     .filter((c) => c.person.team === id)
@@ -733,7 +811,7 @@ function isDragging(): boolean {
   return Boolean(dragging.value?.moved || edgeDrag.value?.moved);
 }
 
-defineExpose({ fit, isDragging });
+defineExpose({ fit, isDragging, locked, toggleLock });
 </script>
 
 <template>
@@ -841,12 +919,36 @@ defineExpose({ fit, isDragging });
       @navigate="onMiniNavigate"
     />
     <div class="tools">
+      <button
+        type="button"
+        class="lock"
+        :class="{ on: locked }"
+        :aria-pressed="locked"
+        :aria-label="locked ? 'Снять замок: элементы снова двигаются' : 'Замок: зафиксировать элементы'"
+        :title="
+          locked
+            ? 'Элементы зафиксированы: протяжка переносит холст, два пальца — зум'
+            : 'Зафиксировать элементы, чтобы случайно не сдвинуть'
+        "
+        @click="toggleLock"
+      >
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="3.2" y="7" width="9.6" height="6.6" rx="1.4" />
+          <path
+            :d="locked ? 'M5.6 7V5.1a2.4 2.4 0 0 1 4.8 0V7' : 'M6.6 7V5.1a2.4 2.4 0 0 1 4.8 0'"
+            stroke-linecap="round"
+          />
+        </svg>
+        <span class="lock-text">Замок</span>
+      </button>
       <button type="button" @click="fit">Вписать</button>
       <button type="button" @click="pan.reset()">100%</button>
       <span class="zoom">{{ Math.round(pan.scale.value * 100) }}%</span>
     </div>
-    <p class="hint hint-mouse">рамка — выделение · Shift — добавить · пробел или средняя кнопка — панорама</p>
-    <p class="hint hint-touch">тап — выделить · второй тап — свойства · тяните карточку · два пальца — зум</p>
+    <p v-if="locked" class="hint hint-mouse">замок включён: элементы зафиксированы · протяжка — панорама · Shift+протяжка — рамка выделения</p>
+    <p v-else class="hint hint-mouse">рамка — выделение · Shift — добавить · пробел или средняя кнопка — панорама</p>
+    <p v-if="locked" class="hint hint-touch">замок включён: тап — выделить · тяните — панорама · два пальца — зум</p>
+    <p v-else class="hint hint-touch">тап — выделить · второй тап — свойства · тяните карточку · два пальца — зум</p>
   </div>
 </template>
 
@@ -926,6 +1028,17 @@ svg.grab {
   border-radius: 8px;
   padding: 6px 8px;
 }
+.tools button.lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Включённый замок видно сразу: цвет выделения и лёгкая заливка. */
+.tools button.lock.on {
+  color: var(--pm-selection, #0969da);
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--pm-selection, #0969da) 12%, transparent);
+}
 button {
   font: 12px system-ui, sans-serif;
   padding: 4px 8px;
@@ -995,6 +1108,10 @@ button {
     font-size: 15px;
   }
   .zoom {
+    display: none;
+  }
+  /* На телефоне замок — только значок: места на панели мало. */
+  .lock-text {
     display: none;
   }
   /* Подсказка под палец: короткая и переносимая, внизу над тулбаром. */
