@@ -260,4 +260,57 @@ textarea {
   background: var(--ui-accent-hover);
   border-color: var(--ui-accent-hover);
 }
+
+/* --- Телефон: диалог на весь экран, кнопки прилипают к низу --- */
+@media (max-width: 600px) {
+  .modal {
+    align-items: stretch;
+    justify-content: stretch;
+  }
+  .dialog {
+    width: auto;
+    max-height: none;
+    height: 100dvh;
+    box-sizing: border-box;
+    gap: var(--ui-s2);
+    padding: calc(var(--ui-s3) + env(safe-area-inset-top)) calc(var(--ui-s3) + env(safe-area-inset-right))
+      0 calc(var(--ui-s3) + env(safe-area-inset-left));
+    border: none;
+    border-radius: 0;
+  }
+  h2 {
+    font-size: var(--ui-text-md);
+    padding-right: 40px;
+  }
+  .editor {
+    min-height: 0;
+  }
+  textarea {
+    font-size: 16px;
+    line-height: 1.5;
+    resize: none;
+  }
+  .issues {
+    max-height: 30dvh;
+  }
+  .issue {
+    min-height: 44px;
+    align-items: center;
+    font-size: var(--ui-text-md);
+  }
+  .row {
+    position: sticky;
+    bottom: 0;
+    justify-content: stretch;
+    gap: var(--ui-s2);
+    padding: var(--ui-s2) 0 calc(var(--ui-s2) + env(safe-area-inset-bottom));
+    background: var(--ui-surface);
+    border-top: 1px solid var(--ui-border);
+  }
+  .row button {
+    flex: 1;
+    height: 48px;
+    font-size: var(--ui-text-md);
+  }
+}
 </style>

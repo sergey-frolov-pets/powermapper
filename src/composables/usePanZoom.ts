@@ -60,17 +60,23 @@ export function usePanZoom(initial: PanZoomState = { scale: 1, tx: 24, ty: 24 })
     contentWidth: number,
     contentHeight: number,
     origin: { x: number; y: number } = { x: 0, y: 0 },
+    minScale: number = MIN,
+    align: "center" | "start" = "center",
   ): void {
     if (contentWidth <= 0 || contentHeight <= 0) return;
     const pad = 48;
     const s = Math.min(
       MAX,
-      Math.max(MIN, Math.min((viewWidth - pad * 2) / contentWidth, (viewHeight - pad * 2) / contentHeight)),
+      Math.max(Math.max(MIN, minScale), Math.min((viewWidth - pad * 2) / contentWidth, (viewHeight - pad * 2) / contentHeight)),
     );
     scale.value = s;
     // Содержимое может начинаться с отрицательных координат — компенсируем origin.
-    tx.value = (viewWidth - contentWidth * s) / 2 - origin.x * s;
-    ty.value = (viewHeight - contentHeight * s) / 2 - origin.y * s;
+    // На узком экране вписывание упирается в нижний предел масштаба: показываем
+    // начало карты (слева), а не середину с обрезанным заголовком команды.
+    const start = align === "start";
+    const left = start ? 12 : (viewWidth - contentWidth * s) / 2;
+    tx.value = left - origin.x * s;
+    ty.value = (start ? 12 : (viewHeight - contentHeight * s) / 2) - origin.y * s;
   }
 
   function reset(): void {

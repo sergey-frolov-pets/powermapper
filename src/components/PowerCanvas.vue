@@ -65,6 +65,18 @@ interface DragState {
 }
 
 const DRAG_THRESHOLD = 3;
+/** Тач: долгое нажатие на карточку начинает перетаскивание, обычное касание — только выделение. */
+const LONG_PRESS_MS = 300;
+const TOUCH_SLOP = 10;
+let pressTimer: ReturnType<typeof setTimeout> | null = null;
+let press: { x: number; y: number; id: string; pointerId: number } | null = null;
+
+function clearPress(): void {
+  if (pressTimer) clearTimeout(pressTimer);
+  pressTimer = null;
+  press = null;
+}
+
 const dragging = ref<DragState | null>(null);
 const marquee = ref<{ from: Point; current: Point; additive: boolean } | null>(null);
 const spaceDown = ref(false);
@@ -82,6 +94,7 @@ const selectedTeams = computed(() => new Set(selection.value.teams));
 
 
 let observer: ResizeObserver | null = null;
+let fittedOnce = false;
 
 onMounted(() => {
   window.addEventListener("keydown", onKeyDown);
@@ -90,6 +103,11 @@ onMounted(() => {
   observer = new ResizeObserver(() => {
     const r = host.value!.getBoundingClientRect();
     size.value = { w: r.width, h: r.height };
+    // Первое реальное измерение: карта должна открыться вписанной, а не в масштабе 100%.
+    if (!fittedOnce && r.width > 0 && r.height > 0) {
+      fittedOnce = true;
+      requestAnimationFrame(() => fit());
+    }
   });
   observer.observe(host.value);
   const r = host.value.getBoundingClientRect();
@@ -259,6 +277,7 @@ function onCanvasTouchDown(e: PointerEvent): void {
   if (e.pointerType !== "touch") return;
   touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (touchPoints.size === 2) {
+    clearPress();
     dragging.value = null;
     marquee.value = null;
     touchTap = null;
@@ -322,25 +341,52 @@ function onCardDown(e: PointerEvent, id: string): void {
   if (additive) return;
   const card = props.layout.cards.find((c) => c.id === id);
   if (!card) return;
+  // Тач: не приклеиваем карточку к пальцу сразу — иначе холст некуда панорамировать.
+  // Короткое касание = выделение, долгое (300 мс) = перетаскивание.
+  if (e.pointerType === "touch") {
+    clearPress();
+    press = { x: e.clientX, y: e.clientY, id, pointerId: e.pointerId };
+    svg.value?.setPointerCapture(e.pointerId);
+    pressTimer = setTimeout(() => {
+      pressTimer = null;
+      const p = press;
+      press = null;
+      if (!p) return;
+      navigator.vibrate?.(8);
+      startDragAt(p.x, p.y, p.pointerId, [{ id, x: card.x, y: card.y }]);
+    }, LONG_PRESS_MS);
+    return;
+  }
   startDrag(e, [{ id, x: card.x, y: card.y }]);
 }
 
 /** Общий старт перетаскивания: одна карточка или вся команда. */
 function startDrag(e: PointerEvent, items: { id: string; x: number; y: number }[], frameId?: string): void {
+  startDragAt(e.clientX, e.clientY, e.pointerId, items, frameId);
+}
+
+function startDragAt(
+  clientX: number,
+  clientY: number,
+  pointerId: number,
+  items: { id: string; x: number; y: number }[],
+  frameId?: string,
+): void {
   if (items.length === 0) return;
-  const w = clientToWorld(e);
+  const at = { clientX, clientY };
+  const w = clientToWorld(at);
   const first = items[0];
   dragging.value = {
     items,
     frameId,
     dx: w.x - first.x,
     dy: w.y - first.y,
-    start: { x: e.clientX, y: e.clientY },
+    start: { x: clientX, y: clientY },
     offset: { x: 0, y: 0 },
     guides: [],
     moved: false,
   };
-  svg.value?.setPointerCapture(e.pointerId);
+  svg.value?.setPointerCapture(pointerId);
 }
 
 function onEdgeDown(e: PointerEvent, id: string): void {
@@ -370,6 +416,17 @@ function onFrameDown(e: PointerEvent, id: string): void {
 function onPointerMove(e: PointerEvent): void {
   if (linking.value) {
     updateLink(clientToWorld(e));
+    return;
+  }
+  // Палец ещё держит карточку без движения: ждём до long-press, но не блокируем холст —
+  // сдвиг больше порога отменяет перетаскивание и превращается в панораму.
+  if (press) {
+    const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
+    if (moved > TOUCH_SLOP) {
+      clearPress();
+      pan.startPan(e);
+      return;
+    }
     return;
   }
   if (e.pointerType === "touch" && touchPoints.has(e.pointerId)) {
@@ -422,6 +479,7 @@ function onPointerMove(e: PointerEvent): void {
 }
 
 function onPointerUp(e?: PointerEvent): void {
+  clearPress();
   if (linking.value) {
     finishLink();
     return;
@@ -456,7 +514,19 @@ function onPointerUp(e?: PointerEvent): void {
 }
 
 function fit(): void {
-  pan.fit(size.value.w, size.value.h, props.layout.width, props.layout.height, props.layout.origin);
+  fittedOnce = true;
+  // На телефоне «вписать целиком» даёт нечитаемые 30%: держим нижний предел,
+  // остальное — панорамой и пинчем.
+  const minScale = size.value.w <= 640 ? 0.55 : undefined;
+  pan.fit(
+    size.value.w,
+    size.value.h,
+    props.layout.width,
+    props.layout.height,
+    props.layout.origin,
+    minScale,
+    size.value.w <= 900 ? "start" : "center",
+  );
 }
 
 /** Идёт ли перетаскивание: родитель по Esc не сбрасывает выделение, пока тянем карточку. */
@@ -702,6 +772,30 @@ button {
 }
 @container (max-width: 760px) {
   .hint {
+    display: none;
+  }
+}
+
+/* --- Пальцы (телефон/планшет): крупный тулбар и никаких «системных» жестов на холсте --- */
+@media (pointer: coarse), (max-width: 900px) {
+  .canvas-host {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .tools {
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    gap: 4px;
+    padding: 4px;
+  }
+  .tools button {
+    min-width: 48px;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 15px;
+  }
+  .zoom {
     display: none;
   }
 }

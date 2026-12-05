@@ -32,4 +32,10 @@ defineEmits<{ press: [event: PointerEvent, id: string] }>();
   pointer-events: stroke;
   cursor: pointer;
 }
+/* Палец толще курсора: полоса захвата вдвое шире. */
+@media (pointer: coarse), (max-width: 900px) {
+  .edge-hit {
+    stroke-width: 28;
+  }
+}
 </style>

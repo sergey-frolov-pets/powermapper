@@ -49,4 +49,25 @@ const ATTITUDE: Record<string, string> = {
   height: 9px;
   border-radius: 2px;
 }
+/* Телефон: легенда не спорит с тулбаром — уходит в столбик над ним. */
+@media (max-width: 900px) {
+  .legend {
+    left: 8px;
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 7px;
+    font-size: 10px;
+  }
+  .chip i {
+    width: 8px;
+    height: 8px;
+  }
+}
+/* Совсем узкий экран: легенда перекрыла бы карту и таблицу — убираем. */
+@media (max-width: 640px) {
+  .legend {
+    display: none;
+  }
+}
 </style>
