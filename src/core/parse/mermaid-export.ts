@@ -1,5 +1,7 @@
 import type { PowerMapDoc, Person, Relation } from "@/core/model/doc";
 
+type Position = { x: number; y: number; pinned?: boolean };
+
 const ATTR_ORDER = ["role", "influence", "action", "attitude", "counterpart", "gender", "team"] as const;
 
 function attr(person: Person, key: (typeof ATTR_ORDER)[number]): string | null {
@@ -8,9 +10,18 @@ function attr(person: Person, key: (typeof ATTR_ORDER)[number]): string | null {
   return `${key}=${value}`;
 }
 
-function personLine(p: Person): string {
+/** Координата без экспоненты: 640.5 → «640.5», 640 → «640». */
+function coord(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
+function personLine(p: Person, pos: Position | undefined, coords: boolean): string {
   const head = p.title ? `${p.id} [${p.name}|${p.title}]` : `${p.id} [${p.name}]`;
   const attrs = ATTR_ORDER.map((k) => attr(p, k)).filter(Boolean);
+  if (coords && pos) {
+    attrs.push(`x=${coord(pos.x)}`, `y=${coord(pos.y)}`);
+    if (pos.pinned === false) attrs.push("pin=0");
+  }
   return [head, ...attrs].join(" ");
 }
 
@@ -29,8 +40,20 @@ function relationLine(r: Relation): string {
   return `${r.from} ${arrow} ${r.to}${label}`;
 }
 
-/** Документ → текст Mermaid. Координаты не пишутся: в синтаксисе их пока нет. */
-export function exportMermaid(doc: PowerMapDoc): string {
+export interface ExportOptions {
+  /**
+   * Писать ручные позиции (`x=`/`y=`/`pin=0`). По умолчанию выключено: файл остаётся
+   * совместимым с движками, которые этих атрибутов ещё не знают (профиль BL-144).
+   */
+  coordinates?: boolean;
+}
+
+/**
+ * Документ → текст Mermaid. С `coordinates: true` добавляет ручные позиции карточек,
+ * чтобы раскладка пережила обратный разбор.
+ */
+export function exportMermaid(doc: PowerMapDoc, options: ExportOptions = {}): string {
+  const coords = options.coordinates === true;
   const lines: string[] = ["powermap"];
   if (doc.meta.title) lines.push(`title ${doc.meta.title}`);
   if (doc.meta.company) lines.push(`company ${doc.meta.company}`);
@@ -47,7 +70,7 @@ export function exportMermaid(doc: PowerMapDoc): string {
   for (const l of doc.linkStyles) {
     lines.push(`link ${l.name} color=${l.color} style=${l.style} label=${l.label} width=${l.width}`);
   }
-  for (const p of doc.people) lines.push(personLine(p));
+  for (const p of doc.people) lines.push(personLine(p, doc.positions[p.id], coords));
   for (const r of doc.relations) lines.push(relationLine(r));
   return lines.join("\n") + "\n";
 }

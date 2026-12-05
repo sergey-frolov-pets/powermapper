@@ -38,7 +38,7 @@ function toPerson(p: PowerPerson): Person {
   return person;
 }
 
-/** PowerModel движка → документ приложения. Позиции появятся на этапе раскладки. */
+/** PowerModel движка → документ приложения. Ручные позиции переносятся как есть. */
 export function fromPowerModel(model: PowerModel, sourceTitle?: string): PowerMapDoc {
   const doc = newDoc();
   doc.meta.title = model.title || sourceTitle || doc.meta.title;
@@ -46,6 +46,13 @@ export function fromPowerModel(model: PowerModel, sourceTitle?: string): PowerMa
   doc.legend.on = model.legend;
   doc.comms = model.comms;
   doc.people = model.people.map(toPerson);
+
+  // Позиции только для известных карточек: id из `x=`/`y=` без узла отбрасываем.
+  const known = new Set(doc.people.map((p) => p.id));
+  for (const [id, pos] of Object.entries(model.positions ?? {})) {
+    if (!known.has(id)) continue;
+    doc.positions[id] = { x: pos.x, y: pos.y, ...(pos.pinned === false ? { pinned: false } : {}) };
+  }
 
   const seen = new Set<string>();
   const relations: Relation[] = [];
