@@ -6,6 +6,7 @@ import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout, withPinned } from "@/core/layout/layout";
 import { renderSvg } from "@/core/render/svg";
 import { listDocs, loadDoc, saveDoc } from "@/data/idb/store";
+import { DocHistory } from "@/core/history";
 import { applyTheme, resolveTheme, THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { SAMPLE_TEAMS } from "@/samples";
@@ -28,6 +29,15 @@ const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
 const docs = ref<{ id: string; title: string; updatedAt: number }[]>([]);
 const saveState = ref<"idle" | "saving" | "saved">("idle");
+
+/** Стек отмены: 100 шагов, снапшоты документа (BL-97). */
+const history = new DocHistory<PowerMapDoc>(100);
+// Класс не реактивен сам по себе — тик заставляет пересчитать доступность кнопок.
+const historyTick = ref(0);
+const canUndo = computed(() => (historyTick.value, history.canUndo));
+const canRedo = computed(() => (historyTick.value, history.canRedo));
+const undoLabel = computed(() => (historyTick.value, history.undoLabel));
+const redoLabel = computed(() => (historyTick.value, history.redoLabel));
 
 const THEME_KEY = "powermapper.theme";
 
@@ -69,6 +79,8 @@ function loadSource(text: string): void {
   }
   errors.value = [];
   doc.value = res.doc;
+  history.reset();
+  historyTick.value += 1;
   selection.value = emptySelection();
   importOpen.value = false;
 }
@@ -76,7 +88,7 @@ function loadSource(text: string): void {
 function toggleComms(event: Event): void {
   if (!doc.value) return;
   const on = (event.target as HTMLInputElement).checked;
-  doc.value = { ...doc.value, comms: on };
+  applyDoc({ ...doc.value, comms: on }, on ? "показать коммуникации" : "скрыть коммуникации");
 }
 
 function startSample(): void {
@@ -85,14 +97,38 @@ function startSample(): void {
 
 function onMove(id: string, x: number, y: number): void {
   if (!doc.value) return;
-  doc.value = withPinned(doc.value, id, x, y);
+  applyDoc(withPinned(doc.value, id, x, y), "перемещение карточки");
 }
 
 function onMoveMany(moves: { id: string; x: number; y: number }[]): void {
   if (!doc.value) return;
   let next = doc.value;
   for (const m of moves) next = withPinned(next, m.id, m.x, m.y);
+  applyDoc(next, `перемещение команды (${moves.length})`);
+}
+
+/** Правка документа с записью шага в историю. */
+function applyDoc(next: PowerMapDoc, label: string): void {
+  if (!doc.value) return;
+  history.commit(doc.value, label);
   doc.value = next;
+  historyTick.value += 1;
+}
+
+function undo(): void {
+  if (!doc.value || canvasRef.value?.isDragging()) return;
+  const entry = history.undo(doc.value);
+  if (!entry) return;
+  doc.value = entry.doc;
+  historyTick.value += 1;
+}
+
+function redo(): void {
+  if (!doc.value || canvasRef.value?.isDragging()) return;
+  const entry = history.redo(doc.value);
+  if (!entry) return;
+  doc.value = entry.doc;
+  historyTick.value += 1;
 }
 
 function onPick(target: Target | null, additive: boolean): void {
@@ -107,7 +143,28 @@ function clearSelection(): void {
   selection.value = emptySelection();
 }
 
+const isTyping = (target: EventTarget | null): boolean => {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+};
+
 function onKeyDown(e: KeyboardEvent): void {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !isTyping(e.target)) {
+    const key = e.key.toLowerCase();
+    if (key === "z") {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+      return;
+    }
+    if (key === "y") {
+      e.preventDefault();
+      redo();
+      return;
+    }
+  }
   if (e.key !== "Escape") return;
   // Идёт перетаскивание — отменяет его холст, выделение не трогаем.
   if (canvasRef.value?.isDragging()) return;
@@ -150,6 +207,8 @@ async function openDoc(id: string): Promise<void> {
   const record = await loadDoc(id);
   if (record) {
     doc.value = record.doc;
+    history.reset();
+    historyTick.value += 1;
     errors.value = [];
   }
 }
@@ -189,6 +248,10 @@ void refreshDocs();
       <div class="actions">
         <button type="button" class="primary" @click="startSample">Пример</button>
         <button type="button" @click="importOpen = !importOpen">Импорт</button>
+      </div>
+      <div v-if="doc" class="actions">
+        <button type="button" :disabled="!canUndo" :title="undoLabel ? `Отменить: ${undoLabel}` : 'Нечего отменять'" @click="undo">↩ Отменить</button>
+        <button type="button" :disabled="!canRedo" :title="redoLabel ? `Повторить: ${redoLabel}` : 'Нечего повторять'" @click="redo">↷ Повторить</button>
       </div>
       <div v-if="doc" class="actions">
         <button type="button" @click="downloadSvg">Скачать SVG</button>
