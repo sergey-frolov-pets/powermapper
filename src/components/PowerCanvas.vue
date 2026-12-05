@@ -17,10 +17,10 @@ import {
   type LinkPath,
   type Point,
 } from "@/core/layout/layout";
-import { projectOnPolyline, removeWaypoint } from "@/core/layout/route";
+import { projectOnPolyline } from "@/core/layout/route";
 import { snapCard, type Guide } from "@/core/layout/snap";
 import { previewLink } from "@/core/layout/preview";
-import type { PowerMapDoc } from "@/core/model/doc";
+import type { PowerMapDoc, Relation } from "@/core/model/doc";
 import {
   emptySelection,
   hitTest,
@@ -32,7 +32,13 @@ import {
   type Target,
 } from "@/core/selection";
 
-const props = defineProps<{ doc: PowerMapDoc; layout: LayoutResult; selection?: Selection }>();
+const props = defineProps<{
+  doc: PowerMapDoc;
+  layout: LayoutResult;
+  selection?: Selection;
+  /** Выделенный узел связи: подсвечиваем точку и держим её активной в панели. */
+  picked?: { edge: string; index: number } | null;
+}>();
 const emit = defineEmits<{
   pick: [target: Target | null, additive: boolean];
   marquee: [selection: Selection, additive: boolean];
@@ -50,6 +56,10 @@ const emit = defineEmits<{
   inspect: [target: Target];
   /** Ручные изгибы связи изменились — сохраняем в документ при отпускании. */
   route: [id: string, via: Point[]];
+  /** Выбран узел связи — панель показывает его кнопки. */
+  waypoint: [id: string, index: number];
+  /** Удалить узел (двойной клик по точке или кнопка в панели). */
+  waypointRemove: [id: string, index: number];
 }>();
 
 /** Драг изгиба связи: тянем линию или уже существующую опорную точку. */
@@ -264,9 +274,15 @@ const previewCards = computed(() => {
 const routeDoc = computed(() => {
   const drag = edgeDrag.value;
   if (!drag) return props.doc;
+  // Предпросмотр повторяет правило сохранения: прямая с изгибом сразу считается
+  // ломаной, иначе во время перетаскивания линия режет карточки насквозь.
+  const line = (r: Relation): Relation["line"] =>
+    r.line === "straight" && drag.via.length ? "elbow" : r.line;
   return {
     ...props.doc,
-    relations: props.doc.relations.map((r) => (r.id === drag.id ? { ...r, via: drag.via } : r)),
+    relations: props.doc.relations.map((r) =>
+      r.id === drag.id ? { ...r, via: drag.via, line: line(r) } : r,
+    ),
   };
 });
 
@@ -515,13 +531,14 @@ function onWaypointGrab(e: PointerEvent, id: string, index: number): void {
   if (e.button !== 0) return;
   e.stopPropagation();
   emit("pick", { kind: "edge", id }, isAdditive(e));
+  emit("waypoint", id, index);
   beginEdgeDrag(e, id, index);
 }
 
 function onWaypointRemove(id: string, index: number): void {
   const relation = props.doc.relations.find((r) => r.id === id);
   if (!relation?.via) return;
-  emit("route", id, removeWaypoint(relation.via, index));
+  emit("waypointRemove", id, index);
 }
 
 function onFrameDown(e: PointerEvent, id: string): void {
@@ -761,6 +778,7 @@ defineExpose({ fit, isDragging });
         <EdgeHits :edges="linkEdges" @press="onEdgeDown" />
         <EdgeWaypoints
           :edges="waypointEdges"
+          :picked="picked ?? null"
           @grab="onWaypointGrab"
           @remove="onWaypointRemove"
         />

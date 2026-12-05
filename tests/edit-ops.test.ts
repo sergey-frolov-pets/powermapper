@@ -10,6 +10,7 @@ import {
   relationsOf,
   removePeople,
   removeRelations,
+  routePatch,
   uniqueId,
   updatePerson,
   updateRelation,
@@ -190,5 +191,31 @@ describe("validatePerson", () => {
 describe("relationsOf", () => {
   it("находит входящие и исходящие", () => {
     expect(relationsOf(docWith(), "cfo").map((r) => r.id)).toEqual(["r1", "r3"]);
+  });
+});
+
+describe("routePatch: изгибы связи", () => {
+  const rel = { id: "r1", from: "ceo", to: "cfo", kind: "influence" as const, line: "straight" as const };
+  const via = [
+    { x: 10, y: 20 },
+    { x: 30, y: 40 },
+  ];
+
+  it("первый изгиб переводит прямую в ломаную", () => {
+    const patch = routePatch(rel, via);
+    expect(patch.line).toBe("elbow");
+    expect(patch.via).toEqual(via);
+  });
+
+  it("кривую и ломаную не переключает", () => {
+    expect(routePatch({ ...rel, line: "curve" }, via).line).toBeUndefined();
+    expect(routePatch({ ...rel, line: "elbow" }, via).line).toBeUndefined();
+    expect(routePatch({ ...rel, line: undefined }, via).line).toBeUndefined();
+  });
+
+  it("пустой список изгибов снимает via и не трогает тип", () => {
+    const patch = routePatch({ ...rel, via }, []);
+    expect(patch.via).toBeUndefined();
+    expect(patch.line).toBeUndefined();
   });
 });
