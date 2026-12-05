@@ -56,40 +56,43 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* Контекстное меню — на токенах обвязки (BL-161). */
 .ctx-menu {
   position: fixed;
   z-index: 30;
-  min-width: 180px;
-  padding: 4px;
-  background: #fff;
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(31, 35, 40, 0.16);
+  min-width: 190px;
+  padding: var(--ui-s1);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-sm);
+  box-shadow: var(--ui-shadow-2);
   display: flex;
   flex-direction: column;
   gap: 1px;
+  font-family: var(--ui-font);
 }
 button {
-  font: 12px system-ui, sans-serif;
+  font: var(--ui-text-sm) var(--ui-font);
   text-align: left;
   padding: 5px 8px;
   border: none;
-  border-radius: 5px;
+  border-radius: 4px;
   background: none;
-  color: var(--pm-ink, #1f2328);
+  color: var(--ui-ink);
   cursor: pointer;
 }
 button:hover:not(:disabled),
 button:focus-visible:not(:disabled) {
-  background: rgba(31, 111, 235, 0.1);
+  background: var(--ui-accent-soft);
+  color: var(--ui-ink);
 }
 button:disabled {
-  color: var(--pm-ink-muted, #8c959f);
+  color: var(--ui-ink-3);
   cursor: default;
 }
 .sep {
   height: 1px;
   margin: 3px 4px;
-  background: var(--pm-card-stroke, #d0d7de);
+  background: var(--ui-border);
 }
 </style>

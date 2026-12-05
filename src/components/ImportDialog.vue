@@ -118,10 +118,11 @@ watch(
 </template>
 
 <style scoped>
+/* Диалог импорта — на токенах обвязки (BL-161). */
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(27, 31, 36, 0.45);
+  background: rgba(13, 17, 23, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -132,15 +133,18 @@ watch(
   max-height: 86vh;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  background: var(--pm-panel, #fff);
-  padding: 16px 18px;
-  border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+  gap: var(--ui-s3);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-family: var(--ui-font);
+  padding: var(--ui-s4) var(--ui-s4) var(--ui-s3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-md);
+  box-shadow: var(--ui-shadow-2);
 }
 h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--ui-text-lg);
   font-weight: 600;
 }
 .editor {
@@ -154,15 +158,15 @@ h2 {
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  border-radius: 8px;
+  border-radius: var(--ui-r-sm);
 }
 .band {
   position: absolute;
   left: 0;
   right: 0;
   height: 18px;
-  background: rgba(207, 34, 46, 0.12);
-  border-left: 3px solid #cf222e;
+  background: var(--ui-danger-soft);
+  border-left: 3px solid var(--ui-danger);
 }
 .band.hidden {
   display: none;
@@ -172,21 +176,22 @@ textarea {
   flex: 1;
   resize: vertical;
   padding: 8px 10px;
-  font: 12.5px/18px ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--pm-ink, #1f2328);
+  font: 12.5px/18px var(--ui-font-mono);
+  color: var(--ui-ink);
   background: transparent;
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 8px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
   outline-offset: 1px;
 }
 .issues {
   max-height: 148px;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--ui-text-sm);
 }
 .issues-head {
-  color: #cf222e;
-  margin-bottom: 4px;
+  color: var(--ui-danger);
+  font-weight: 500;
+  margin-bottom: var(--ui-s1);
 }
 .issues ul {
   list-style: none;
@@ -198,51 +203,61 @@ textarea {
 }
 .issue {
   display: flex;
-  gap: 8px;
+  gap: var(--ui-s2);
   width: 100%;
   text-align: left;
   font: inherit;
   padding: 3px 6px;
   background: none;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--ui-r-sm);
   cursor: pointer;
-  color: var(--pm-ink, #1f2328);
+  color: var(--ui-ink);
 }
 .issue:hover,
 .issue:focus-visible {
-  background: rgba(207, 34, 46, 0.08);
-  border-color: rgba(207, 34, 46, 0.3);
+  background: var(--ui-danger-soft);
+  border-color: var(--ui-danger);
 }
 .place {
   flex: none;
   font-weight: 600;
-  color: #cf222e;
+  color: var(--ui-danger);
   font-variant-numeric: tabular-nums;
 }
 .msg {
   flex: 1;
 }
 .ok {
-  font-size: 12px;
-  color: #1a7f37;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-success);
 }
 .row {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--ui-s2);
 }
 .row button {
-  font: 12px system-ui, sans-serif;
-  padding: 6px 12px;
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 7px;
-  background: #fff;
+  height: var(--ui-control);
+  padding: 0 var(--ui-s3);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: 500 var(--ui-text-sm) var(--ui-font);
   cursor: pointer;
+  transition: background var(--ui-transition);
+}
+.row button:hover {
+  background: var(--ui-surface-2);
 }
 .row button.primary {
-  background: #1f6feb;
-  border-color: #1f6feb;
-  color: #fff;
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-accent-ink);
+}
+.row button.primary:hover {
+  background: var(--ui-accent-hover);
+  border-color: var(--ui-accent-hover);
 }
 </style>
