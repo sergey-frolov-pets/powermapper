@@ -47,6 +47,9 @@ const initials = computed(() =>
     :transform="`translate(${card.x + (drag?.x ?? 0)} ${card.y + (drag?.y ?? 0)})`"
     class="card"
     :class="{ selected, dragging: Boolean(drag), 'link-target': linkTarget }"
+    :data-x="card.x"
+    :data-y="card.y"
+    :data-pinned="card.pinned ? '1' : '0'"
   >
     <rect
       :width="card.width"
