@@ -18,7 +18,7 @@ import { putAsset } from "@/data/idb/store";
 import { ShortcutRegistry } from "@/core/shortcuts";
 import { emptySelection } from "@/core/selection";
 import type { ExtParseError } from "@/core/import-issues";
-import type { ImportIssue } from "@/core/import";
+import type { ImportDiff, ImportIssue } from "@/core/import";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { SAMPLE_TEAMS } from "@/samples";
 
@@ -95,17 +95,18 @@ function openExcel(): void {
   excelOpen.value = true;
   importOpen.value = false;
 }
-function onExcelApply(payload: { doc: PowerMapDoc; issues: ImportIssue[] }): void {
+function onExcelApply(payload: { doc: PowerMapDoc; issues: ImportIssue[]; diff: ImportDiff }): void {
   replaceDoc(payload.doc);
   clearSelection();
   excelOpen.value = false;
+  const { added, updated, removed } = payload.diff.summary;
   const errors = payload.issues.filter((i) => i.level === "error").length;
   const warns = payload.issues.filter((i) => i.level === "warning").length;
-  const tail =
-    errors || warns
-      ? ` · замечаний: ${errors} ош. / ${warns} пред.`
-      : "";
-  say(`Импорт Excel: ${payload.doc.people.length} чел., ${payload.doc.relations.length} связей${tail}`);
+  const notes =
+    errors || warns ? ` · замечаний ${errors}/${warns}` : "";
+  say(
+    `Excel (${payload.diff.strategy}): +${added} ~${updated} −${removed} · ${payload.doc.people.length} чел.${notes}`,
+  );
 }
 function loadSource(text: string): void {
   const res = parseMermaid(text);

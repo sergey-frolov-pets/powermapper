@@ -26,6 +26,15 @@ export {
   type MappingResult,
 } from "./mapping";
 export {
+  IMPORT_STRATEGIES,
+  applyImportStrategy,
+  normalizePersonName,
+  previewImport,
+  type ImportDiff,
+  type ImportStrategy,
+  type PersonDiff,
+} from "./strategy";
+export {
   colLettersToIndex,
   formatA1Range,
   indexToColLetters,

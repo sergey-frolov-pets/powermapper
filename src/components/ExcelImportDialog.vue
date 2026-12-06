@@ -5,13 +5,18 @@
 import { computed, ref, watch } from "vue";
 import {
   FIELD_OPTIONS,
+  IMPORT_STRATEGIES,
+  applyImportStrategy,
   buildDocFromMapping,
   buildSheetPreview,
   listSheetInfo,
   loadWorkbook,
   mapSheetRows,
+  previewImport,
   suggestMapping,
+  type ImportDiff,
   type ImportIssue,
+  type ImportStrategy,
   type MappingTarget,
   type SheetPreview,
   type WorkbookData,
@@ -20,11 +25,15 @@ import type { PowerMapDoc } from "@/core/model/doc";
 
 type Step = "sheet" | "map" | "report";
 
-const props = defineProps<{ open: boolean }>();
+const props = defineProps<{
+  open: boolean;
+  /** Текущая карта — для update/merge; null → только replace. */
+  currentDoc: PowerMapDoc | null;
+}>();
 
 const emit = defineEmits<{
   (e: "close"): void;
-  (e: "apply", payload: { doc: PowerMapDoc; issues: ImportIssue[] }): void;
+  (e: "apply", payload: { doc: PowerMapDoc; issues: ImportIssue[]; diff: ImportDiff }): void;
 }>();
 
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -37,6 +46,17 @@ const step = ref<Step>("sheet");
 const mapping = ref<MappingTarget[]>([]);
 const issues = ref<ImportIssue[]>([]);
 const importedCount = ref(0);
+const strategy = ref<ImportStrategy>("replace");
+const pendingDoc = ref<PowerMapDoc | null>(null);
+
+const strategyOptions = computed(() =>
+  IMPORT_STRATEGIES.filter((s) => props.currentDoc || s.id === "replace"),
+);
+
+const diff = computed<ImportDiff | null>(() => {
+  if (!pendingDoc.value) return null;
+  return previewImport(props.currentDoc, pendingDoc.value, strategy.value);
+});
 
 const sheets = computed(() => (book.value ? listSheetInfo(book.value) : []));
 
@@ -154,14 +174,12 @@ function runMapping(): void {
   const { doc, issues: built } = buildDocFromMapping(mapped, {
     title: book.value?.fileName.replace(/\.[^.]+$/, "") || "Импорт из Excel",
   });
-  // Держим документ до apply в замыкании через ref на результат.
   pendingDoc.value = doc;
   issues.value = built;
   importedCount.value = doc.people.length;
+  strategy.value = props.currentDoc ? "update-id" : "replace";
   step.value = "report";
 }
-
-const pendingDoc = ref<PowerMapDoc | null>(null);
 
 function backToSheet(): void {
   step.value = "sheet";
@@ -173,7 +191,12 @@ function backToMap(): void {
 
 function apply(): void {
   if (!pendingDoc.value || !canApply.value) return;
-  emit("apply", { doc: pendingDoc.value, issues: issues.value });
+  const { doc, diff: applied } = applyImportStrategy(
+    props.currentDoc,
+    pendingDoc.value,
+    strategy.value,
+  );
+  emit("apply", { doc, issues: issues.value, diff: applied });
 }
 </script>
 
@@ -299,10 +322,48 @@ function apply(): void {
 
       <template v-else>
         <p class="hint">
-          Готово к импорту: <strong>{{ importedCount }}</strong> чел.
+          Из таблицы: <strong>{{ importedCount }}</strong> чел.
           <template v-if="errorCount"> · ошибок {{ errorCount }}</template>
           <template v-if="warnCount"> · предупреждений {{ warnCount }}</template>
         </p>
+
+        <fieldset class="strategy" data-testid="excel-strategy">
+          <legend class="label">Стратегия</legend>
+          <label v-for="opt in strategyOptions" :key="opt.id" class="strategy-opt">
+            <input v-model="strategy" type="radio" name="excel-strategy" :value="opt.id" />
+            <span>
+              <strong>{{ opt.label }}</strong>
+              <small>{{ opt.hint }}</small>
+            </span>
+          </label>
+        </fieldset>
+
+        <div v-if="diff" class="diff" data-testid="excel-diff">
+          <p class="diff-sum">
+            +{{ diff.summary.added }} /
+            ~{{ diff.summary.updated }} /
+            −{{ diff.summary.removed }} /
+            ={{ diff.summary.kept }}
+            <span class="diff-rel">
+              · связей +{{ diff.relationsAdded }}
+              <template v-if="diff.relationsRemoved"> / −{{ diff.relationsRemoved }}</template>
+              · команд +{{ diff.teamsAdded }}
+            </span>
+          </p>
+          <ul class="diff-list">
+            <li
+              v-for="row in diff.people.filter((p) => p.kind !== 'keep')"
+              :key="`${row.kind}-${row.id}`"
+              :data-kind="row.kind"
+            >
+              <span class="diff-kind">{{ row.kind }}</span>
+              <span class="diff-name">{{ row.name }}</span>
+              <span class="diff-id">{{ row.id }}</span>
+              <span v-if="row.changes?.length" class="diff-chg">{{ row.changes.join(", ") }}</span>
+            </li>
+          </ul>
+        </div>
+
         <ul v-if="issues.length" class="issues" data-testid="excel-issues">
           <li v-for="(issue, i) in issues" :key="i" :data-level="issue.level">
             <span class="issue-row">стр. {{ issue.row }}</span>
@@ -310,7 +371,7 @@ function apply(): void {
             {{ issue.message }}
           </li>
         </ul>
-        <p v-else class="hint">Замечаний нет.</p>
+        <p v-else class="hint">Замечаний по ячейкам нет.</p>
         <div class="actions">
           <button
             type="button"
@@ -488,11 +549,97 @@ input[type="text"] {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.strategy {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--pm-border, #d0d5dd);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.strategy-opt {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: start;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.strategy-opt small {
+  display: block;
+  opacity: 0.65;
+  font-size: 0.8rem;
+}
+.diff {
+  border: 1px solid var(--pm-border, #d0d5dd);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.diff-sum {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.diff-rel {
+  font-weight: 400;
+  opacity: 0.7;
+}
+.diff-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 22vh;
+  overflow: auto;
+}
+.diff-list li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  padding: 4px 0;
+  font-size: 0.84rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--pm-border, #e4e7ec) 80%, transparent);
+}
+.diff-list li:last-child {
+  border-bottom: 0;
+}
+.diff-kind {
+  font-weight: 650;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+.diff-list li[data-kind="add"] .diff-kind {
+  color: #1a7f37;
+}
+.diff-list li[data-kind="update"] .diff-kind {
+  color: #9a6700;
+}
+.diff-list li[data-kind="remove"] .diff-kind {
+  color: #cf222e;
+}
+.diff-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.diff-id {
+  opacity: 0.55;
+  font-size: 0.78rem;
+}
+.diff-chg {
+  grid-column: 2 / -1;
+  opacity: 0.65;
+  font-size: 0.78rem;
+}
 .issues {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 40vh;
+  max-height: 24vh;
   overflow: auto;
   border: 1px solid var(--pm-border, #d0d5dd);
   border-radius: 8px;
