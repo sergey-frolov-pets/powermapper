@@ -22,7 +22,7 @@ import { backgroundIntent, elementIntent, loadLock, saveLock } from "@/core/edit
 import { snapCard, type Guide } from "@/core/layout/snap";
 import { previewLink } from "@/core/layout/preview";
 import type { PowerMapDoc, Relation } from "@/core/model/doc";
-import type { CardView } from "@/core/layout/card";
+import { personChips, type CardView } from "@/core/layout/card";
 import { photoHref } from "@/core/render/avatar";
 import {
   emptySelection,
@@ -34,6 +34,14 @@ import {
   type Selection,
   type Target,
 } from "@/core/selection";
+
+/** Легенда нужна, когда в полосе есть хотя бы один заполненный чип. */
+const legendVisible = computed(
+  () =>
+    props.doc.legend.on &&
+    props.doc.strip.sections.length > 0 &&
+    props.doc.people.some((person) => personChips(person, props.doc.strip).some(Boolean)),
+);
 
 const props = defineProps<{
   doc: PowerMapDoc;
@@ -891,6 +899,7 @@ defineExpose({ fit, isDragging, locked, toggleLock });
           :card="card"
           :view="view ?? 'full'"
           :mono="mono ?? false"
+          :strip="doc.strip"
           :photo="photoHref(doc, card.person)"
           :selected="selectedCards.has(card.id)"
           :drag="dragging && dragging.items.some((i) => i.id === card.id) ? dragging.offset : null"
@@ -917,7 +926,7 @@ defineExpose({ fit, isDragging, locked, toggleLock });
         />
       </g>
     </svg>
-    <CanvasLegend :visible="doc.people.some((p) => p.attitude)" />
+    <CanvasLegend :visible="legendVisible" :sections="doc.strip.sections" />
     <MiniMap
       :layout="layout"
       :scale="pan.scale.value"

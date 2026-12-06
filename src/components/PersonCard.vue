@@ -20,12 +20,14 @@ import {
   avatarSize,
   contrastInk,
   counterpartLines,
+  chipBoxes,
+  counterpartOn,
   fullBaseHeight,
   initials,
   measureCard,
-  personChips,
   type CardView,
 } from "@/core/layout/card";
+import { DEFAULT_STRIP, type Strip } from "@/core/model/strip";
 import {
   AVATAR_FILL,
   AVATAR_STROKE,
@@ -47,6 +49,8 @@ const props = defineProps<{
   photo?: string | null;
   /** Тема mono: цветные чипы и полоса counterpart становятся серыми. */
   mono?: boolean;
+  /** Полоса свойств документа: состав чипов и видимость визави (BL-167). */
+  strip?: Strip;
 }>();
 
 const emit = defineEmits<{ (e: "link-start", event: PointerEvent): void }>();
@@ -60,12 +64,13 @@ const ATTITUDE_VAR: Record<string, string> = {
 };
 
 const view = computed<CardView>(() => props.view ?? "full");
+const strip = computed<Strip>(() => props.strip ?? DEFAULT_STRIP);
 const clip = useId();
 
 /** Полный вид: всё, что нужно отрисовать, посчитано одной функцией. */
 const full = computed(() => {
   const person = props.card.person;
-  const measured = measureCard(person, "full");
+  const measured = measureCard(person, "full", 0, strip.value);
   const slot = avatarSize(person);
   let cursor = FULL_PAD_Y;
   if (slot > 0) cursor += slot + FULL_GAP;
@@ -79,22 +84,24 @@ const full = computed(() => {
   cursor += FULL_GAP;
   const chipsY = cursor;
   const inner = props.card.width - FULL_PAD_X * 2;
-  const chipW = inner / 4;
-  const chips = personChips(person).map((chip, index) => {
-    const fill = props.mono ? monoGray(index, 6, false) : chip?.color ?? EMPTY_CHIP;
+  const chips = chipBoxes(person, strip.value, inner).map((box, index) => {
+    const fill = props.mono ? monoGray(index, 6, false) : box.chip?.color ?? EMPTY_CHIP;
     return {
-      code: chip?.code ?? "",
+      code: box.chip?.code ?? "",
       fill,
       stroke: CHIP_STROKE,
       ink: contrastInk(fill),
-      x: FULL_PAD_X + index * chipW,
-      w: chipW,
+      x: FULL_PAD_X + box.x,
+      w: box.w,
     };
   });
-  const band = Math.max(COUNTER_H, props.card.height - fullBaseHeight(person) - FULL_PAD_Y);
+  const hasCounter = counterpartOn(strip.value);
+  const band = hasCounter
+    ? Math.max(COUNTER_H, props.card.height - fullBaseHeight(person, strip.value) - FULL_PAD_Y)
+    : 0;
   const bandFill = props.mono ? monoGray(4, 6, false) : COUNTER_FILL;
   const bandTop = props.card.height - FULL_PAD_Y - band;
-  const counter = counterpartLines(person.counterpart, inner - COUNTER_PAD * 2);
+  const counter = hasCounter ? counterpartLines(person.counterpart, inner - COUNTER_PAD * 2) : [];
   const first = bandTop + (band - (counter.length - 1) * COUNTER_LINE) / 2 + 4;
   const lines = counter.map((line, index) => ({ line, y: first + index * COUNTER_LINE }));
   const pad = slot * 0.14;
@@ -231,6 +238,7 @@ const compactInitials = computed(() => initials(props.card.person.name));
         </text>
       </template>
       <rect
+        v-if="full.band > 0"
         class="counterpart"
         :x="FULL_PAD_X"
         :y="full.bandTop"

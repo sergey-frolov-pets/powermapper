@@ -5,6 +5,7 @@ import { parseMermaid } from "@/core/parse/adapter";
 import type { ExtParseError } from "@/vendor/code2graph/types";
 import ImportDialog from "@/components/ImportDialog.vue";
 import InspectorPanel from "@/components/InspectorPanel.vue";
+import StripBuilder from "@/components/StripBuilder.vue";
 import ContextMenu from "@/components/ContextMenu.vue";
 import type { MenuItem } from "@/components/context-menu";
 import {
@@ -168,6 +169,12 @@ function loadSource(text: string): void {
   historyTick.value += 1;
   selection.value = emptySelection();
   importOpen.value = false;
+}
+
+/** Конструктор полосы свойств: состав секций хранится на документе (BL-167). */
+function onStripUpdate(strip: PowerMapDoc["strip"]): void {
+  if (!doc.value) return;
+  applyDoc({ ...doc.value, strip }, "полоса свойств");
 }
 
 function toggleComms(event: Event): void {
@@ -723,6 +730,7 @@ void refreshDocs();
           <input type="checkbox" :checked="doc.comms" @change="toggleComms" />
           <span>Таблица коммуникаций</span>
         </label>
+        <StripBuilder v-if="doc" :doc="doc" @update="onStripUpdate" />
       </section>
 
       <section v-if="doc" class="panel">

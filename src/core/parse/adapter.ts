@@ -1,5 +1,6 @@
 import { parsePowermap, type PowerModel, type PowerPerson } from "@/vendor/code2graph/engines/powermap";
 import type { ExtParseError } from "@/vendor/code2graph/types";
+import { stripSchema, stripSectionSchema, type Strip } from "@/core/model/strip";
 import {
   docSchema,
   newDoc,
@@ -31,6 +32,52 @@ const NAMED_EDGE_RE = /^(.*?)\s+-\s*[\p{L}][\p{L}\p{N}_-]*\s*->\s*(.+)$/u;
 const NAMED_BOTH_RE = /^(.*?)\s+<-\s*[\p{L}][\p{L}\p{N}_-]*\s*->\s*(.+)$/u;
 const TRAILING_LABEL_RE = /\slabel=("[^"]*"|'[^']*'|\S+)\s*$/i;
 const MAX_VIA_POINTS = 32;
+/** Строка полосы свойств: `strip counterpart on` или `strip section {json}`. */
+const STRIP_LINE_RE = /^\s*strip\s+(.*)$/;
+
+/**
+ * Снимает директивы `strip` до разбора движком: code2graph их не знает и упал бы
+ * на неизвестной строке. Битая секция пропускается, остальные остаются.
+ */
+function extractStrip(source: string): { text: string; strip: Strip | null } {
+  let counterpart = true;
+  let seen = false;
+  const sections: unknown[] = [];
+  const kept: string[] = [];
+  for (const line of source.split("\n")) {
+    const match = STRIP_LINE_RE.exec(line);
+    if (!match) {
+      kept.push(line);
+      continue;
+    }
+    const body = match[1]!.trim();
+    const cp = /^counterpart\s+(on|off)$/i.exec(body);
+    if (cp) {
+      counterpart = cp[1]!.toLowerCase() === "on";
+      seen = true;
+      continue;
+    }
+    if (body.startsWith("section ")) {
+      try {
+        sections.push(JSON.parse(body.slice("section ".length)));
+        seen = true;
+      } catch {
+        // битый JSON не должен ронять весь файл
+      }
+      continue;
+    }
+    // неизвестная директива strip — тоже не отдаём движку
+  }
+  if (!seen) return { text: source, strip: null };
+  const parsed = stripSchema.safeParse({
+    counterpart,
+    sections: sections.flatMap((item) => {
+      const one = stripSectionSchema.safeParse(item);
+      return one.success ? [one.data] : [];
+    }),
+  });
+  return { text: kept.join("\n"), strip: parsed.success ? parsed.data : null };
+}
 
 function unquoteToken(text: string): string {
   const t = text.trim();
@@ -206,11 +253,13 @@ export function fromPowerModel(model: PowerModel, sourceTitle?: string): PowerMa
 }
 
 export function parseMermaid(source: string): ParseOutcome {
-  const { text, extras } = extractEdgeExtras(source);
+  const { text: withoutStrip, strip } = extractStrip(source);
+  const { text, extras } = extractEdgeExtras(withoutStrip);
   const res = parsePowermap(text);
   if (!res.ok || !res.value) return { ok: false, errors: res.errors };
   try {
     const doc = fromPowerModel(res.value);
+    if (strip) doc.strip = strip;
     applyEdgeExtras(doc, extras);
     return { ok: true, doc, errors: [] };
   } catch (e) {

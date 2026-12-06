@@ -7,6 +7,7 @@
  * карта выглядела как в code2graph.
  */
 import type { Person } from "@/core/model/doc";
+import { DEFAULT_STRIP, stripChip, type Strip, type StripChipView } from "@/core/model/strip";
 import { textWidth } from "./text";
 
 export type CardView = "full" | "compact";
@@ -48,8 +49,8 @@ export const FULL_MIN_W = 120;
 export const EMPTY_CHIP = "#f6f8fa";
 export const CHIP_STROKE = "#d0d7de";
 export const COUNTER_FILL = "#ddd6fe";
-/** Минимальная ширина ряда из четырёх чипов. */
-const CHIP_STRIP = 4 * 22;
+/** Минимальная ширина одного чипа. */
+const CHIP_MIN = 22;
 
 export interface CardChip {
   code: string;
@@ -57,42 +58,49 @@ export interface CardChip {
   color: string;
 }
 
-export const ROLES: Record<string, CardChip> = {
-  E: { code: "E", label: "Endorser", color: "#e5534b" },
-  D: { code: "D", label: "Decider", color: "#2da44e" },
-  A: { code: "A", label: "Assessor", color: "#e7a0b4" },
-  U: { code: "U", label: "User", color: "#5b8def" },
-  C: { code: "C", label: "Coach", color: "#e3c34a" },
-};
+/** Чипы карточки по секциям полосы: по умолчанию роль, влияние, действие, отношение. */
+export function personChips(person: Person, strip: Strip = DEFAULT_STRIP): Array<StripChipView | null> {
+  return strip.sections.map((section) => stripChip(person, section));
+}
 
-export const INFLUENCE: Record<string, CardChip> = {
-  L: { code: "L", label: "Large", color: "#2da44e" },
-  M: { code: "M", label: "Medium", color: "#e7a0b4" },
-  S: { code: "S", label: "Small", color: "#9ec9e8" },
-};
+/** Минимальная ширина чипа по тексту кода/числа: ряд не сжимается меньше. */
+export function chipMinWidths(person: Person, strip: Strip = DEFAULT_STRIP): number[] {
+  return strip.sections.map((section) => {
+    const chip = stripChip(person, section);
+    const code = chip?.code ?? "";
+    // Короткие коды живут в прежних 22 px: вид code2graph не должен поехать.
+    if (code.length <= 2) return CHIP_MIN;
+    return Math.max(CHIP_MIN, Math.round(textWidth(code, FULL_CHIP_FONT)) + 12);
+  });
+}
 
-export const ACTIONS: Record<string, CardChip> = {
-  U: { code: "U", label: "Urgent", color: "#2da44e" },
-  S: { code: "S", label: "Significant", color: "#e7a0b4" },
-  M: { code: "M", label: "Modest", color: "#9ec9e8" },
-};
+export interface ChipBox {
+  x: number;
+  w: number;
+  chip: StripChipView | null;
+}
 
-export const ATTITUDES: Record<string, CardChip> = {
-  "++": { code: "++", label: "Enthusiastic", color: "#1a7f37" },
-  "+": { code: "+", label: "Positive", color: "#8fd18a" },
-  "0": { code: "0", label: "Neutral", color: "#f6f8fa" },
-  "-": { code: "-", label: "Negative", color: "#e7a0b4" },
-  "--": { code: "--", label: "Hostile", color: "#e5534b" },
-};
+/**
+ * Раскладка чипов в ряду: минимальные ширины плюс поровну свободное место.
+ * Одна функция на SVG-экспорт и экран, иначе они расходятся на пиксель.
+ */
+export function chipBoxes(person: Person, strip: Strip = DEFAULT_STRIP, inner = 0): ChipBox[] {
+  const widths = chipMinWidths(person, strip);
+  if (widths.length === 0) return [];
+  const total = widths.reduce((sum, w) => sum + w, 0);
+  const extra = Math.max(0, inner - total) / widths.length;
+  let x = 0;
+  return widths.map((w, index) => {
+    const width = w + extra;
+    const box: ChipBox = { x, w: width, chip: stripChip(person, strip.sections[index]!) };
+    x += width;
+    return box;
+  });
+}
 
-/** Чипы карточки в порядке движка: роль, влияние, действие, отношение. */
-export function personChips(person: Person): Array<CardChip | null> {
-  return [
-    person.role ? ROLES[person.role] ?? null : null,
-    person.influence ? INFLUENCE[person.influence] ?? null : null,
-    person.action ? ACTIONS[person.action] ?? null : null,
-    person.attitude ? ATTITUDES[person.attitude] ?? null : null,
-  ];
+/** Полоса визави включена в документе. */
+export function counterpartOn(strip: Strip = DEFAULT_STRIP): boolean {
+  return strip.counterpart !== false;
 }
 
 /** Аватар включён: `avatar` не задан или true. */
@@ -213,26 +221,31 @@ export interface CardMeasure {
 }
 
 /** Ширина верхней части карточки (без полосы counterpart). */
-function fullBase(person: Person, slot: number): Omit<CardMeasure, "band"> {
+function fullBase(
+  person: Person,
+  slot: number,
+  strip: Strip = DEFAULT_STRIP,
+): Omit<CardMeasure, "band"> {
   const titleLines = splitTitleLines(person.title);
-  const names = counterpartNames(person.counterpart);
+  const names = counterpartOn(strip) ? counterpartNames(person.counterpart) : [];
   const counterW =
     (names.length > 0
       ? names.reduce((max, name) => Math.max(max, textWidth(name, FULL_TITLE_FONT)), 0)
       : textWidth("-", FULL_TITLE_FONT)) +
     COUNTER_PAD * 2;
+  const chipW = chipMinWidths(person, strip).reduce((sum, w) => sum + w, 0);
   const textW = Math.max(
     textWidth(person.name || person.id, FULL_NAME_FONT),
     ...titleLines.map((line) => textWidth(line, FULL_TITLE_FONT)),
-    counterW,
-    CHIP_STRIP,
+    chipW,
+    ...(counterpartOn(strip) ? [counterW] : []),
   );
   const width = Math.max(FULL_MIN_W, textW + FULL_PAD_X * 2, slot + FULL_PAD_X * 2);
   let height = FULL_PAD_Y;
   if (slot > 0) height += slot + FULL_GAP;
   height += FULL_LINE;
   height += titleLines.length * FULL_LINE;
-  height += FULL_GAP + CHIP_H;
+  if (strip.sections.length > 0) height += FULL_GAP + CHIP_H;
   return {
     width,
     height,
@@ -246,7 +259,12 @@ function fullBase(person: Person, slot: number): Omit<CardMeasure, "band"> {
  * Габариты карточки. `minBand` — выравнивание полосы counterpart по самому
  * высокому полю в ряду (второй проход раскладки, как в code2graph).
  */
-export function measureCard(person: Person, view: CardView = "full", minBand = 0): CardMeasure {
+export function measureCard(
+  person: Person,
+  view: CardView = "full",
+  minBand = 0,
+  strip: Strip = DEFAULT_STRIP,
+): CardMeasure {
   if (view === "compact") {
     const name = person.name || person.id;
     const title = person.title ?? "";
@@ -256,7 +274,8 @@ export function measureCard(person: Person, view: CardView = "full", minBand = 0
     const height = CARD_PAD_Y * 2 + (title ? NAME_FONT + 4 + TITLE_FONT : NAME_FONT);
     return { width, height, lines, titleLines: title ? [title] : [], band: 0, slot: 0 };
   }
-  const base = fullBase(person, avatarSize(person));
+  const base = fullBase(person, avatarSize(person), strip);
+  if (!counterpartOn(strip)) return { ...base, band: 0, height: base.height + FULL_PAD_Y };
   const inner = base.width - FULL_PAD_X * 2 - COUNTER_PAD * 2;
   const own = COUNTER_H + Math.max(0, counterpartLines(person.counterpart, inner).length - 1) * COUNTER_LINE;
   const band = Math.max(own, minBand);
@@ -264,6 +283,6 @@ export function measureCard(person: Person, view: CardView = "full", minBand = 0
 }
 
 /** Высота карточки без полосы counterpart — нужна рендеру, чтобы найти band. */
-export function fullBaseHeight(person: Person): number {
-  return fullBase(person, avatarSize(person)).height;
+export function fullBaseHeight(person: Person, strip: Strip = DEFAULT_STRIP): number {
+  return fullBase(person, avatarSize(person), strip).height;
 }

@@ -7,6 +7,7 @@
  */
 
 import type { LayoutResult, PlacedCard } from "@/core/layout/layout";
+import { DEFAULT_STRIP, type Strip } from "@/core/model/strip";
 import {
   CHIP_H,
   CHIP_STROKE,
@@ -27,8 +28,9 @@ import {
   counterpartLines,
   fullBaseHeight,
   initials,
+  chipBoxes,
+  counterpartOn,
   measureCard,
-  personChips,
   type CardView,
 } from "@/core/layout/card";
 import { monoGray } from "@/vendor/code2graph/common";
@@ -155,6 +157,8 @@ export function renderEdges(
 export interface CardRenderOptions {
   /** Вид карточки — должен совпадать с видом, по которому считалась раскладка. */
   view?: CardView;
+  /** Полоса свойств документа: чипы и полоса визави (BL-167). */
+  strip?: Strip;
   /** Готовая ссылка на фото карточки (photoUrl или dataUrl из doc.assets). */
   photo?: string | null;
 }
@@ -165,9 +169,10 @@ function renderFullCard(
   theme: Theme,
   selected: boolean,
   photo: string | null,
+  strip: Strip = DEFAULT_STRIP,
 ): string {
   const person = card.person;
-  const measured = measureCard(person, "full");
+  const measured = measureCard(person, "full", 0, strip);
   const slot = avatarSize(person);
   const cx = card.width / 2;
   const stroke = selected ? theme.selection : theme.cardStroke;
@@ -193,25 +198,33 @@ function renderFullCard(
   }
   cursor += FULL_GAP;
 
-  const chips = personChips(person);
   const inner = card.width - FULL_PAD_X * 2;
-  const chipW = inner / chips.length;
   const mono = theme.name === "mono";
-  chips.forEach((chip, index) => {
+  chipBoxes(person, strip, inner).forEach((box, index) => {
     // mono — режим печати: цветная палитра движка заменяется серой шкалой.
-    const fill = mono ? monoGray(index, 6, false) : chip?.color ?? EMPTY_CHIP;
-    const chipX = FULL_PAD_X + index * chipW;
+    const fill = mono ? monoGray(index, 6, false) : box.chip?.color ?? EMPTY_CHIP;
+    const chipX = FULL_PAD_X + box.x;
     parts.push(
-      `<rect class="chip" x="${n(chipX)}" y="${n(cursor)}" width="${n(chipW)}" height="${CHIP_H}" fill="${fill}" stroke="${CHIP_STROKE}"/>`,
+      `<rect class="chip" x="${n(chipX)}" y="${n(cursor)}" width="${n(box.w)}" height="${CHIP_H}" fill="${fill}" stroke="${CHIP_STROKE}"/>`,
     );
-    if (chip) {
+    if (box.chip) {
       parts.push(
-        `<text class="chip-code" x="${n(chipX + chipW / 2)}" y="${n(cursor + 12)}" text-anchor="middle" font-size="${FULL_CHIP_FONT}" font-weight="700" fill="${contrastInk(fill)}">${escapeXml(chip.code)}</text>`,
+        `<text class="chip-code" x="${n(chipX + box.w / 2)}" y="${n(cursor + 12)}" text-anchor="middle" font-size="${FULL_CHIP_FONT}" font-weight="700" fill="${contrastInk(fill)}">${escapeXml(box.chip.code)}</text>`,
       );
     }
   });
 
-  const band = Math.max(COUNTER_H, card.height - fullBaseHeight(person) - FULL_PAD_Y);
+  if (!counterpartOn(strip)) {
+    if (card.pinned) {
+      parts.push(
+        `<circle class="pin" cx="${n(card.width - 10)}" cy="10" r="3" fill="${theme.selection}"/>`,
+      );
+    }
+    parts.push("</g>");
+    return parts.join("");
+  }
+
+  const band = Math.max(COUNTER_H, card.height - fullBaseHeight(person, strip) - FULL_PAD_Y);
   const bandTop = card.height - FULL_PAD_Y - band;
   const counterFill = mono ? monoGray(4, 6, false) : COUNTER_FILL;
   parts.push(
@@ -291,7 +304,7 @@ export function renderCard(
   const photo = options.photo ?? null;
   return view === "compact"
     ? renderCompactCard(card, theme, selected, photo)
-    : renderFullCard(card, theme, selected, photo);
+    : renderFullCard(card, theme, selected, photo, options.strip ?? DEFAULT_STRIP);
 }
 
 export function renderCards(
@@ -305,6 +318,7 @@ export function renderCards(
   const cards = layout.cards.map((c) =>
     renderCard(c, theme, chosen.cards.includes(c.id), {
       view,
+      strip: doc.strip,
       photo: photoHref(doc, c.person),
     }),
   );

@@ -308,7 +308,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
       | "dotted" }));
 
   const measured = new Map<string, CardMeasure>(
-    people.map((p) => [p.id, measureCard(p, view)]),
+    people.map((p) => [p.id, measureCard(p, view, 0, doc.strip)]),
   );
   const layoutTree = () =>
     layoutOrgTree(
@@ -316,7 +316,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
       reportEdges,
       true,
       null,
-      (p) => measured.get(p.id) ?? measureCard(p, view),
+      (p) => measured.get(p.id) ?? measureCard(p, view, 0, doc.strip),
       ROW_GAP,
     ).placed;
 
@@ -334,7 +334,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
       const own = measured.get(pl.node.id);
       const target = rowBand.get(String(Math.round(pl.y))) ?? 0;
       if (own && target > own.band) {
-        measured.set(pl.node.id, measureCard(pl.node, view, target));
+        measured.set(pl.node.id, measureCard(pl.node, view, target, doc.strip));
         dirty = true;
       }
     }
