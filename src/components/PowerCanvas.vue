@@ -135,14 +135,6 @@ defineExpose({ fit, isDragging, locked, toggleLock, pointerWorld });
             :y2="g.axis === 'x' ? g.to : g.at"
           />
         </g>
-        <g class="frame-labels">
-          <TeamFrameLabel
-            v-for="f in orderedFrames"
-            :key="'label-' + f.id"
-            :frame="f"
-            :selected="selectedTeams.has(f.id)"
-          />
-        </g>
         <PersonCard
           v-for="card in orderedCards"
           :key="card.id"
@@ -157,6 +149,15 @@ defineExpose({ fit, isDragging, locked, toggleLock, pointerWorld });
           @pointerdown="onCardDown($event, card.id)"
           @link-start="onLinkStart($event, card.id)"
         />
+        <!-- Подписи поверх карточек: иначе заголовок команды перекрывается (BL-151). -->
+        <g class="frame-labels">
+          <TeamFrameLabel
+            v-for="f in orderedFrames"
+            :key="'label-' + f.id"
+            :frame="f"
+            :selected="selectedTeams.has(f.id)"
+          />
+        </g>
         <line
           v-if="linking"
           class="linking"

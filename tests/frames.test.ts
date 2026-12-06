@@ -3,8 +3,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMermaid } from "@/core/parse/adapter";
 import {
+  FRAME_HEADER,
+  FRAME_PAD,
   computeLayout,
   computeTeamFrames,
+  frameLabelBaseline,
   separateTeamBlocks,
   type PlacedCard,
   type TeamFrame,
@@ -98,6 +101,22 @@ describe("BL-160: разнос рамок команд", () => {
         if (nested(a, b) || nested(b, a)) continue; // вложенные команды накрывают друг друга намеренно
         expect(intersects(frames[i], frames[j]), `${a} ∩ ${b}`).toBe(false);
       }
+    }
+  });
+
+  it("BL-151: подпись рамки в запасной полосе, не пересекает карточки команды", () => {
+    const layout = computeLayout(teamsDoc);
+    expect(layout.frames.length).toBeGreaterThan(0);
+    for (const frame of layout.frames) {
+      const baseline = frameLabelBaseline(frame.y);
+      expect(baseline).toBeGreaterThan(frame.y);
+      expect(baseline).toBeLessThanOrEqual(frame.y + FRAME_HEADER);
+      const members = layout.cards.filter((c) => c.person.team === frame.id);
+      expect(members.length).toBeGreaterThan(0);
+      const topCard = Math.min(...members.map((c) => c.y));
+      // карточки ниже полосы заголовка; baseline + ascent не залезает в них
+      expect(topCard).toBeGreaterThanOrEqual(frame.y + FRAME_PAD + FRAME_HEADER);
+      expect(baseline + 2).toBeLessThanOrEqual(topCard);
     }
   });
 

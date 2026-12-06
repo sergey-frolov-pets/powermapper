@@ -156,12 +156,12 @@ export function linkObstacles(
     inflate({ x: c.x, y: c.y, width: c.width, height: c.height }, gap),
   );
   for (const f of frames) {
-    // Подпись рамки стоит над её верхней кромкой (см. renderFrames: x+12, y-6).
+    // Подпись в запасной полосе FRAME_HEADER (BL-151), не над кромкой.
     const label: ObstacleRect = {
       x: f.x + 10,
-      y: f.y - 24,
+      y: f.y + 2,
       width: textWidth(f.label, 12) + 4,
-      height: 20,
+      height: FRAME_HEADER - 4,
     };
     out.push(inflate(label, 4));
   }
@@ -456,8 +456,16 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   };
 }
 
-const FRAME_PAD = 18;
-const FRAME_HEADER = 20;
+export const FRAME_PAD = 18;
+/** Запас сверху под подпись команды — карточки ниже этой полосы (BL-151). */
+export const FRAME_HEADER = 20;
+/** Baseline подписи внутри запасной полосы (11px шрифт). */
+export const FRAME_LABEL_BASELINE = 14;
+
+/** Y baseline подписи рамки — внутри FRAME_HEADER, не над кромкой. */
+export function frameLabelBaseline(frameY: number): number {
+  return frameY + FRAME_LABEL_BASELINE;
+}
 
 /** Рамки команд: bounding box участников с отступом и заголовком. Без переукладки дерева. */
 export function computeTeamFrames(doc: PowerMapDoc, cards: PlacedCard[], theme?: Theme): TeamFrame[] {
