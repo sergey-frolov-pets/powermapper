@@ -2,12 +2,14 @@
 import { ref, watch } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
 import PresentationBar from "@/components/PresentationBar.vue";
+import PresentationEditor from "@/components/PresentationEditor.vue";
 import InspectorPanel from "@/components/InspectorPanel.vue";
 import { usePresentationFullscreen } from "@/composables/usePresentationFullscreen";
 import type { PanelSpec } from "@/core/edit/panel";
 import type { CardView } from "@/core/layout";
 import type { LayoutResult } from "@/core/layout";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
+import type { PresentationPathKind, PresentationTrack } from "@/core/present";
 import {
   describeSelection,
   isSelectionEmpty,
@@ -37,6 +39,7 @@ const props = defineProps<{
   presentIndex?: number;
   presentTotal?: number;
   presentNote?: string;
+  presentTrack?: PresentationTrack | null;
 }>();
 
 const emit = defineEmits<{
@@ -78,6 +81,15 @@ const emit = defineEmits<{
   presentPrev: [];
   presentNext: [];
   presentRegenerate: [];
+  presentSelect: [index: number];
+  presentDwell: [viewpointId: string, seconds: number];
+  presentTransition: [transitionId: string, seconds: number];
+  presentPath: [transitionId: string, kind: PresentationPathKind];
+  presentNoteEdit: [viewpointId: string, text: string];
+  presentCapture: [];
+  presentUpdateFrame: [];
+  presentRemove: [];
+  presentMove: [direction: -1 | 1];
 }>();
 
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
@@ -98,6 +110,7 @@ defineExpose({
   pointerWorld: () => canvasRef.value?.pointerWorld?.() ?? null,
   focusPersonId: () => inspectorRef.value?.focusId(),
   applyCamera: (tx: number, ty: number, scale: number) => canvasRef.value?.applyCamera(tx, ty, scale),
+  getCamera: () => canvasRef.value?.getCamera() ?? { tx: 0, ty: 0, scale: 1, w: 0, h: 0 },
   setPresentationLock: (on: boolean) => canvasRef.value?.setPresentationLock(on),
   viewSize: () => canvasRef.value?.viewSize() ?? { w: 0, h: 0 },
   enterFullscreen: () => fullscreen.enter(),
@@ -173,8 +186,23 @@ defineExpose({
       </div>
     </div>
 
+    <PresentationEditor
+      v-if="presentOpen && !fullscreen.active.value"
+      :track="presentTrack ?? null"
+      :index="presentIndex ?? 0"
+      @select="emit('presentSelect', $event)"
+      @dwell="(id, s) => emit('presentDwell', id, s)"
+      @transition-ms="(id, s) => emit('presentTransition', id, s)"
+      @path="(id, kind) => emit('presentPath', id, kind)"
+      @note="(id, text) => emit('presentNoteEdit', id, text)"
+      @capture="emit('presentCapture')"
+      @update-frame="emit('presentUpdateFrame')"
+      @remove="emit('presentRemove')"
+      @move="emit('presentMove', $event)"
+    />
+
     <InspectorPanel
-      v-if="doc && panelOpen && (inspectorPeople.length || inspectorRelation)"
+      v-else-if="doc && panelOpen && (inspectorPeople.length || inspectorRelation)"
       ref="inspectorRef"
       :doc="doc"
       :people="inspectorPeople"

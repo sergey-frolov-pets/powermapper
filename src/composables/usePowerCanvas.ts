@@ -188,6 +188,16 @@ function applyCamera(nextTx: number, nextTy: number, nextScale: number): void {
   pan.setCamera(nextTx, nextTy, nextScale);
 }
 
+function getCamera(): { tx: number; ty: number; scale: number; w: number; h: number } {
+  return {
+    tx: pan.tx.value,
+    ty: pan.ty.value,
+    scale: pan.scale.value,
+    w: size.value.w,
+    h: size.value.h,
+  };
+}
+
 /** Во время play блокируем правки как при замке холста. */
 function setPresentationLock(on: boolean): void {
   if (on) {
@@ -910,6 +920,7 @@ function isDragging(): boolean {
     pathOf,
     fit,
     applyCamera,
+    getCamera,
     setPresentationLock,
     isDragging,
     pointerWorld,

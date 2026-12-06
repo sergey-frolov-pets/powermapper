@@ -50,7 +50,7 @@ const emit = defineEmits<{
 const {
   host, svg, size, pan, locked, toggleLock, legendVisible, selectedCards, selectedEdges, selectedTeams,
   waypointEdges, linkEdges, comms, commsY, marqueeRect, orderedFrames, orderedCards,
-  linking, linkTarget, spaceDown, dragging, panelPos, fit, applyCamera, setPresentationLock,
+  linking, linkTarget, spaceDown, dragging, panelPos, fit, applyCamera, getCamera, setPresentationLock,
   isDragging, pointerWorld,
   onWheel, onMiniNavigate, onContextMenu, onCanvasTouchDown, onBackgroundDown, onLinkStart,
   onCardDown, onEdgeDown, onFrameDown, onWaypointGrab, onWaypointRemove, onPointerMove,
@@ -64,6 +64,7 @@ defineExpose({
   toggleLock,
   pointerWorld,
   applyCamera,
+  getCamera,
   setPresentationLock,
   viewSize: () => ({ w: size.value.w, h: size.value.h }),
 });

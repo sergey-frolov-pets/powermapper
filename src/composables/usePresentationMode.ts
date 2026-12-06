@@ -3,19 +3,32 @@ import type { LayoutResult } from "@/core/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
   activeTrack,
+  addOverlay,
   buildPresentation,
+  captureViewpoint,
+  durationSecondsToMs,
   frameToWorldPan,
+  moveViewpoint,
   noteTextOf,
+  removeViewpoint,
   sanitizePresentationDocument,
+  setTransitionPath,
+  updateOverlay,
+  updateTransitionDuration,
+  updateViewpointDwell,
+  updateViewpointFrame,
   visibleOverlays,
+  worldPanToFrame,
   type CameraFrame,
   type PresentationDocument,
+  type PresentationPathKind,
 } from "@/core/present";
 import { usePresentationPlayback } from "@/composables/usePresentationPlayback";
 
 export interface PresentationCameraTarget {
   applyCamera: (tx: number, ty: number, scale: number) => void;
   viewSize: () => { w: number; h: number };
+  getCamera?: () => { tx: number; ty: number; scale: number; w: number; h: number };
   setPresentationLock?: (locked: boolean) => void;
   enterFullscreen?: () => void | Promise<void>;
   exitFullscreen?: () => void | Promise<void>;
@@ -88,6 +101,26 @@ export function usePresentationMode(deps: {
     deps.applyDoc({ ...doc, presentation: next }, label);
   }
 
+  function requireDoc(): PresentationDocument | null {
+    return presentation.value;
+  }
+
+  function currentFrame(): CameraFrame | null {
+    const layout = deps.layout.value;
+    const cam = deps.getTarget()?.getCamera?.();
+    if (!layout || !cam || cam.w <= 0 || cam.h <= 0) return null;
+    return worldPanToFrame(
+      {
+        tx: cam.tx,
+        ty: cam.ty,
+        scale: cam.scale,
+        viewportWidth: cam.w,
+        viewportHeight: cam.h,
+      },
+      { width: layout.width, height: layout.height, origin: layout.origin },
+    );
+  }
+
   function ensureScenes(): PresentationDocument | null {
     const doc = deps.doc.value;
     const layout = deps.layout.value;
@@ -125,7 +158,7 @@ export function usePresentationMode(deps: {
     }
     open.value = true;
     playback.goToViewpoint(0);
-    playback.togglePlay();
+    if (!playback.playing.value) playback.togglePlay();
   }
 
   function stop(): void {
@@ -145,6 +178,109 @@ export function usePresentationMode(deps: {
       return;
     }
     start();
+  }
+
+  function setDwell(viewpointId: string, seconds: number): void {
+    const doc = requireDoc();
+    const t = track.value;
+    if (!doc || !t) return;
+    persist(updateViewpointDwell(doc, t.id, viewpointId, durationSecondsToMs(seconds)), "Пауза кадра");
+  }
+
+  function setTransitionSeconds(transitionId: string, seconds: number): void {
+    const doc = requireDoc();
+    const t = track.value;
+    if (!doc || !t) return;
+    persist(
+      updateTransitionDuration(doc, t.id, transitionId, durationSecondsToMs(seconds)),
+      "Длительность перехода",
+    );
+  }
+
+  function setPath(transitionId: string, kind: PresentationPathKind): void {
+    const doc = requireDoc();
+    const t = track.value;
+    if (!doc || !t) return;
+    persist(setTransitionPath(doc, t.id, transitionId, kind), "Путь перехода");
+  }
+
+  function setNote(viewpointId: string, text: string): void {
+    const doc = requireDoc();
+    const t = track.value;
+    if (!doc || !t) return;
+    const existing = t.overlays.find(
+      (o) => o.owner.kind === "viewpoint" && o.owner.id === viewpointId && o.shape === "text",
+    );
+    if (existing) {
+      persist(updateOverlay(doc, t.id, existing.id, { text }), "Заметка сцены");
+      return;
+    }
+    let next = addOverlay(doc, t.id, { kind: "viewpoint", id: viewpointId }, "text");
+    const again = activeTrack(next);
+    const created = again?.overlays.find(
+      (o) => o.owner.kind === "viewpoint" && o.owner.id === viewpointId && o.shape === "text",
+    );
+    if (created) {
+      next = updateOverlay(next, t.id, created.id, {
+        text,
+        backing: "bubble",
+        bubbleShape: "rectangle",
+        x: 0.36,
+        y: 0.06,
+        width: 0.28,
+        height: 0.1,
+      });
+    }
+    persist(next, "Заметка сцены");
+  }
+
+  function capture(): void {
+    const doc = requireDoc();
+    const t = track.value;
+    const frame = currentFrame();
+    if (!doc || !t || !frame) {
+      deps.say("Нет вида для кадра");
+      return;
+    }
+    playback.pause();
+    const next = captureViewpoint(doc, t.id, frame);
+    persist(next, "Новый кадр");
+    const count = activeTrack(next)?.viewpoints.length ?? 1;
+    playback.goToViewpoint(count - 1);
+  }
+
+  function updateFrameFromView(): void {
+    const doc = requireDoc();
+    const t = track.value;
+    const frame = currentFrame();
+    const vp = t?.viewpoints[playback.viewpointIndex.value];
+    if (!doc || !t || !frame || !vp) return;
+    playback.pause();
+    persist(updateViewpointFrame(doc, t.id, vp.id, frame), "Кадр из вида");
+  }
+
+  function removeCurrent(): void {
+    const doc = requireDoc();
+    const t = track.value;
+    const vp = t?.viewpoints[playback.viewpointIndex.value];
+    if (!doc || !t || !vp) return;
+    playback.pause();
+    const next = removeViewpoint(doc, t.id, vp.id);
+    persist(next, "Удалить кадр");
+    const len = activeTrack(next)?.viewpoints.length ?? 0;
+    playback.goToViewpoint(Math.max(0, Math.min(playback.viewpointIndex.value, len - 1)));
+  }
+
+  function moveCurrent(direction: -1 | 1): void {
+    const doc = requireDoc();
+    const t = track.value;
+    const from = playback.viewpointIndex.value;
+    const vp = t?.viewpoints[from];
+    const to = from + direction;
+    if (!doc || !t || !vp || to < 0 || to >= t.viewpoints.length) return;
+    playback.pause();
+    persist(moveViewpoint(doc, t.id, vp.id, direction), "Порядок сцен");
+    playback.goToViewpoint(to);
   }
 
   function bindShortcuts(register: (item: {
@@ -195,6 +331,14 @@ export function usePresentationMode(deps: {
     toggle,
     regenerate,
     ensureScenes,
+    setDwell,
+    setTransitionSeconds,
+    setPath,
+    setNote,
+    capture,
+    updateFrameFromView,
+    removeCurrent,
+    moveCurrent,
     bindShortcuts,
     handlePlayerKey,
   };

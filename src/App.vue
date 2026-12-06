@@ -275,7 +275,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :inspect-target="inspectTarget" :panel-open="panelOpen" :inspector-people="inspectorPeople"
       :inspector-relation="inspectorRelation" :inspector-at="inspectorAt" :inspector-waypoint="inspectorWaypoint"
       :photo-error="photoError" :pending-delete="pendingDelete"
-      :present-open="present.open.value" :present-playing="present.playback.playing.value" :present-index="present.playback.viewpointIndex.value" :present-total="present.track.value?.viewpoints.length ?? 0" :present-note="present.currentNote.value"
+      :present-open="present.open.value" :present-playing="present.playback.playing.value" :present-index="present.playback.viewpointIndex.value" :present-total="present.track.value?.viewpoints.length ?? 0" :present-note="present.currentNote.value" :present-track="present.track.value"
       @panel-action="onPanelAction" @spot-menu="onSpotMenu" @move="onMove" @move-many="onMoveMany"
       @expand-team="expandTeam" @pick="onCanvasPick" @inspect="onCanvasInspect" @marquee="onMarquee"
       @context="onContext" @link="(from, to) => addLink(from, to, 'influence')" @route="onRoute"
@@ -292,6 +292,11 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @present-play="present.playback.togglePlay()" @present-stop="present.stop()"
       @present-prev="present.playback.step(-1)" @present-next="present.playback.step(1)"
       @present-regenerate="present.regenerate()"
+      @present-select="present.playback.goToViewpoint($event)"
+      @present-dwell="present.setDwell" @present-transition="present.setTransitionSeconds"
+      @present-path="present.setPath" @present-note-edit="present.setNote"
+      @present-capture="present.capture()" @present-update-frame="present.updateFrameFromView()"
+      @present-remove="present.removeCurrent()" @present-move="present.moveCurrent"
     />
 
     <AppDialogs

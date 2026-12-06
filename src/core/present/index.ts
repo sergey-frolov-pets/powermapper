@@ -33,6 +33,10 @@ export {
   updateViewpointDwell,
   updateTransitionDuration,
   setTransitionPath,
+  moveViewpoint,
+  removeViewpoint,
+  addOverlay,
+  updateOverlay,
   durationMsToSeconds,
   durationSecondsToMs,
 } from "@/core/present/model";
