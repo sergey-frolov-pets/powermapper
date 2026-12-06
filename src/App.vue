@@ -18,6 +18,7 @@ import {
   createTeam,
   dissolveTeam,
   duplicatePeople,
+  expandTeamLevel,
   duplicateTeam,
   groupCards,
   importGroups,
@@ -571,7 +572,14 @@ async function createGroupAt(at: { x: number; y: number }): Promise<void> {
   teamDialog.value = { mode: "edit", teamId: team.id };
 }
 
-function saveTeam(value: { label: string; parent?: string }): void {
+function expandTeam(teamId: string): void {
+  const d = doc.value;
+  if (!d || !teamId) return;
+  const next = expandTeamLevel(d, teamId);
+  if (next !== d) applyDoc(next, "раскрыт уровень группы");
+}
+
+function saveTeam(value: { label: string; parent?: string; levels?: number }): void {
   const d = doc.value;
   const dialog = teamDialog.value;
   if (!d || !dialog) return;
@@ -963,6 +971,7 @@ void refreshDocs();
           @spot-menu="onSpotMenu"
           @move="onMove"
           @move-many="onMoveMany"
+          @expand-team="expandTeam"
           @pick="onPick"
           @inspect="openInspectorFor"
           @marquee="onMarquee"

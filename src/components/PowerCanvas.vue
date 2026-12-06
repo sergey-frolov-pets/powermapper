@@ -20,6 +20,7 @@ import {
   type Point,
 } from "@/core/layout/layout";
 import { projectOnPolyline } from "@/core/layout/route";
+import { subtreeIds } from "@/core/layout/levels";
 import { backgroundIntent, elementIntent, loadLock, saveLock } from "@/core/edit/gestures";
 import { snapCard, type Guide } from "@/core/layout/snap";
 import { previewLink } from "@/core/layout/preview";
@@ -67,6 +68,8 @@ const emit = defineEmits<{
   panelAction: [id: string];
   /** Тап по пустому месту: тут просят меню создания. */
   spotMenu: [point: Point, screen: { x: number; y: number }];
+  /** Клик по плашке «⋯ N»: раскрыть следующий уровень структуры группы. */
+  expandTeam: [teamId: string];
 }>();
 
 /** Драг изгиба связи: тянем линию или уже существующую опорную точку. */
@@ -463,6 +466,27 @@ function finishLink(): void {
   if (link && target) emit("link", link.from, target);
 }
 
+/**
+ * Драг карточки-корня тянет структуру целиком (BL-167): подчинённые той же
+ * группы едут вместе с руководителем, иначе ветка рвётся при перестановке.
+ */
+function dragItems(card: { id: string; x: number; y: number; person: { team?: string } }): {
+  id: string;
+  x: number;
+  y: number;
+}[] {
+  const ids = [card.id];
+  if (card.person.team) {
+    for (const id of subtreeIds(props.doc, card.id, card.person.team)) ids.push(id);
+  }
+  const out: { id: string; x: number; y: number }[] = [];
+  for (const id of ids) {
+    const c = props.layout.cards.find((x) => x.id === id);
+    if (c) out.push({ id, x: c.x, y: c.y });
+  }
+  return out.length ? out : [{ id: card.id, x: card.x, y: card.y }];
+}
+
 function onCardDown(e: PointerEvent, id: string): void {
   if (e.button !== 0) return;
   e.stopPropagation();
@@ -489,7 +513,7 @@ function onCardDown(e: PointerEvent, id: string): void {
   if (intent === "none") return;
   const card = props.layout.cards.find((c) => c.id === id);
   if (!card) return;
-  startDrag(e, [{ id, x: card.x, y: card.y }]);
+  startDrag(e, dragItems(card));
   if (!direct) return;
   // Тач: драг уже начался; ждём отпускания, чтобы отличить тап от перетаскивания,
   // и параллельно держим таймер меню — сдвиг его отменяет.
@@ -872,6 +896,26 @@ defineExpose({ fit, isDragging, locked, toggleLock, pointerWorld });
             @press="onFrameDown"
           />
         </g>
+        <g v-if="layout.markers?.length" class="level-markers">
+          <g
+            v-for="m in layout.markers"
+            :key="m.teamId"
+            class="level-marker"
+            @pointerdown.stop
+            @click.stop="emit('expandTeam', m.teamId)"
+          >
+            <rect
+              :x="m.x"
+              :y="m.y"
+              :width="m.width"
+              :height="m.height"
+              rx="11"
+            />
+            <text :x="m.x + m.width / 2" :y="m.y + m.height / 2 + 4" text-anchor="middle">
+              ⋯ {{ m.hidden }}
+            </text>
+          </g>
+        </g>
         <g class="edges">
           <LinkEdge
             v-for="p in linkEdges"
@@ -1045,6 +1089,32 @@ svg.grab {
   stroke: var(--pm-halo, #fff);
   stroke-width: 3px;
 }
+.level-marker {
+  cursor: pointer;
+}
+
+.level-marker rect {
+  fill: var(--surface, #fff);
+  stroke: #b8c0cc;
+  stroke-dasharray: 3 3;
+}
+
+.level-marker text {
+  font-size: 12px;
+  font-weight: 600;
+  fill: #57606a;
+  user-select: none;
+}
+
+.level-marker:hover rect {
+  stroke: #0969da;
+  fill: #eef4ff;
+}
+
+.level-marker:hover text {
+  fill: #0969da;
+}
+
 .marquee {
   fill: color-mix(in srgb, var(--pm-marquee, #1f883d) 10%, transparent);
   stroke: var(--pm-marquee, #1f883d);

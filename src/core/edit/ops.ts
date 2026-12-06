@@ -280,15 +280,29 @@ export function groupCards(
 export function updateTeam(
   doc: PowerMapDoc,
   id: string,
-  patch: { label?: string; parent?: string },
+  patch: { label?: string; parent?: string; levels?: number },
 ): PowerMapDoc {
   const index = doc.teams.findIndex((t) => t.id === id);
   if (index < 0) return doc;
   const teams = doc.teams.slice();
   const next: PowerMapDoc["teams"][number] = { ...teams[index], ...patch };
   if (!next.parent) delete next.parent;
+  if (next.levels === undefined) delete next.levels;
   teams[index] = next;
   return { ...doc, teams };
+}
+
+/** Видимая глубина структур группы: undefined — показать все уровни. */
+export function setTeamLevels(doc: PowerMapDoc, id: string, levels: number | undefined): PowerMapDoc {
+  return updateTeam(doc, id, { levels });
+}
+
+/** Раскрыть один следующий уровень свёрнутой группы (клик по «⋯ N»). */
+export function expandTeamLevel(doc: PowerMapDoc, id: string): PowerMapDoc {
+  const team = doc.teams.find((t) => t.id === id);
+  if (!team) return doc;
+  const current = team.levels ?? 0;
+  return setTeamLevels(doc, id, current + 1);
 }
 
 /** Все команды поддерева, начиная с корня. */

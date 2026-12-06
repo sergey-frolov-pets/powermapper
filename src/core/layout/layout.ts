@@ -4,6 +4,7 @@ import {
   type PlacedTreeNode,
   type ReportingElbow,
 } from "@/vendor/code2graph/engines/orgchart";
+import { levelState } from "@/core/layout/levels";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import type { Theme } from "@/core/theme";
 import { orthogonalRoute, polylineMidpoint, polylinePath } from "./route";
@@ -106,6 +107,16 @@ export interface RenderedEdge {
   shape?: LinkShape;
 }
 
+/** Плашка «⋯ N» под свёрнутой частью структуры группы. */
+export interface LevelMarker {
+  teamId: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  hidden: number;
+}
+
 export interface LayoutResult {
   cards: PlacedCard[];
   width: number;
@@ -118,6 +129,8 @@ export interface LayoutResult {
   obstacles: ObstacleRect[];
   viaObstacles: ObstacleRect[];
   frames: TeamFrame[];
+  /** Плашки свёрнутых уровней групп. */
+  markers?: LevelMarker[];
   /** Левый верхний угол содержимого: рамка команды может уходить в минус, viewBox начинается с него. */
   origin: { x: number; y: number };
 }
@@ -314,7 +327,44 @@ export function computeInfluence(
   return computeLink(doc, layout, relation, theme);
 }
 
+/** Плашка «⋯ N» внизу рамки: клик раскрывает следующий уровень. */
+function levelMarkers(
+  collapsed: Map<string, { hidden: number; level: number }>,
+  frames: TeamFrame[],
+): LevelMarker[] {
+  if (collapsed.size === 0) return [];
+  const out: LevelMarker[] = [];
+  for (const frame of frames) {
+    const c = collapsed.get(frame.id);
+    if (!c) continue;
+    const width = 44;
+    const height = 22;
+    out.push({
+      teamId: frame.id,
+      x: Math.round(frame.x + (frame.width - width) / 2),
+      y: Math.round(frame.y + frame.height - height - 8),
+      width,
+      height,
+      hidden: c.hidden,
+    });
+  }
+  return out;
+}
+
 export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
+  const { hidden, collapsed } = levelState(doc);
+  if (hidden.size) {
+    // Свёрнутые карточки не участвуют ни в раскладке, ни в связях: иначе под них
+    // резервируется место и структура «не сворачивается».
+    const positions: PowerMapDoc["positions"] = {};
+    for (const [id, p] of Object.entries(doc.positions)) if (!hidden.has(id)) positions[id] = p;
+    doc = {
+      ...doc,
+      people: doc.people.filter((p) => !hidden.has(p.id)),
+      relations: doc.relations.filter((r) => !hidden.has(r.from) && !hidden.has(r.to)),
+      positions,
+    };
+  }
   const people = doc.people;
   const reportEdges = doc.relations
     .filter((r) => r.kind === "reports" && r.from !== r.to)
@@ -394,6 +444,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
     obstacles,
     viaObstacles,
     frames,
+    markers: levelMarkers(collapsed, frames),
     origin: { x: minX, y: minY },
   };
 }
