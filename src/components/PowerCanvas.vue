@@ -30,6 +30,8 @@ const props = defineProps<{
   picked?: { edge: string; index: number } | null;
   panel?: PanelSpec | null;
   labelMoveEdge?: string | null;
+  /** Скрыть подсказки и тулбар холста (режим презентации). */
+  presenting?: boolean;
 }>();
 
 const hostAriaLabel = computed(() => canvasAriaLabel(props.doc));
@@ -272,61 +274,63 @@ defineExpose({
       :view-height="size.h"
       @navigate="onMiniNavigate"
     />
-    <div class="tools">
-      <button
-        type="button"
-        class="lock"
-        :class="{ on: locked }"
-        :aria-pressed="locked"
-        :aria-label="locked ? 'Снять замок: элементы снова двигаются' : 'Замок: зафиксировать элементы'"
-        :title="
-          locked
-            ? 'Элементы зафиксированы: протяжка переносит холст, два пальца — зум'
-            : 'Зафиксировать элементы, чтобы случайно не сдвинуть'
-        "
-        @click="toggleLock"
-      >
-        <!-- Heroicons outline lock-closed / lock-open, MIT © Tailwind Labs -->
-        <svg
-          v-if="locked"
-          class="lock-icon"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+    <template v-if="!presenting">
+      <div class="tools">
+        <button
+          type="button"
+          class="lock"
+          :class="{ on: locked }"
+          :aria-pressed="locked"
+          :aria-label="locked ? 'Снять замок: элементы снова двигаются' : 'Замок: зафиксировать элементы'"
+          :title="
+            locked
+              ? 'Элементы зафиксированы: протяжка переносит холст, два пальца — зум'
+              : 'Зафиксировать элементы, чтобы случайно не сдвинуть'
+          "
+          @click="toggleLock"
         >
-          <path
-            d="M16.5 10.5V6.75C16.5 4.26472 14.4853 2.25 12 2.25C9.51472 2.25 7.5 4.26472 7.5 6.75V10.5M6.75 21.75H17.25C18.4926 21.75 19.5 20.7426 19.5 19.5V12.75C19.5 11.5074 18.4926 10.5 17.25 10.5H6.75C5.50736 10.5 4.5 11.5074 4.5 12.75V19.5C4.5 20.7426 5.50736 21.75 6.75 21.75Z"
-          />
-        </svg>
-        <svg
-          v-else
-          class="lock-icon"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path
-            d="M13.5 10.5V6.75C13.5 4.26472 15.5147 2.25 18 2.25C20.4853 2.25 22.5 4.26472 22.5 6.75V10.5M3.75 21.75H14.25C15.4926 21.75 16.5 20.7426 16.5 19.5V12.75C16.5 11.5074 15.4926 10.5 14.25 10.5H3.75C2.50736 10.5 1.5 11.5074 1.5 12.75V19.5C1.5 20.7426 2.50736 21.75 3.75 21.75Z"
-          />
-        </svg>
-        <span class="lock-text">Замок</span>
-      </button>
-      <button type="button" @click="fit">Вписать</button>
-      <button type="button" @click="pan.reset()">100%</button>
-      <span class="zoom">{{ Math.round(pan.scale.value * 100) }}%</span>
-    </div>
-    <p v-if="locked" class="hint hint-mouse">замок включён: элементы зафиксированы · протяжка — панорама · Shift+протяжка — рамка выделения</p>
-    <p v-else class="hint hint-mouse">рамка — выделение · Shift — добавить · пробел или средняя кнопка — панорама</p>
-    <p v-if="locked" class="hint hint-touch">замок включён: тап — выделить · тяните — панорама · два пальца — зум</p>
-    <p v-else class="hint hint-touch">тап — выделить · второй тап — свойства · тяните карточку · два пальца — зум</p>
+          <!-- Heroicons outline lock-closed / lock-open, MIT © Tailwind Labs -->
+          <svg
+            v-if="locked"
+            class="lock-icon"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M16.5 10.5V6.75C16.5 4.26472 14.4853 2.25 12 2.25C9.51472 2.25 7.5 4.26472 7.5 6.75V10.5M6.75 21.75H17.25C18.4926 21.75 19.5 20.7426 19.5 19.5V12.75C19.5 11.5074 18.4926 10.5 17.25 10.5H6.75C5.50736 10.5 4.5 11.5074 4.5 12.75V19.5C4.5 20.7426 5.50736 21.75 6.75 21.75Z"
+            />
+          </svg>
+          <svg
+            v-else
+            class="lock-icon"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M13.5 10.5V6.75C13.5 4.26472 15.5147 2.25 18 2.25C20.4853 2.25 22.5 4.26472 22.5 6.75V10.5M3.75 21.75H14.25C15.4926 21.75 16.5 20.7426 16.5 19.5V12.75C16.5 11.5074 15.4926 10.5 14.25 10.5H3.75C2.50736 10.5 1.5 11.5074 1.5 12.75V19.5C1.5 20.7426 2.50736 21.75 3.75 21.75Z"
+            />
+          </svg>
+          <span class="lock-text">Замок</span>
+        </button>
+        <button type="button" @click="fit">Вписать</button>
+        <button type="button" @click="pan.reset()">100%</button>
+        <span class="zoom">{{ Math.round(pan.scale.value * 100) }}%</span>
+      </div>
+      <p v-if="locked" class="hint hint-mouse">замок включён: элементы зафиксированы · протяжка — панорама · Shift+протяжка — рамка выделения</p>
+      <p v-else class="hint hint-mouse">рамка — выделение · Shift — добавить · пробел или средняя кнопка — панорама</p>
+      <p v-if="locked" class="hint hint-touch">замок включён: тап — выделить · тяните — панорама · два пальца — зум</p>
+      <p v-else class="hint hint-touch">тап — выделить · второй тап — свойства · тяните карточку · два пальца — зум</p>
+    </template>
   </div>
 </template>
 
