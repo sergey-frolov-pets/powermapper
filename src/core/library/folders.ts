@@ -8,6 +8,23 @@ export interface LibraryFolder {
   /** null — корень библиотеки. */
   parentId: string | null;
   createdAt: number;
+  /** PBKDF2 salt (hex); вместе с passwordHash защищает содержимое папки. */
+  passwordSalt?: string | null;
+  /** PBKDF2 hash (hex); plaintext не храним. */
+  passwordHash?: string | null;
+}
+
+/** Нормализация записи из IDB (старые папки без пароля). */
+export function normalizeLibraryFolder(raw: LibraryFolder | Record<string, unknown>): LibraryFolder {
+  const r = raw as LibraryFolder;
+  return {
+    id: String(r.id ?? ""),
+    name: String(r.name ?? ""),
+    parentId: (r.parentId as string | null | undefined) ?? null,
+    createdAt: typeof r.createdAt === "number" ? r.createdAt : Date.now(),
+    passwordSalt: r.passwordSalt ?? null,
+    passwordHash: r.passwordHash ?? null,
+  };
 }
 
 export interface LibraryDocRef {

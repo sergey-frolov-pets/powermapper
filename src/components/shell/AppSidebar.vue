@@ -3,6 +3,7 @@ import LinkStylesEditor from "@/components/LinkStylesEditor.vue";
 import LibraryPanel from "@/components/shell/LibraryPanel.vue";
 import SidebarMenu from "@/components/shell/SidebarMenu.vue";
 import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout";
+import type { FolderSavePayload } from "@/composables/useLibraryTree";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
 import { THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
@@ -16,6 +17,8 @@ defineProps<{
   libraryTree: LibraryTreeNode[];
   libraryRootMaps: DocListItem[];
   libraryFolders: LibraryFolder[];
+  unlockedFolderIds: readonly string[];
+  unlockFolder: (id: string, password: string) => Promise<boolean>;
   snapshots: SnapshotListItem[];
   theme: ThemeName;
   cardView: CardView;
@@ -69,13 +72,14 @@ const emit = defineEmits<{
   deleteLinkType: [name: string];
   relayout: [keepPins: boolean];
   openDoc: [id: string];
-  addFolder: [parentId: string | null, name?: string];
-  renameFolder: [id: string, name: string];
+  saveFolder: [payload: FolderSavePayload];
   deleteFolder: [id: string];
   moveFolder: [id: string, parentId: string | null];
   moveDoc: [docId: string, folderId: string | null];
+  moveDocs: [docIds: string[], folderId: string | null];
   renameDoc: [docId: string, title: string];
   deleteDoc: [docId: string];
+  deleteDocs: [docIds: string[]];
   installPwa: [];
   dismissIosTip: [];
 }>();
@@ -163,14 +167,17 @@ function formatSnap(ts: number): string {
       :root-maps="libraryRootMaps"
       :folders="libraryFolders"
       :active-doc-id="doc?.meta.id ?? null"
+      :unlocked-folder-ids="unlockedFolderIds"
+      :unlock-folder="unlockFolder"
       @open-doc="emit('openDoc', $event)"
-      @add-folder="(parentId, name) => emit('addFolder', parentId, name)"
-      @rename-folder="(id, name) => emit('renameFolder', id, name)"
+      @save-folder="emit('saveFolder', $event)"
       @delete-folder="emit('deleteFolder', $event)"
       @move-folder="(id, parentId) => emit('moveFolder', id, parentId)"
       @move-doc="(docId, folderId) => emit('moveDoc', docId, folderId)"
+      @move-docs="(docIds, folderId) => emit('moveDocs', docIds, folderId)"
       @rename-doc="(docId, title) => emit('renameDoc', docId, title)"
       @delete-doc="emit('deleteDoc', $event)"
+      @delete-docs="emit('deleteDocs', $event)"
     />
 
     <!-- Presentation: own zone, not mixed with file export -->
