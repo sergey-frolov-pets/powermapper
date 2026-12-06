@@ -12,12 +12,12 @@ import { usePhotoImport } from "@/composables/usePhotoImport";
 import { usePresentationMode } from "@/composables/usePresentationMode";
 import { usePresentationExport } from "@/composables/usePresentationExport";
 import { useFileIo } from "@/composables/useFileIo";
+import { useMapExport } from "@/composables/useMapExport";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout } from "@/core/layout";
 import { updatePerson } from "@/core/edit/ops";
 import { processPhoto } from "@/core/photo/process";
-import { renderSvg } from "@/core/render/svg";
 import { putAsset } from "@/data/idb/store";
 import { ShortcutRegistry } from "@/core/shortcuts";
 import { emptySelection } from "@/core/selection";
@@ -84,6 +84,7 @@ const files = useFileIo({ doc, replaceDoc, clearSelection, say });
 const {
   mmdDialogOpen, mmdProfile, openMmdDialog, saveMmd, savePowermapJson, openPowermapJson,
 } = files;
+const mapExport = useMapExport({ doc, layout, themeTokens, cardView, say });
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
 watch(doc, async (next) => {
@@ -180,16 +181,10 @@ function resetPhoto(): void {
   applyDoc(updatePerson({ ...doc.value, assets }, id, { photo: undefined, photoUrl: undefined }), "сброс фото");
 }
 function downloadSvg(): void {
-  if (!doc.value || !layout.value) return;
-  const svg = renderSvg(doc.value, layout.value, {
-    theme: themeTokens.value, padding: 24, background: true, selection: selection.value, view: cardView.value, legend: true,
-  });
-  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${doc.value.meta.title || "powermap"}.svg`;
-  link.click();
-  URL.revokeObjectURL(url);
+  void mapExport.exportSvg({ scale: 2, transparent: false });
+}
+function downloadPng(): void {
+  void mapExport.exportPng({ scale: 2, transparent: true });
 }
 
 const shortcuts = new ShortcutRegistry();
@@ -272,7 +267,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
-      @download-svg="downloadSvg" @present="present.start(); drawerOpen = false"
+      @download-svg="downloadSvg" @download-png="downloadPng" @present="present.start(); drawerOpen = false"
       @save-mmd="openMmdDialog(); drawerOpen = false" @save-json="savePowermapJson(); drawerOpen = false"
       @open-json="openPowermapJson(); drawerOpen = false" @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"

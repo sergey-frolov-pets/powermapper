@@ -33,6 +33,7 @@ const emit = defineEmits<{
   openExcel: [];
   openPhotos: [];
   downloadSvg: [];
+  downloadPng: [];
   present: [];
   saveMmd: [];
   saveJson: [];
@@ -80,7 +81,8 @@ const emit = defineEmits<{
           <button type="button" class="btn" @click="emit('toggleImport')">Mermaid</button>
           <button type="button" class="btn" data-testid="open-excel" @click="emit('openExcel')">Excel</button>
           <button type="button" class="btn" data-testid="open-photos" @click="emit('openPhotos')">Фото</button>
-          <button type="button" class="btn" :disabled="!doc" @click="emit('downloadSvg')">SVG</button>
+          <button type="button" class="btn" :disabled="!doc" @click="emit('downloadSvg')">SVG@2x</button>
+          <button type="button" class="btn" data-testid="download-png" :disabled="!doc" @click="emit('downloadPng')">PNG@2x</button>
           <button type="button" class="btn" data-testid="open-present" :disabled="!doc" @click="emit('present')">Презентация</button>
           <button type="button" class="btn" data-testid="save-mmd" :disabled="!doc" @click="emit('saveMmd')">.mmd</button>
           <button type="button" class="btn" data-testid="save-json" :disabled="!doc" @click="emit('saveJson')">JSON</button>
