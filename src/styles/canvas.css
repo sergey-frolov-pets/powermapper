@@ -92,19 +92,46 @@ svg.grab {
   position: absolute;
   right: 10px;
   bottom: 10px;
+  z-index: 2;
   display: flex;
+  flex-direction: column;
   gap: 6px;
-  align-items: center;
-  background: color-mix(in srgb, var(--pm-surface, #fff) 92%, transparent);
+  align-items: stretch;
+  background: color-mix(in srgb, var(--pm-surface, #fff) 78%, transparent);
   border: 1px solid var(--pm-card-stroke, #d0d7de);
   border-radius: 8px;
   padding: 6px 8px;
+  opacity: 0.72;
+  transition: opacity 140ms ease, background-color 140ms ease;
+  backdrop-filter: blur(4px);
+}
+.tools:hover,
+.tools:focus-within {
+  opacity: 1;
+  background: color-mix(in srgb, var(--pm-surface, #fff) 94%, transparent);
+}
+.tools-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
 .tools button.tool-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
+}
+.tools button.fit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.tools button.fit .action-icon {
+  width: 16px;
+  height: 16px;
 }
 /* Значок побольше текста: иначе теряется рядом с подписью и в квадрате 48×44 (BL-180/177). */
 .tools button.tool-toggle .tool-icon,
@@ -139,10 +166,23 @@ button {
   display: inline-block;
 }
 .zoom {
+  box-sizing: border-box;
+  width: 52px;
+  min-width: 52px;
+  height: 28px;
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border-radius: 6px;
+  background: var(--pm-frame-fill, #f6f8fa);
   font: 12px ui-monospace, monospace;
-  color: var(--pm-ink-muted, #57606a);
-  min-width: 40px;
-  text-align: right;
+  color: var(--pm-ink, #1f2328);
+  text-align: center;
+}
+.zoom:focus {
+  outline: 2px solid color-mix(in srgb, var(--pm-selection, #0969da) 55%, transparent);
+  outline-offset: 1px;
+  border-color: var(--pm-selection, #0969da);
 }
 .hint {
   position: absolute;
@@ -181,14 +221,30 @@ button {
     gap: 4px;
     padding: 4px;
   }
+  .tools-row {
+    gap: 4px;
+  }
   .tools button {
     min-width: 48px;
     min-height: 44px;
     padding: 0 10px;
     font-size: 15px;
   }
+  .tools button.fit {
+    width: 48px;
+    height: 44px;
+    min-width: 48px;
+    padding: 0;
+  }
+  .tools button.fit .action-icon {
+    width: 20px;
+    height: 20px;
+  }
   .zoom {
-    display: none;
+    width: 56px;
+    min-width: 56px;
+    height: 44px;
+    font-size: 15px;
   }
   /* На телефоне тумблеры — только значок: места на панели мало. */
   .tool-text {
