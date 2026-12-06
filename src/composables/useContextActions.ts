@@ -201,7 +201,6 @@ export function useContextActions(deps: ContextActionsDeps) {
       );
     }
     actions.push(
-      { id: "duplicate", title: "Дублировать", icon: "duplicate" },
       { id: "copy", title: "Скопировать", icon: "copy" },
       { id: "group", title: "Создать группу из выделенных", icon: "group" },
       { id: "delete", title: "Удалить", icon: "trash", danger: true },

@@ -1076,13 +1076,13 @@ const panelPos = computed(() => {
   // Связь: at уже top-left в мире — без +14, иначе панель наползает на трассу.
   if (panel.place === "topLeft") {
     return {
-      left: Math.min(Math.max(8, x), Math.max(8, size.value.w - 54)),
-      top: Math.min(Math.max(8, y), Math.max(8, size.value.h - 80)),
+      left: Math.min(Math.max(8, x), Math.max(8, size.value.w - 40)),
+      top: Math.min(Math.max(8, y), Math.max(8, size.value.h - 64)),
     };
   }
   return {
-    left: Math.min(Math.max(8, x + 14), Math.max(8, size.value.w - 54)),
-    top: Math.min(Math.max(8, y), Math.max(8, size.value.h - 80)),
+    left: Math.min(Math.max(8, x + 10), Math.max(8, size.value.w - 40)),
+    top: Math.min(Math.max(8, y), Math.max(8, size.value.h - 64)),
   };
 });
 

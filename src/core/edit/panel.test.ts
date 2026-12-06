@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EDGE_PANEL_GAP, EDGE_PANEL_W, edgePanelAt } from "./panel";
+import { EDGE_PANEL_GAP, EDGE_PANEL_W, edgePanelAt, edgePanelHeight } from "./panel";
 
 describe("edgePanelAt", () => {
   it("не накрывает горизонтальную связь: зазор до хорды ≥ половины панели", () => {
@@ -12,7 +12,7 @@ describe("edgePanelAt", () => {
       ],
     };
     const at = edgePanelAt(link, [], 3);
-    const panelH = 3 * 42 + 12;
+    const panelH = edgePanelHeight(3);
     const cx = at.x + EDGE_PANEL_W / 2;
     const cy = at.y + panelH / 2;
     // Центр панели далеко от хорды y=40.
@@ -36,7 +36,7 @@ describe("edgePanelAt", () => {
     const ops = { x: 144, y: 208, width: 137, height: 144 };
     const dev = { x: 135, y: 416, width: 148, height: 144 };
     const at = edgePanelAt(link, [ops, dev], 4);
-    const panelH = 4 * 42 + 12;
+    const panelH = edgePanelHeight(4);
     const rect = { x: at.x, y: at.y, w: EDGE_PANEL_W, h: panelH };
     // Ни одна точка трассы не внутри панели.
     for (const p of link.points) {
