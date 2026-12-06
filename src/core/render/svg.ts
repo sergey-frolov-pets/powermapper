@@ -93,7 +93,7 @@ export { initials } from "@/core/layout/card";
 function renderDefs(): string {
   return [
     '<defs>',
-    '<marker id="pm-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">',
+    '<marker id="pm-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">',
     '<path d="M 0 0 L 8 4 L 0 8 z" fill="context-stroke"/>',
     "</marker>",
     "</defs>",
@@ -162,10 +162,11 @@ export function renderEdges(
     const stroke = selected ? theme.selection : link.color;
     const width = selected ? 2.4 : 1.4;
     const dash = link.dashed ? ' stroke-dasharray="6 4"' : "";
-    const both = link.both ? ' marker-start="url(#pm-arrow)"' : "";
+    const start = link.fromArrow === "arrow" ? ' marker-start="url(#pm-arrow)"' : "";
+    const end = link.toArrow === "arrow" ? ' marker-end="url(#pm-arrow)"' : "";
     return [
       `<g class="link${selected ? " selected" : ""}" data-id="${escapeXml(link.id)}">`,
-      `<path d="${link.d}" fill="none" stroke="${stroke}" stroke-width="${n(width)}"${dash}${both} marker-end="url(#pm-arrow)"/>`,
+      `<path d="${link.d}" fill="none" stroke="${stroke}" stroke-width="${n(width)}"${dash}${start}${end}/>`,
       "</g>",
     ].join("");
   });

@@ -5,6 +5,7 @@
 
 import { textWidth, type LayoutResult } from "@/core/layout/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
+import { relationBothWays } from "@/core/model/arrows";
 
 export const COMMS_GAP = 28;
 export const COMMS_FONT = 11;
@@ -91,7 +92,7 @@ export function commsRows(doc: PowerMapDoc, layout: LayoutResult): CommsRow[] {
         .filter((p) => p.from && p.to && (p.relation.from === id || p.relation.to === id))
         .map((p) => {
           const otherId = p.relation.from === id ? p.relation.to : p.relation.from;
-          const arrow = p.relation.both ? "↔" : p.relation.from === id ? "→" : "←";
+          const arrow = relationBothWays(p.relation) ? "↔" : p.relation.from === id ? "→" : "←";
           const otherTeam = teamOf(otherId);
           const suffix =
             teamLabel.size && otherTeam && otherTeam !== own

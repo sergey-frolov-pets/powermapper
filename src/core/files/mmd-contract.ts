@@ -3,6 +3,7 @@
  * для сравнения round-trip без нестабильных id связей.
  */
 import type { PowerMapDoc } from "@/core/model/doc";
+import { relationBothWays } from "@/core/model/arrows";
 
 export interface PersonPrint {
   id: string;
@@ -96,7 +97,7 @@ export function fingerprintDoc(doc: PowerMapDoc): DocFingerprint {
         kind: r.kind,
         ...(r.linkType ? { linkType: r.linkType } : {}),
         ...(r.label ? { label: r.label } : {}),
-        ...(r.both ? { both: true } : {}),
+        ...(relationBothWays(r) ? { both: true } : {}),
       })),
     ),
     teams: sortById(

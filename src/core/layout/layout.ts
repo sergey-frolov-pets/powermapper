@@ -6,6 +6,7 @@ import {
 } from "@/vendor/code2graph/engines/orgchart";
 import { levelState } from "@/core/layout/levels";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
+import { relationArrows } from "@/core/model/arrows";
 import type { Theme } from "@/core/theme";
 import {
   geometryPath,
@@ -72,7 +73,9 @@ export interface InfluencePath {
   mid: Point;
   color: string;
   dashed: boolean;
-  both: boolean;
+  /** Наконечник у from / to (`none` | `arrow`). */
+  fromArrow: "none" | "arrow";
+  toArrow: "none" | "arrow";
   /** Ломаная (17 сэмплов кривой) — для попадания курсором и выделения рамкой. */
   points: Point[];
 }
@@ -251,7 +254,7 @@ export function buildLinkPath(
     mid,
     color,
     dashed,
-    both: relation.both === true,
+    ...relationArrows(relation),
     points,
   };
 }

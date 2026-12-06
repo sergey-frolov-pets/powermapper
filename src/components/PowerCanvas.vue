@@ -116,7 +116,15 @@ defineExpose({
       @pointercancel="onPointerCancel"
     >
       <defs>
-        <marker id="pm-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+        <marker
+          id="pm-arrow"
+          viewBox="0 0 8 8"
+          refX="7"
+          refY="4"
+          markerWidth="7"
+          markerHeight="7"
+          orient="auto-start-reverse"
+        >
           <path d="M 0 0 L 8 4 L 0 8 z" fill="context-stroke" />
         </marker>
       </defs>
