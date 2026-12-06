@@ -8,6 +8,7 @@ import { useEditorChrome } from "@/composables/useEditorChrome";
 import { useEditorSelection } from "@/composables/useEditorSelection";
 import { useContextActions } from "@/composables/useContextActions";
 import { usePwaInstall } from "@/composables/usePwaInstall";
+import { usePhotoImport } from "@/composables/usePhotoImport";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout } from "@/core/layout";
@@ -20,8 +21,6 @@ import { emptySelection } from "@/core/selection";
 import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
 import type { PowerMapDoc } from "@/core/model/doc";
-import type { PhotoIndex } from "@/core/photo/index-files";
-import { entryByPath, type PhotoMatchPlan } from "@/core/photo/match";
 import { SAMPLE_TEAMS } from "@/samples";
 
 const appVersion = __APP_VERSION__;
@@ -65,10 +64,11 @@ const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
 const stripBuilderOpen = ref(false);
 const excelOpen = ref(false);
-const photosOpen = ref(false);
-const photoMatchOpen = ref(false);
-const photoIndex = ref<PhotoIndex | null>(null);
-const photoError = ref<string | null>(null);
+const photos = usePhotoImport({ doc, applyDoc, say });
+const {
+  photosOpen, photoMatchOpen, photoIndex, photoError,
+  openPhotos, onPhotosIndexed, backPhotoMatch, onPhotoMatchApply, newAssetId,
+} = photos;
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
 watch(doc, async (next) => {
@@ -100,72 +100,13 @@ function openExcel(): void {
   excelOpen.value = true;
   importOpen.value = false;
   photosOpen.value = false;
-}
-function openPhotos(): void {
-  photosOpen.value = true;
   photoMatchOpen.value = false;
-  excelOpen.value = false;
-  importOpen.value = false;
 }
-function onPhotosIndexed(index: PhotoIndex): void {
-  photoIndex.value = index;
-  photosOpen.value = false;
-  if (!doc.value?.people.length) {
-    say(`Индекс фото: ${index.entries.length}. Сначала откройте карту с карточками.`);
-    return;
-  }
-  photoMatchOpen.value = true;
-}
-function backPhotoMatch(): void {
-  photoMatchOpen.value = false;
-  photosOpen.value = true;
-}
-async function onPhotoMatchApply(plan: PhotoMatchPlan): Promise<void> {
-  if (!doc.value || !photoIndex.value) return;
-  const index = photoIndex.value;
-  let next = doc.value;
-  const assets = { ...next.assets };
-  let ok = 0;
-  let fail = 0;
-  for (const row of plan.rows) {
-    if (!row.photoPath) continue;
-    const entry = entryByPath(index, row.photoPath);
-    if (!entry) {
-      fail += 1;
-      continue;
-    }
-    try {
-      const shot = await processPhoto(entry.blob, undefined, entry.mime, entry.fileName);
-      const assetId = newAssetId();
-      await putAsset({
-        id: assetId,
-        blob: shot.blob,
-        width: shot.width,
-        height: shot.height,
-        createdAt: Date.now(),
-      });
-      const person = next.people.find((p) => p.id === row.personId);
-      if (person?.photo) delete assets[person.photo.assetId];
-      assets[assetId] = {
-        kind: "photo",
-        width: shot.width,
-        height: shot.height,
-        dataUrl: shot.dataUrl,
-      };
-      next = updatePerson(
-        { ...next, assets },
-        row.personId,
-        { photo: { assetId, mode: "photo" }, photoUrl: undefined },
-      );
-      ok += 1;
-    } catch {
-      fail += 1;
-    }
-  }
-  applyDoc(next, "фото из папки/ZIP");
-  photoMatchOpen.value = false;
-  photoError.value = fail ? `Не удалось обработать ${fail} файл(ов)` : null;
-  say(`Фото: применено ${ok}${fail ? `, ошибок ${fail}` : ""}`);
+function openPhotosUi(): void {
+  openPhotos(() => {
+    excelOpen.value = false;
+    importOpen.value = false;
+  });
 }
 function onExcelApply(payload: { doc: PowerMapDoc; issues: ImportIssue[]; diff: ImportDiff }): void {
   replaceDoc(payload.doc);
@@ -195,11 +136,6 @@ async function openSavedDoc(id: string): Promise<void> {
   if (await openDoc(id)) { clearSelection(); issues.value = []; }
 }
 
-function newAssetId(): string {
-  const c = globalThis.crypto;
-  if (c?.randomUUID) return c.randomUUID();
-  return `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
 async function uploadPhoto(file: File): Promise<void> {
   if (!doc.value) return;
   const id = inspectorPeople.value[0]?.id;
@@ -314,7 +250,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :app-version="appVersion" :app-version-title="appVersionTitle"
       :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
-      @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotos"
+      @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
       @download-svg="downloadSvg" @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
