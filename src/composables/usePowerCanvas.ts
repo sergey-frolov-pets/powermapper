@@ -939,6 +939,7 @@ function onPointerUp(e?: PointerEvent): void {
     touchTap = null;
   }
   const labelRoute = labelDrag.value;
+  const labelMoved = Boolean(labelRoute?.moved);
   if (labelRoute) {
     labelDrag.value = null;
     if (labelRoute.moved) {
@@ -949,6 +950,7 @@ function onPointerUp(e?: PointerEvent): void {
     }
   }
   const edgeRoute = edgeDrag.value;
+  const edgeMoved = Boolean(edgeRoute?.moved);
   if (edgeRoute) {
     edgeDrag.value = null;
     if (edgeRoute.moved) {
@@ -972,6 +974,7 @@ function onPointerUp(e?: PointerEvent): void {
     marquee.value = null;
   }
   const drag = dragging.value;
+  const cardMoved = Boolean(drag?.moved);
   if (drag?.moved) {
     const moves = drag.items.map((it) => ({
       id: it.id,
@@ -984,8 +987,17 @@ function onPointerUp(e?: PointerEvent): void {
   if (drag) drag.guides = [];
   dragging.value = null;
   pan.endPan();
-  // Тап по уже выбранному элементу — «открыть свойства». Драг сюда не попадает.
-  if (tap && tap.reopen && !tap.moved && !drag?.moved && e?.type === "pointerup") {
+  // Тап по уже выбранному — свойства. После драга связи/подписи/карточки не открываем
+  // (порог драга 3px меньше tap-slop 8px — иначе инспектор всплывает при микросдвиге).
+  if (
+    tap &&
+    tap.reopen &&
+    !tap.moved &&
+    !cardMoved &&
+    !edgeMoved &&
+    !labelMoved &&
+    e?.type === "pointerup"
+  ) {
     emit("inspect", tap.target);
   }
 }
@@ -1063,6 +1075,11 @@ const panelPos = computed(() => {
 function isDragging(): boolean {
   return Boolean(dragging.value?.moved || edgeDrag.value?.moved || labelDrag.value?.moved);
 }
+
+/** Жест начат (ещё до порога moved): прячем ActionPanel, чтобы не перехватывать драг связи. */
+const gestureActive = computed(() =>
+  Boolean(dragging.value || edgeDrag.value || labelDrag.value || marquee.value),
+);
   return {
     host,
     svg,
@@ -1095,6 +1112,7 @@ function isDragging(): boolean {
     getCamera,
     setPresentationLock,
     isDragging,
+    gestureActive,
     pointerWorld,
     overlayDragOffset,
     onWheel,

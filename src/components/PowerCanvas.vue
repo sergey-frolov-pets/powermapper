@@ -67,7 +67,7 @@ const {
   host, svg, size, pan, locked, toggleLock, scoreLegend, legendAt, selectedCards, selectedEdges, selectedTeams,
   waypointEdges, linkEdges, comms, commsAt, marqueeRect, orderedFrames, orderedCards,
   linking, linkTarget, spaceDown, dragging, panelPos, fit, applyCamera, getCamera, setPresentationLock,
-  isDragging, pointerWorld, overlayDragOffset,
+  isDragging, gestureActive, pointerWorld, overlayDragOffset,
   onWheel, onMiniNavigate, onContextMenu, onCanvasTouchDown, onBackgroundDown, onLinkStart,
   onCardDown, onLegendDown, onCommsDown, onEdgeDown, onFrameDown, onLabelGrab, onWaypointGrab,
   onWaypointRemove, onPointerMove, onPointerUp, onPointerCancel,
@@ -250,7 +250,7 @@ defineExpose({
     </svg>
 
     <ActionPanel
-      v-if="panel && !locked"
+      v-if="panel && !locked && !gestureActive"
       :left="panelPos.left"
       :top="panelPos.top"
       :actions="panel.actions"
