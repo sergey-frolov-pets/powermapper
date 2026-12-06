@@ -20,6 +20,7 @@ import {
 import { inflate, type Rect as ObstacleRect } from "./ortho";
 import { refreshRouteDrawing, separateLinkLanes, type LaneRoute } from "./lanes";
 import { assignPorts, type PortEnds } from "./ports";
+import { shiftAlong } from "./anchor-sticky";
 import { textWidth } from "./text";
 import { measureCard, type CardMeasure, type CardView } from "./card";
 
@@ -861,9 +862,38 @@ export function withUnpinned(doc: PowerMapDoc, id: string): PowerMapDoc {
   return { ...doc, positions };
 }
 
-export function withPinned(doc: PowerMapDoc, id: string, x: number, y: number): PowerMapDoc {
-  return {
-    ...doc,
-    positions: { ...doc.positions, [id]: { x: Math.round(x), y: Math.round(y), pinned: true } },
-  };
+/**
+ * Закрепить карточку. Если передан prev — сдвигаем абсолютный along якорей
+ * на этой карточке, чтобы позиция на грани осталась той же.
+ */
+export function withPinned(
+  doc: PowerMapDoc,
+  id: string,
+  x: number,
+  y: number,
+  prev?: { x: number; y: number },
+): PowerMapDoc {
+  const nx = Math.round(x);
+  const ny = Math.round(y);
+  const dx = prev ? nx - Math.round(prev.x) : 0;
+  const dy = prev ? ny - Math.round(prev.y) : 0;
+  const positions = { ...doc.positions, [id]: { x: nx, y: ny, pinned: true as const } };
+  if (!dx && !dy) return { ...doc, positions };
+  const relations = doc.relations.map((r) => {
+    let next = r;
+    if (r.from === id && r.fromSide && r.fromAlong !== undefined) {
+      next = {
+        ...next,
+        fromAlong: shiftAlong(r.fromSide, r.fromAlong, dx, dy),
+      };
+    }
+    if (r.to === id && r.toSide && r.toAlong !== undefined) {
+      next = {
+        ...next,
+        toAlong: shiftAlong(r.toSide, r.toAlong!, dx, dy),
+      };
+    }
+    return next;
+  });
+  return { ...doc, positions, relations };
 }

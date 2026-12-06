@@ -79,4 +79,30 @@ describe("previewLink", () => {
     expect(r.to.y).toBeGreaterThanOrEqual(toBox.y + my - 0.1);
     expect(r.to.y).toBeLessThanOrEqual(toBox.y + toBox.height - my + 0.1);
   });
+
+  it("явный якорь липнет к грани карточки при сдвиге", () => {
+    const origin = { x: 0, y: 0, width: 180, height: 56 };
+    const moved = { x: 80, y: 0, width: 180, height: 56 };
+    const peer = { x: 400, y: 0, width: 180, height: 56 };
+    const link = {
+      ...base(),
+      relation: {
+        id: "r1",
+        kind: "influence" as const,
+        from: "a",
+        to: "b",
+        fromSide: "right" as const,
+        toSide: "left" as const,
+        fromAlong: 28,
+        toAlong: 28,
+      },
+      from: { x: 180, y: 28 },
+      to: { x: 400, y: 28 },
+    };
+    const r = previewLink(link, moved, peer, origin, peer);
+    expect(r.from.x).toBe(260);
+    expect(r.from.y).toBeCloseTo(28, 5);
+    expect(r.to.x).toBe(400);
+    expect(r.to.y).toBeCloseTo(28, 5);
+  });
 });

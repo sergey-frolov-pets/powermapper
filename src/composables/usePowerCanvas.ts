@@ -57,8 +57,8 @@ export type PowerCanvasProps = {
 export type PowerCanvasEmit = {
   (e: "pick", target: Target | null, additive: boolean): void;
   (e: "marquee", selection: Selection, additive: boolean): void;
-  (e: "move", id: string, x: number, y: number): void;
-  (e: "moveMany", moves: { id: string; x: number; y: number }[]): void;
+  (e: "move", id: string, x: number, y: number, prev?: { x: number; y: number }): void;
+  (e: "moveMany", moves: { id: string; x: number; y: number; prev?: { x: number; y: number } }[]): void;
   (e: "context", target: Target | null, point: Point, screen: { x: number; y: number }): void;
   (e: "link", from: string, to: string): void;
   (e: "inspect", target: Target): void;
@@ -411,11 +411,18 @@ const linkEdges = computed<LinkPath[]>(() => {
       links = props.layout.links.map((link) => {
         const movedFrom = moved.get(link.relation.from);
         const movedTo = moved.get(link.relation.to);
-        if ((!movedFrom && !movedTo) || (movedFrom && movedTo)) return link;
+        if (!movedFrom && !movedTo) return link;
         const fromCard = props.layout.cards.find((c) => c.id === link.relation.from);
         const toCard = props.layout.cards.find((c) => c.id === link.relation.to);
         if (!fromCard || !toCard) return link;
-        return previewLink(link, movedFrom ?? fromCard, movedTo ?? toCard);
+        // Якорь (грань+along на карточке) липнет при драге; оба конца тоже сдвигаем.
+        return previewLink(
+          link,
+          movedFrom ?? fromCard,
+          movedTo ?? toCard,
+          fromCard,
+          toCard,
+        );
       });
     }
   }
@@ -1003,9 +1010,11 @@ function onPointerUp(e?: PointerEvent): void {
       id: it.id,
       x: it.x + drag.offset.x,
       y: it.y + drag.offset.y,
+      prev: { x: it.x, y: it.y },
     }));
-    if (moves.length === 1) emit("move", moves[0].id, moves[0].x, moves[0].y);
-    else emit("moveMany", moves);
+    if (moves.length === 1) {
+      emit("move", moves[0].id, moves[0].x, moves[0].y, moves[0].prev);
+    } else emit("moveMany", moves);
   }
   if (drag) drag.guides = [];
   dragging.value = null;

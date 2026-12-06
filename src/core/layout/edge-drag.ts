@@ -5,6 +5,7 @@
  */
 
 import type { Box } from "./link";
+import { alongFromPoint } from "./anchor-sticky";
 import { edgeUsableRange, portAt, type Side } from "./ports";
 
 export type Pt = { x: number; y: number };
@@ -357,14 +358,16 @@ export function startEdgeDrag(input: {
   /** Явный захват конца (ручка якоря) — не mid-grab. */
   forceEnd?: "from" | "to";
 }): EdgeDragModel {
+  const fromAlong = input.fromAlong ?? alongFromPoint(input.fromSide, input.from);
+  const toAlong = input.toAlong ?? alongFromPoint(input.toSide, input.to);
   if (input.existingViaIndex !== undefined) {
     return {
       phase: "via",
       end: "from",
       fromSide: input.fromSide,
       toSide: input.toSide,
-      fromAlong: input.fromAlong,
-      toAlong: input.toAlong,
+      fromAlong,
+      toAlong,
       via: input.via.map((p) => ({ ...p })),
       viaIndex: input.existingViaIndex,
       straight: input.straight,
@@ -376,8 +379,8 @@ export function startEdgeDrag(input: {
       end: input.forceEnd,
       fromSide: input.fromSide,
       toSide: input.toSide,
-      fromAlong: input.fromAlong,
-      toAlong: input.toAlong,
+      fromAlong,
+      toAlong,
       via: input.via.map((p) => ({ ...p })),
       viaIndex: 0,
       straight: input.straight,
@@ -405,8 +408,8 @@ export function startEdgeDrag(input: {
         end: dFrom <= dTo ? "from" : "to",
         fromSide: input.fromSide,
         toSide: input.toSide,
-        fromAlong: input.fromAlong,
-        toAlong: input.toAlong,
+        fromAlong,
+        toAlong,
         via,
         viaIndex: slot,
         straight: input.straight,
@@ -418,8 +421,8 @@ export function startEdgeDrag(input: {
     end: dFrom <= dTo ? "from" : "to",
     fromSide: input.fromSide,
     toSide: input.toSide,
-    fromAlong: input.fromAlong,
-    toAlong: input.toAlong,
+    fromAlong,
+    toAlong,
     via: input.via.map((p) => ({ ...p })),
     viaIndex: 0,
     straight: input.straight,
@@ -452,6 +455,8 @@ export function stepEdgeDrag(
     if (inserted) return inserted;
   }
 
+  // Двигаем только схваченный конец: якорь = грань + along на этой карточке.
+  // Второй конец не трогаем — иначе «конкретный» якорь на другой карточке срывается.
   if (next.end === "from") {
     const hit = pickAnchorOnPerimeter(
       cards.from,
@@ -464,10 +469,6 @@ export function stepEdgeDrag(
     );
     next.fromSide = hit.side;
     next.fromAlong = hit.along;
-    if (next.straight) {
-      const allowed = allowedSidesForStraight(cards.to, cards.from, next.fromSide);
-      if (!allowed.includes(next.toSide) && allowed.length) next.toSide = allowed[0];
-    }
   } else {
     const hit = pickAnchorOnPerimeter(
       cards.to,
@@ -480,10 +481,6 @@ export function stepEdgeDrag(
     );
     next.toSide = hit.side;
     next.toAlong = hit.along;
-    if (next.straight) {
-      const allowed = allowedSidesForStraight(cards.from, cards.to, next.toSide);
-      if (!allowed.includes(next.fromSide) && allowed.length) next.fromSide = allowed[0];
-    }
   }
 
   return next;

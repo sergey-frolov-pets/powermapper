@@ -39,8 +39,8 @@ const hostAriaLabel = computed(() => canvasAriaLabel(props.doc));
 const emit = defineEmits<{
   pick: [target: import("@/core/selection").Target | null, additive: boolean];
   marquee: [selection: Selection, additive: boolean];
-  move: [id: string, x: number, y: number];
-  moveMany: [moves: { id: string; x: number; y: number }[]];
+  move: [id: string, x: number, y: number, prev?: { x: number; y: number }];
+  moveMany: [moves: { id: string; x: number; y: number; prev?: { x: number; y: number } }[]];
   context: [
     target: import("@/core/selection").Target | null,
     point: { x: number; y: number },

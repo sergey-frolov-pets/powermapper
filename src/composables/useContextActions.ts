@@ -234,7 +234,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     if (next !== deps.doc.value) deps.applyDoc(next, "правка связи");
   }
 
-  function onMove(id: string, x: number, y: number): void {
+  function onMove(id: string, x: number, y: number, prev?: { x: number; y: number }): void {
     if (!deps.doc.value) return;
     const doc = deps.doc.value;
     if (id === LEGEND_DRAG_ID) {
@@ -251,10 +251,10 @@ export function useContextActions(deps: ContextActionsDeps) {
       );
       return;
     }
-    deps.applyDoc(withPinned(doc, id, x, y), "перемещение карточки");
+    deps.applyDoc(withPinned(doc, id, x, y, prev), "перемещение карточки");
   }
 
-  function onMoveMany(moves: { id: string; x: number; y: number }[]): void {
+  function onMoveMany(moves: { id: string; x: number; y: number; prev?: { x: number; y: number } }[]): void {
     if (!deps.doc.value) return;
     let next = deps.doc.value;
     for (const m of moves) {
@@ -266,7 +266,7 @@ export function useContextActions(deps: ContextActionsDeps) {
         next = { ...next, commsAt: { x: Math.round(m.x), y: Math.round(m.y) } };
         continue;
       }
-      next = withPinned(next, m.id, m.x, m.y);
+      next = withPinned(next, m.id, m.x, m.y, m.prev);
     }
     deps.applyDoc(next, `перемещение команды (${moves.length})`);
   }
