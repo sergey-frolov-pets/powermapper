@@ -708,7 +708,7 @@ function onEdgeDown(e: PointerEvent, id: string): void {
   beginEdgeDrag(e, id);
 }
 
-/** Начать драг связи: сначала якорь, via — только после ухода от хорды (не для прямой). */
+/** Начать драг связи: якорь у конца; середина/увод от хорды — via (не для прямой). */
 function beginEdgeDrag(e: PointerEvent, id: string, index?: number): void {
   const relation = props.doc.relations.find((r) => r.id === id);
   if (!relation) return;

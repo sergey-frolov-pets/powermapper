@@ -1,7 +1,7 @@
 /**
- * Логика перетаскивания связи: сначала якорь/грань, потом узел via.
- * Якорь едет непрерывно по периметру карточки; грань меняется на углу,
- * если сектор видимости (для прямой) это позволяет.
+ * Логика перетаскивания связи: якорь по периметру или изгиб (via).
+ * Хват середины / увод от хорды — вставка via, чтобы кривая выгибалась
+ * за указателем (в т.ч. в обратную сторону). Прямая via не получает.
  */
 
 import type { Box } from "./link";
@@ -30,6 +30,14 @@ export interface EdgeDragModel {
   /** Явная прямая: via не добавляем, тип не меняем. */
   straight: boolean;
 }
+
+/** Порог: далеко от карточек/хорды → вставляем via. */
+const VIA_INSERT_GAP = 28;
+/** Пока указатель у схваченной карточки — только якорь (обход углов). */
+const ANCHOR_BAND = 48;
+/** Хват «середины»: конец дальше этого и ближе к хорде — сразу via. */
+const MID_GRAB_END = 36;
+const MID_GRAB_BIAS = 12;
 
 const SIDES: Side[] = ["top", "right", "bottom", "left"];
 
@@ -211,8 +219,65 @@ export function pickSideForDrag(
   return pickAnchorOnPerimeter(box, peer, peerSide, pointer, straight, current).side;
 }
 
+function distToBox(box: Box, p: Pt): number {
+  const cx = clamp(p.x, box.x, box.x + box.width);
+  const cy = clamp(p.y, box.y, box.y + box.height);
+  return Math.hypot(p.x - cx, p.y - cy);
+}
+
+function distToSegment(a: Pt, b: Pt, p: Pt): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0, 1);
+  return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+}
+
+function bestViaSlot(chain: readonly Pt[], pointer: Pt): number {
+  let slot = Math.max(0, chain.length - 1);
+  let best = Infinity;
+  for (let i = 0; i < chain.length - 1; i += 1) {
+    const d = distToSegment(chain[i], chain[i + 1], pointer);
+    if (d < best) {
+      best = d;
+      slot = i;
+    }
+  }
+  return slot;
+}
+
+function portPoint(box: Box, side: Side, along?: number): Pt {
+  const range = edgeUsableRange(box, side);
+  const at = along ?? (range.lo + range.hi) / 2;
+  return portAt(box, side, clamp(at, range.lo, range.hi)).point;
+}
+
+/** Вставка via при уводе от хорды и обеих карточек (не для прямой). */
+function tryInsertVia(
+  model: EdgeDragModel,
+  cards: EdgeDragCards,
+  pointer: Pt,
+): EdgeDragModel | null {
+  if (model.straight) return null;
+  const fromPort = portPoint(cards.from, model.fromSide, model.fromAlong);
+  const toPort = portPoint(cards.to, model.toSide, model.toAlong);
+  const awayCards =
+    distToBox(cards.from, pointer) > VIA_INSERT_GAP && distToBox(cards.to, pointer) > VIA_INSERT_GAP;
+  const awayChord = distToSegment(fromPort, toPort, pointer) > VIA_INSERT_GAP;
+  if (!awayCards || !awayChord) return null;
+  const via = model.via.map((p) => ({ ...p }));
+  const slot = bestViaSlot([fromPort, ...via, toPort], pointer);
+  via.splice(slot, 0, { x: Math.round(pointer.x), y: Math.round(pointer.y) });
+  return {
+    ...model,
+    phase: "via",
+    via,
+    viaIndex: slot,
+  };
+}
+
 /**
- * Старт драга: фаза якоря, via ещё не вставляем (кроме уже существующих узлов).
+ * Старт драга: якорь у конца; середина кривой/ломаной — сразу via.
  */
 export function startEdgeDrag(input: {
   pointer: Pt;
@@ -242,6 +307,31 @@ export function startEdgeDrag(input: {
   }
   const dFrom = Math.hypot(input.pointer.x - input.from.x, input.pointer.y - input.from.y);
   const dTo = Math.hypot(input.pointer.x - input.to.x, input.pointer.y - input.to.y);
+  const nearEnd = Math.min(dFrom, dTo);
+  // Середина непрямой: сразу via, якоря не трогаем — иначе дуга не выгнется обратно.
+  if (!input.straight && nearEnd > MID_GRAB_END) {
+    const chain = [input.from, ...input.via, input.to];
+    const chordDist = distToSegment(input.from, input.to, input.pointer);
+    if (chordDist < nearEnd - MID_GRAB_BIAS) {
+      const via = input.via.map((p) => ({ ...p }));
+      const slot = bestViaSlot(chain, input.pointer);
+      via.splice(slot, 0, {
+        x: Math.round(input.pointer.x),
+        y: Math.round(input.pointer.y),
+      });
+      return {
+        phase: "via",
+        end: dFrom <= dTo ? "from" : "to",
+        fromSide: input.fromSide,
+        toSide: input.toSide,
+        fromAlong: input.fromAlong,
+        toAlong: input.toAlong,
+        via,
+        viaIndex: slot,
+        straight: input.straight,
+      };
+    }
+  }
   return {
     phase: "anchor",
     end: dFrom <= dTo ? "from" : "to",
@@ -256,8 +346,7 @@ export function startEdgeDrag(input: {
 }
 
 /**
- * Шаг драга: якорь непрерывно по периметру или существующий via.
- * Тянем только схваченный конец. Новые via — только кнопкой.
+ * Шаг драга: via следует за указателем; иначе якорь, при уводе от хорды — via.
  */
 export function stepEdgeDrag(
   model: EdgeDragModel,
@@ -272,6 +361,13 @@ export function stepEdgeDrag(
   if (next.phase === "via") {
     next.via[next.viaIndex] = { x: Math.round(pointer.x), y: Math.round(pointer.y) };
     return next;
+  }
+
+  // У схваченной карточки — якорь (обход углов). Дальше от неё — via без дёрганья граней.
+  const active = next.end === "from" ? cards.from : cards.to;
+  if (distToBox(active, pointer) > ANCHOR_BAND) {
+    const inserted = tryInsertVia(next, cards, pointer);
+    if (inserted) return inserted;
   }
 
   if (next.end === "from") {
