@@ -418,6 +418,15 @@
   border-radius: var(--ui-r-md);
   box-shadow: var(--ui-shadow-1);
 }
+.canvas-wrap.is-fullscreen {
+  border-radius: 0;
+  border: none;
+  background: var(--pm-bg, var(--ui-surface));
+}
+.stage.is-presenting .selection-bar,
+.stage.is-presenting .confirm-bar {
+  display: none;
+}
 
 /* --- Плашки поверх холста --- */
 .selection-bar,

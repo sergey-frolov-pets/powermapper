@@ -9,6 +9,8 @@ import { useEditorSelection } from "@/composables/useEditorSelection";
 import { useContextActions } from "@/composables/useContextActions";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { usePhotoImport } from "@/composables/usePhotoImport";
+import { usePresentationMode } from "@/composables/usePresentationMode";
+import { usePresentationExport } from "@/composables/usePresentationExport";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout } from "@/core/layout";
@@ -69,6 +71,14 @@ const {
   photosOpen, photoMatchOpen, photoIndex, photoError,
   openPhotos, onPhotosIndexed, backPhotoMatch, onPhotoMatchApply, newAssetId,
 } = photos;
+const present = usePresentationMode({
+  doc, layout, applyDoc, say,
+  getTarget: () => stageRef.value,
+});
+const presentExport = usePresentationExport({
+  doc, layout, themeTokens, cardView, say,
+  viewSize: () => stageRef.value?.viewSize() ?? { w: 0, h: 0 },
+});
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
 watch(doc, async (next) => {
@@ -208,12 +218,17 @@ shortcuts.register({
     if (excelOpen.value) { excelOpen.value = false; return; }
     if (photoMatchOpen.value) { photoMatchOpen.value = false; return; }
     if (photosOpen.value) { photosOpen.value = false; return; }
+    if (present.open.value) { present.stop(); return; }
     if (pendingDelete.value) { pendingDelete.value = null; return; }
     setSelection(emptySelection());
   },
 });
+present.bindShortcuts((item) => shortcuts.register(item));
 
-function onKeyDown(e: KeyboardEvent): void { shortcuts.handle(e); }
+function onKeyDown(e: KeyboardEvent): void {
+  if (present.handlePlayerKey(e)) return;
+  shortcuts.handle(e);
+}
 onMounted(() => window.addEventListener("keydown", onKeyDown));
 onBeforeUnmount(() => window.removeEventListener("keydown", onKeyDown));
 onScopeDispose(() => { if (validateTimer) clearTimeout(validateTimer); });
@@ -251,7 +266,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
-      @download-svg="downloadSvg" @undo="undo" @redo="redo"
+      @download-svg="downloadSvg" @present="present.start(); drawerOpen = false" @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
@@ -265,6 +280,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :inspect-target="inspectTarget" :panel-open="panelOpen" :inspector-people="inspectorPeople"
       :inspector-relation="inspectorRelation" :inspector-at="inspectorAt" :inspector-waypoint="inspectorWaypoint"
       :photo-error="photoError" :pending-delete="pendingDelete"
+      :present-open="present.open.value" :present-playing="present.playback.playing.value" :present-index="present.playback.viewpointIndex.value" :present-total="present.track.value?.viewpoints.length ?? 0" :present-note="present.currentNote.value" :present-track="present.track.value"
       @panel-action="onPanelAction" @spot-menu="onSpotMenu" @move="onMove" @move-many="onMoveMany"
       @expand-team="expandTeam" @pick="onCanvasPick" @inspect="onCanvasInspect" @marquee="onMarquee"
       @context="onContext" @link="(from, to) => addLink(from, to, 'influence')" @route="onRoute"
@@ -278,6 +294,15 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @delete-relations="deleteRelationsOnly" @ask-delete="askDelete" @duplicate="duplicateSelection"
       @unpin="unpin" @add-relation="addLink" @photo-upload="uploadPhoto" @photo-reset="resetPhoto"
       @close-inspector="closeInspector"
+      @present-play="present.playback.togglePlay()" @present-stop="present.stop()"
+      @present-prev="present.playback.step(-1)" @present-next="present.playback.step(1)"
+      @present-regenerate="present.regenerate()"
+      @present-export-gif="presentExport.exportGif()" @present-export-html="presentExport.exportHtml()"
+      @present-select="present.playback.goToViewpoint($event)"
+      @present-dwell="present.setDwell" @present-transition="present.setTransitionSeconds"
+      @present-path="present.setPath" @present-note-edit="present.setNote"
+      @present-capture="present.capture()" @present-update-frame="present.updateFrameFromView()"
+      @present-remove="present.removeCurrent()" @present-move="present.moveCurrent"
     />
 
     <AppDialogs

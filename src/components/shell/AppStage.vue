@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
+import PresentationBar from "@/components/PresentationBar.vue";
+import PresentationEditor from "@/components/PresentationEditor.vue";
 import InspectorPanel from "@/components/InspectorPanel.vue";
+import { usePresentationFullscreen } from "@/composables/usePresentationFullscreen";
 import type { PanelSpec } from "@/core/edit/panel";
 import type { CardView } from "@/core/layout";
 import type { LayoutResult } from "@/core/layout";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
+import type { PresentationPathKind, PresentationTrack } from "@/core/present";
 import {
   describeSelection,
   isSelectionEmpty,
@@ -13,7 +17,7 @@ import {
   type Target,
 } from "@/core/selection";
 
-defineProps<{
+const props = defineProps<{
   doc: PowerMapDoc | null;
   layout: LayoutResult | null;
   cardView: CardView;
@@ -30,6 +34,12 @@ defineProps<{
   inspectorWaypoint: number | null;
   photoError: string | null;
   pendingDelete: { cards: string[]; edges: string[] } | null;
+  presentOpen?: boolean;
+  presentPlaying?: boolean;
+  presentIndex?: number;
+  presentTotal?: number;
+  presentNote?: string;
+  presentTrack?: PresentationTrack | null;
 }>();
 
 const emit = defineEmits<{
@@ -66,22 +76,54 @@ const emit = defineEmits<{
   photoUpload: [file: File];
   photoReset: [];
   closeInspector: [];
+  presentPlay: [];
+  presentStop: [];
+  presentPrev: [];
+  presentNext: [];
+  presentRegenerate: [];
+  presentExportGif: [];
+  presentExportHtml: [];
+  presentSelect: [index: number];
+  presentDwell: [viewpointId: string, seconds: number];
+  presentTransition: [transitionId: string, seconds: number];
+  presentPath: [transitionId: string, kind: PresentationPathKind];
+  presentNoteEdit: [viewpointId: string, text: string];
+  presentCapture: [];
+  presentUpdateFrame: [];
+  presentRemove: [];
+  presentMove: [direction: -1 | 1];
 }>();
 
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
 const inspectorRef = ref<InstanceType<typeof InspectorPanel> | null>(null);
+const canvasWrapRef = ref<HTMLElement | null>(null);
+const fullscreen = usePresentationFullscreen(canvasWrapRef);
+
+watch(
+  () => props.presentOpen,
+  (open) => {
+    if (!open && fullscreen.active.value) void fullscreen.exit();
+  },
+);
 
 defineExpose({
   fit: () => canvasRef.value?.fit(),
   isDragging: () => Boolean(canvasRef.value?.isDragging()),
   pointerWorld: () => canvasRef.value?.pointerWorld?.() ?? null,
   focusPersonId: () => inspectorRef.value?.focusId(),
+  applyCamera: (tx: number, ty: number, scale: number) => canvasRef.value?.applyCamera(tx, ty, scale),
+  getCamera: () => canvasRef.value?.getCamera() ?? { tx: 0, ty: 0, scale: 1, w: 0, h: 0 },
+  setPresentationLock: (on: boolean) => canvasRef.value?.setPresentationLock(on),
+  viewSize: () => canvasRef.value?.viewSize() ?? { w: 0, h: 0 },
+  enterFullscreen: () => fullscreen.enter(),
+  exitFullscreen: () => fullscreen.exit(),
+  toggleFullscreen: () => fullscreen.toggle(),
 });
 </script>
 
 <template>
-  <section class="stage">
-    <div class="canvas-wrap">
+  <section class="stage" :class="{ 'is-presenting': presentOpen }">
+    <div ref="canvasWrapRef" class="canvas-wrap" :class="{ 'is-fullscreen': fullscreen.active.value }">
       <PowerCanvas
         v-if="doc && layout"
         ref="canvasRef"
@@ -106,6 +148,22 @@ defineExpose({
         @waypoint-remove="(id, i) => emit('waypointRemove', id, i)"
       />
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+      <PresentationBar
+        v-if="presentOpen"
+        :playing="Boolean(presentPlaying)"
+        :index="presentIndex ?? 0"
+        :total="presentTotal ?? 0"
+        :note="presentNote"
+        :fullscreen="fullscreen.active.value"
+        @play="emit('presentPlay')"
+        @stop="emit('presentStop')"
+        @prev="emit('presentPrev')"
+        @next="emit('presentNext')"
+        @regenerate="emit('presentRegenerate')"
+        @fullscreen="fullscreen.toggle()"
+        @export-gif="emit('presentExportGif')"
+        @export-html="emit('presentExportHtml')"
+      />
       <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
         <span>{{ describeSelection(selection) }}</span>
         <button v-if="inspectTarget" type="button" :class="{ primary: coarsePointer }" @click="emit('openInspector')">
@@ -132,8 +190,23 @@ defineExpose({
       </div>
     </div>
 
+    <PresentationEditor
+      v-if="presentOpen && !fullscreen.active.value"
+      :track="presentTrack ?? null"
+      :index="presentIndex ?? 0"
+      @select="emit('presentSelect', $event)"
+      @dwell="(id, s) => emit('presentDwell', id, s)"
+      @transition-ms="(id, s) => emit('presentTransition', id, s)"
+      @path="(id, kind) => emit('presentPath', id, kind)"
+      @note="(id, text) => emit('presentNoteEdit', id, text)"
+      @capture="emit('presentCapture')"
+      @update-frame="emit('presentUpdateFrame')"
+      @remove="emit('presentRemove')"
+      @move="emit('presentMove', $event)"
+    />
+
     <InspectorPanel
-      v-if="doc && panelOpen && (inspectorPeople.length || inspectorRelation)"
+      v-else-if="doc && panelOpen && (inspectorPeople.length || inspectorRelation)"
       ref="inspectorRef"
       :doc="doc"
       :people="inspectorPeople"

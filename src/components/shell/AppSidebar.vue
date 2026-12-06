@@ -33,6 +33,7 @@ const emit = defineEmits<{
   openExcel: [];
   openPhotos: [];
   downloadSvg: [];
+  present: [];
   undo: [];
   redo: [];
   "update:theme": [name: ThemeName];
@@ -77,6 +78,7 @@ const emit = defineEmits<{
           <button type="button" class="btn" data-testid="open-excel" @click="emit('openExcel')">Excel</button>
           <button type="button" class="btn" data-testid="open-photos" @click="emit('openPhotos')">Фото</button>
           <button type="button" class="btn" :disabled="!doc" @click="emit('downloadSvg')">SVG</button>
+          <button type="button" class="btn" data-testid="open-present" :disabled="!doc" @click="emit('present')">Презентация</button>
         </div>
       </div>
       <div v-if="doc" class="actions-history" role="group" aria-label="История">
