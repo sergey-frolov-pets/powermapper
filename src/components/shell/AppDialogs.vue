@@ -6,12 +6,14 @@ import ImportDialog from "@/components/ImportDialog.vue";
 import StripBuilder from "@/components/StripBuilder.vue";
 import ExcelImportDialog from "@/components/ExcelImportDialog.vue";
 import PhotoIndexDialog from "@/components/PhotoIndexDialog.vue";
+import PhotoMatchDialog from "@/components/PhotoMatchDialog.vue";
 import type { MenuItem } from "@/components/context-menu";
 import type { ImportGroupOption } from "@/core/edit/panel";
 import type { PowerMapDoc } from "@/core/model/doc";
 import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
 import type { PhotoIndex } from "@/core/photo/index-files";
+import type { PhotoMatchPlan } from "@/core/photo/match";
 
 defineProps<{
   ctxMenu: { x: number; y: number; target: unknown; point: { x: number; y: number }; spot?: boolean } | null;
@@ -27,6 +29,8 @@ defineProps<{
   stripBuilderOpen: boolean;
   excelOpen: boolean;
   photosOpen: boolean;
+  photoMatchOpen: boolean;
+  photoIndex: PhotoIndex | null;
 }>();
 
 const emit = defineEmits<{
@@ -49,6 +53,9 @@ const emit = defineEmits<{
   excelApply: [payload: { doc: PowerMapDoc; issues: ImportIssue[]; diff: ImportDiff }];
   closePhotos: [];
   photosIndexed: [index: PhotoIndex];
+  closePhotoMatch: [];
+  backPhotoMatch: [];
+  photoMatchApply: [plan: PhotoMatchPlan];
 }>();
 </script>
 
@@ -127,6 +134,15 @@ const emit = defineEmits<{
     :open="photosOpen"
     @close="emit('closePhotos')"
     @indexed="emit('photosIndexed', $event)"
+  />
+
+  <PhotoMatchDialog
+    :open="photoMatchOpen"
+    :index="photoIndex"
+    :people="doc?.people ?? []"
+    @close="emit('closePhotoMatch')"
+    @back="emit('backPhotoMatch')"
+    @apply="emit('photoMatchApply', $event)"
   />
 
   <details v-if="doc" class="source">

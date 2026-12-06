@@ -19,15 +19,15 @@ export interface ProcessedPhoto {
   height: number;
 }
 
-async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
+async function loadBitmap(source: Blob): Promise<ImageBitmap | HTMLImageElement> {
   if (typeof createImageBitmap === "function") {
     try {
-      return await createImageBitmap(file, { imageOrientation: "from-image" });
+      return await createImageBitmap(source, { imageOrientation: "from-image" });
     } catch {
       // Safari старых версий не знает опцию — падаем на обычный <img>.
     }
   }
-  const url = URL.createObjectURL(file);
+  const url = URL.createObjectURL(source);
   try {
     const img = new Image();
     img.decoding = "async";
@@ -45,8 +45,16 @@ function sizeOf(source: ImageBitmap | HTMLImageElement): { width: number; height
     : { width: source.width, height: source.height };
 }
 
-export async function processPhoto(file: File, max = PHOTO_MAX_PX): Promise<ProcessedPhoto> {
-  if (!file.type.startsWith("image/")) throw new Error("Это не изображение");
+/** File или Blob из ZIP/папки (BL-105/106). */
+export async function processPhoto(
+  file: Blob,
+  max = PHOTO_MAX_PX,
+  mimeHint?: string,
+): Promise<ProcessedPhoto> {
+  const type = file.type || mimeHint || "";
+  if (type && !type.startsWith("image/") && type !== "application/octet-stream") {
+    throw new Error("Это не изображение");
+  }
   if (file.size > PHOTO_MAX_BYTES) throw new Error("Файл больше 8 МБ — выберите снимок поменьше");
 
   const bitmap = await loadBitmap(file);

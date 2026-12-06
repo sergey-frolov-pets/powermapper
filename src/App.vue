@@ -21,6 +21,7 @@ import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
 import type { PowerMapDoc } from "@/core/model/doc";
 import type { PhotoIndex } from "@/core/photo/index-files";
+import { entryByPath, type PhotoMatchPlan } from "@/core/photo/match";
 import { SAMPLE_TEAMS } from "@/samples";
 
 const appVersion = __APP_VERSION__;
@@ -65,6 +66,7 @@ const importText = ref(SAMPLE_TEAMS);
 const stripBuilderOpen = ref(false);
 const excelOpen = ref(false);
 const photosOpen = ref(false);
+const photoMatchOpen = ref(false);
 const photoIndex = ref<PhotoIndex | null>(null);
 const photoError = ref<string | null>(null);
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
@@ -101,14 +103,69 @@ function openExcel(): void {
 }
 function openPhotos(): void {
   photosOpen.value = true;
+  photoMatchOpen.value = false;
   excelOpen.value = false;
   importOpen.value = false;
 }
 function onPhotosIndexed(index: PhotoIndex): void {
   photoIndex.value = index;
   photosOpen.value = false;
-  // BL-106: ручное сопоставление. Пока сохраняем индекс и сообщаем готовность.
-  say(`Индекс фото: ${index.entries.length} из «${index.label}». Сопоставление — BL-106.`);
+  if (!doc.value?.people.length) {
+    say(`Индекс фото: ${index.entries.length}. Сначала откройте карту с карточками.`);
+    return;
+  }
+  photoMatchOpen.value = true;
+}
+function backPhotoMatch(): void {
+  photoMatchOpen.value = false;
+  photosOpen.value = true;
+}
+async function onPhotoMatchApply(plan: PhotoMatchPlan): Promise<void> {
+  if (!doc.value || !photoIndex.value) return;
+  const index = photoIndex.value;
+  let next = doc.value;
+  const assets = { ...next.assets };
+  let ok = 0;
+  let fail = 0;
+  for (const row of plan.rows) {
+    if (!row.photoPath) continue;
+    const entry = entryByPath(index, row.photoPath);
+    if (!entry) {
+      fail += 1;
+      continue;
+    }
+    try {
+      const shot = await processPhoto(entry.blob, undefined, entry.mime);
+      const assetId = newAssetId();
+      await putAsset({
+        id: assetId,
+        blob: shot.blob,
+        width: shot.width,
+        height: shot.height,
+        createdAt: Date.now(),
+      });
+      const person = next.people.find((p) => p.id === row.personId);
+      if (person?.photo) delete assets[person.photo.assetId];
+      assets[assetId] = {
+        kind: "photo",
+        width: shot.width,
+        height: shot.height,
+        dataUrl: shot.dataUrl,
+      };
+      next = updatePerson(
+        { ...next, assets },
+        row.personId,
+        { photo: { assetId, mode: "photo" }, photoUrl: undefined },
+      );
+      ok += 1;
+    } catch {
+      fail += 1;
+    }
+  }
+  applyDoc(next, "фото из папки/ZIP");
+  photoMatchOpen.value = false;
+  photoError.value = fail ? `Не удалось обработать ${fail} файл(ов)` : null;
+  say(`Фото: применено ${ok}${fail ? `, ошибок ${fail}` : ""}`);
 }
 function onExcelApply(payload: { doc: PowerMapDoc; issues: ImportIssue[]; diff: ImportDiff }): void {
   replaceDoc(payload.doc);
@@ -213,6 +270,7 @@ shortcuts.register({
     if (drawerOpen.value) { drawerOpen.value = false; return; }
     if (importOpen.value) { importOpen.value = false; return; }
     if (excelOpen.value) { excelOpen.value = false; return; }
+    if (photoMatchOpen.value) { photoMatchOpen.value = false; return; }
     if (photosOpen.value) { photosOpen.value = false; return; }
     if (pendingDelete.value) { pendingDelete.value = null; return; }
     setSelection(emptySelection());
@@ -290,6 +348,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :ctx-menu="ctxMenu" :ctx-items="ctxItems" :team-dialog="teamDialog" :team-delete="teamDelete"
       :pending-groups="pendingGroups" :doc="doc" :import-open="importOpen" :import-text="importText"
       :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen" :excel-open="excelOpen" :photos-open="photosOpen"
+      :photo-match-open="photoMatchOpen" :photo-index="photoIndex"
       @ctx-pick="onCtxPick" @close-ctx="ctxMenu = null" @group-file="onGroupFile"
       @set-group-file="setGroupFile" @save-team="saveTeam" @close-team="teamDialog = null"
       @confirm-groups="insertGroups" @close-groups="pendingGroups = null" @delete-group="deleteGroup"
@@ -298,6 +357,8 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @close-strip-builder="stripBuilderOpen = false"
       @close-excel="excelOpen = false" @excel-apply="onExcelApply"
       @close-photos="photosOpen = false" @photos-indexed="onPhotosIndexed"
+      @close-photo-match="photoMatchOpen = false" @back-photo-match="backPhotoMatch"
+      @photo-match-apply="onPhotoMatchApply"
     />
   </main>
 </template>
