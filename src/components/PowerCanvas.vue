@@ -9,6 +9,8 @@ import EdgeWaypoints from "./canvas/EdgeWaypoints.vue";
 import CanvasLegend from "./canvas/CanvasLegend.vue";
 import MiniMap from "./canvas/MiniMap.vue";
 import CommsTable from "./canvas/CommsTable.vue";
+import ActionPanel from "./ActionPanel.vue";
+import type { PanelSpec } from "@/core/edit/panel";
 import { usePanZoom } from "@/composables/usePanZoom";
 import { buildComms, COMMS_GAP } from "@/core/render/comms";
 import {
@@ -39,6 +41,8 @@ const props = defineProps<{
   selection?: Selection;
   /** Выделенный узел связи: подсвечиваем точку и держим её активной в панели. */
   picked?: { edge: string; index: number } | null;
+  /** Всплывающие кнопки у карточки или группы. */
+  panel?: PanelSpec | null;
 }>();
 const emit = defineEmits<{
   pick: [target: Target | null, additive: boolean];
@@ -49,8 +53,6 @@ const emit = defineEmits<{
   moveMany: [moves: { id: string; x: number; y: number }[]];
   /** Правый клик: что под курсором и где именно (мировые координаты). */
   context: [target: Target | null, point: Point, screen: { x: number; y: number }];
-  /** Двойной клик по пустому месту — сюда просится новая карточка (внутри рамки — в эту команду). */
-  spot: [point: Point, team?: string];
   /** Протянули связь от одной карточки к другой. */
   link: [from: string, to: string];
   /** Повторный тап по уже выбранному элементу — открыть свойства (тач). */
@@ -61,6 +63,10 @@ const emit = defineEmits<{
   waypoint: [id: string, index: number];
   /** Удалить узел (двойной клик по точке или кнопка в панели). */
   waypointRemove: [id: string, index: number];
+  /** Нажата кнопка всплывающей панели. */
+  panelAction: [id: string];
+  /** Тап по пустому месту: тут просят меню создания. */
+  spotMenu: [point: Point, screen: { x: number; y: number }];
 }>();
 
 /** Драг изгиба связи: тянем линию или уже существующую опорную точку. */
@@ -135,6 +141,12 @@ function isOnlySelected(target: Target): boolean {
 /** Тач и перо ведут себя одинаково: палец может тапнуть или потащить. */
 function isDirectPointer(e: PointerEvent): boolean {
   return e.pointerType === "touch" || e.pointerType === "pen";
+}
+
+/** Последняя точка под курсором в мировых координатах — для вставки по Ctrl+V. */
+const lastPointer = ref<Point | null>(null);
+function pointerWorld(): Point | null {
+  return lastPointer.value ? { ...lastPointer.value } : null;
 }
 
 const dragging = ref<DragState | null>(null);
@@ -260,15 +272,6 @@ function clientToWorld(e: { clientX: number; clientY: number }): Point {
 function onContextMenu(e: MouseEvent): void {
   const point = clientToWorld(e);
   emit("context", hitTest(hitContext.value, point), point, { x: e.clientX, y: e.clientY });
-}
-
-function onDoubleClick(e: MouseEvent): void {
-  // Замок: двойной клик не создаёт карточку — холст только смотрят.
-  if (locked.value) return;
-  const point = clientToWorld(e);
-  const target = hitTest(hitContext.value, point);
-  if (target?.kind === "card") return;
-  emit("spot", point, target?.kind === "team" ? target.id : undefined);
 }
 
 function isAdditive(e: PointerEvent): boolean {
@@ -652,6 +655,7 @@ function onFrameDown(e: PointerEvent, id: string): void {
 }
 
 function onPointerMove(e: PointerEvent): void {
+  lastPointer.value = clientToWorld(e);
   if (linking.value) {
     updateLink(clientToWorld(e));
     return;
@@ -741,7 +745,15 @@ function onPointerUp(e?: PointerEvent): void {
     touchPoints.delete(e.pointerId);
     if (touchPoints.size < 2) pinch = null;
     // Тап по фону одним пальцем снимает выделение; сдвиг — панорама, без клика.
-    if (!pinch && touchTap && touchTap.active) emit("pick", null, false);
+    if (!pinch && touchTap && touchTap.active) {
+      emit("pick", null, false);
+      if (!locked.value) {
+        emit("spotMenu", clientToWorld({ clientX: touchTap.x, clientY: touchTap.y }), {
+          x: touchTap.x,
+          y: touchTap.y,
+        });
+      }
+    }
     touchTap = null;
   }
   const edgeRoute = edgeDrag.value;
@@ -752,8 +764,12 @@ function onPointerUp(e?: PointerEvent): void {
   if (marquee.value) {
     const rect = normalizeRect(marquee.value.from, marquee.value.current);
     const tiny = rect.width < 4 && rect.height < 4;
-    if (tiny) emit("pick", null, false);
-    else emit("marquee", targetsInRect(hitContext.value, rect), marquee.value.additive);
+    if (tiny) {
+      emit("pick", null, false);
+      if (!locked.value) {
+        emit("spotMenu", marquee.value.from, { x: e?.clientX ?? 0, y: e?.clientY ?? 0 });
+      }
+    } else emit("marquee", targetsInRect(hitContext.value, rect), marquee.value.additive);
     marquee.value = null;
   }
   const drag = dragging.value;
@@ -806,12 +822,24 @@ function fit(): void {
   );
 }
 
+/** Экранное положение панели: мировая точка привязки через текущий зум и сдвиг. */
+const panelPos = computed(() => {
+  const at = props.panel?.at;
+  if (!at) return { left: -999, top: -999 };
+  const x = at.x * pan.scale.value + pan.tx.value;
+  const y = at.y * pan.scale.value + pan.ty.value;
+  return {
+    left: Math.min(Math.max(8, x + 14), Math.max(8, size.value.w - 54)),
+    top: Math.min(Math.max(8, y), Math.max(8, size.value.h - 80)),
+  };
+});
+
 /** Идёт ли перетаскивание: родитель по Esc не сбрасывает выделение, пока тянем карточку. */
 function isDragging(): boolean {
   return Boolean(dragging.value?.moved || edgeDrag.value?.moved);
 }
 
-defineExpose({ fit, isDragging, locked, toggleLock });
+defineExpose({ fit, isDragging, locked, toggleLock, pointerWorld });
 </script>
 
 <template>
@@ -824,7 +852,6 @@ defineExpose({ fit, isDragging, locked, toggleLock });
       @wheel="onWheel"
       @pointerdown.capture="onCanvasTouchDown"
       @contextmenu.prevent="onContextMenu"
-      @dblclick="onDoubleClick"
       @pointerdown="onBackgroundDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
@@ -908,6 +935,14 @@ defineExpose({ fit, isDragging, locked, toggleLock });
         />
       </g>
     </svg>
+
+    <ActionPanel
+      v-if="panel && !locked"
+      :left="panelPos.left"
+      :top="panelPos.top"
+      :actions="panel.actions"
+      @action="(id) => emit('panelAction', id)"
+    />
     <CanvasLegend :visible="doc.people.some((p) => p.attitude)" />
     <MiniMap
       :layout="layout"

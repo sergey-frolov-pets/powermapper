@@ -6,18 +6,32 @@ import type { ExtParseError } from "@/vendor/code2graph/types";
 import ImportDialog from "@/components/ImportDialog.vue";
 import InspectorPanel from "@/components/InspectorPanel.vue";
 import ContextMenu from "@/components/ContextMenu.vue";
+import TeamDialog from "@/components/TeamDialog.vue";
+import GroupImportDialog from "@/components/GroupImportDialog.vue";
 import type { MenuItem } from "@/components/context-menu";
 import {
   addPerson,
   addRelation,
+  addRelative,
   assignTeam,
+  copySelection,
+  createTeam,
+  dissolveTeam,
   duplicatePeople,
+  duplicateTeam,
+  groupCards,
+  importGroups,
+  pasteClipboard,
   removePeople,
   removeRelations,
   routePatch,
   updatePerson,
   updateRelation,
+  updateTeam,
+  type ClipboardPayload,
+  type RelativeKind,
 } from "@/core/edit/ops";
+import type { ImportGroupOption, PanelAction, PanelSpec } from "@/core/edit/panel";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout, withPinned, withUnpinned } from "@/core/layout/layout";
 import { autoRelayout, pinnedCount } from "@/core/layout/relayout";
@@ -32,6 +46,8 @@ import {
   describeSelection,
   emptySelection,
   isSelectionEmpty,
+  commonTeam,
+  filterCardsByTeam,
   mergeSelection,
   setSingle,
   toggleTarget,
@@ -335,7 +351,24 @@ function unpin(id: string): void {
 
 function onPick(target: Target | null, additive: boolean): void {
   pickedWaypoint.value = null;
-  selection.value = additive && target ? toggleTarget(selection.value, target) : setSingle(target);
+  const d = doc.value;
+  if (!d || !additive || !target) {
+    selection.value = setSingle(target);
+    return;
+  }
+  if (target.kind === "card") {
+    const current = selection.value;
+    if (current.cards.includes(target.id)) {
+      selection.value = { ...current, cards: current.cards.filter((id) => id !== target.id) };
+      return;
+    }
+    // Правило: в одном выделении — карточки одной группы (или вложенных друг в друга).
+    const res = filterCardsByTeam(d, current.cards, [target.id]);
+    if (res.dropped) say("нельзя выделять карточки из разных групп");
+    selection.value = { ...current, cards: res.cards };
+    return;
+  }
+  selection.value = toggleTarget(selection.value, target);
 }
 
 /** Клик по узлу связи: выделяем связь и сам узел — в панели появляется его блок. */
@@ -386,7 +419,237 @@ function closeInspector(): void {
 }
 
 function onMarquee(found: Selection, additive: boolean): void {
-  selection.value = additive ? mergeSelection(selection.value, found) : found;
+  const d = doc.value;
+  if (!d) return;
+  const base = additive ? selection.value : emptySelection();
+  const res = filterCardsByTeam(d, base.cards, found.cards);
+  const allowed = new Set(res.cards);
+  // Связь в выделении — только если оба конца тоже выделены.
+  const edges = found.cards.length
+    ? found.edges.filter((id) => {
+        const rel = d.relations.find((r) => r.id === id);
+        return Boolean(rel && allowed.has(rel.from) && allowed.has(rel.to));
+      })
+    : found.edges;
+  const teams = additive ? [...new Set([...base.teams, ...found.teams])] : found.teams;
+  selection.value = { cards: res.cards, edges, teams };
+  if (res.dropped) say("в рамку попали карточки из разных групп — оставлены карточки одной группы");
+}
+
+// ─── Панель действий у карточки и группы (BL-166) ───────────────────────────
+
+const clipboard = ref<ClipboardPayload | null>(null);
+const teamDialog = ref<{ mode: "create" | "edit"; teamId?: string; parent?: string } | null>(null);
+const teamDelete = ref<string | null>(null);
+const importAt = ref<{ x: number; y: number } | null>(null);
+const groupFile = ref<HTMLInputElement | null>(null);
+const pendingGroups = ref<{ fileName: string; parsed: PowerMapDoc; options: ImportGroupOption[] } | null>(null);
+
+const panel = computed<PanelSpec | null>(() => {
+  const d = doc.value;
+  const l = layout.value;
+  if (!d || !l) return null;
+  const s = selection.value;
+
+  // Группа: свойства, вложенная группа, дубль и роспуск.
+  if (s.teams.length === 1 && !s.cards.length && !s.edges.length) {
+    const frame = l.frames.find((f) => f.id === s.teams[0]);
+    if (!frame) return null;
+    const actions: PanelAction[] = [
+      { id: "team-props", title: "Свойства группы", icon: "props" },
+      { id: "team-subgroup", title: "Вложенная группа", icon: "subgroup" },
+      { id: "team-duplicate", title: "Дублировать группу", icon: "duplicate" },
+      { id: "team-delete", title: "Удалить группу", icon: "trash", danger: true },
+    ];
+    return { at: { x: frame.x + frame.width, y: frame.y + frame.height / 2 }, actions };
+  }
+
+  if (!s.cards.length || s.edges.length || s.teams.length) return null;
+  const first = l.cards.find((c) => c.id === s.cards[0]);
+  if (!first) return null;
+  const single = s.cards.length === 1;
+  const actions: PanelAction[] = [];
+  if (single) {
+    actions.push(
+      { id: "boss", title: "Добавить начальника (над карточкой)", icon: "boss" },
+      { id: "colleague", title: "Добавить коллегу (справа)", icon: "colleague" },
+      { id: "subordinate", title: "Добавить подчинённого (под карточкой)", icon: "subordinate" },
+    );
+  }
+  actions.push(
+    { id: "duplicate", title: "Дублировать", icon: "duplicate" },
+    { id: "copy", title: "Скопировать", icon: "copy" },
+    { id: "group", title: "Создать группу из выделенных", icon: "group" },
+    { id: "delete", title: "Удалить", icon: "trash", danger: true },
+  );
+  if (single) actions.push({ id: "props", title: "Свойства", icon: "props" });
+  return {
+    at: single
+      ? { x: first.x + first.width, y: first.y + first.height / 2 }
+      : { x: first.x + first.width, y: first.y },
+    actions,
+  };
+});
+
+function onPanelAction(id: string): void {
+  if (id === "boss" || id === "colleague" || id === "subordinate") addRelativeCard(id);
+  else if (id === "duplicate") duplicateSelection();
+  else if (id === "copy") copySelected();
+  else if (id === "group") createGroupFromSelection();
+  else if (id === "delete") askDelete();
+  else if (id === "props") openInspector();
+  else if (id === "team-props") teamDialog.value = { mode: "edit", teamId: selection.value.teams[0] };
+  else if (id === "team-subgroup") {
+    teamDialog.value = { mode: "create", parent: selection.value.teams[0] };
+  } else if (id === "team-duplicate") duplicateGroup(selection.value.teams[0]);
+  else if (id === "team-delete") teamDelete.value = selection.value.teams[0];
+}
+
+const RELATIVE_TITLES: Record<RelativeKind, string> = {
+  boss: "начальник",
+  colleague: "коллега",
+  subordinate: "подчинённый",
+};
+
+function addRelativeCard(kind: RelativeKind): void {
+  const d = doc.value;
+  const l = layout.value;
+  const id = selection.value.cards[0];
+  if (!d || !l || !id) return;
+  const card = l.cards.find((c) => c.id === id);
+  if (!card) return;
+  const res = addRelative(d, id, kind, {
+    x: card.x,
+    y: card.y,
+    width: card.width,
+    height: card.height,
+  });
+  if (!res) return;
+  applyDoc(res.doc, `новый ${RELATIVE_TITLES[kind]}`);
+  selection.value = { cards: [res.id], edges: [], teams: [] };
+}
+
+function copySelected(): void {
+  if (!doc.value || !selection.value.cards.length) return;
+  clipboard.value = copySelection(doc.value, selection.value.cards);
+  say(`скопировано карточек: ${clipboard.value.people.length}`);
+}
+
+function pasteHere(): void {
+  const d = doc.value;
+  const payload = clipboard.value;
+  if (!d || !payload) return;
+  const at = canvasRef.value?.pointerWorld?.() ?? layout.value?.origin ?? { x: 40, y: 40 };
+  const res = pasteClipboard(d, payload, at);
+  if (!res.ids.length) return;
+  applyDoc(res.doc, `вставка (${res.ids.length})`);
+  selection.value = { cards: res.ids, edges: [], teams: [] };
+}
+
+/** Группа из выделенных карточек: вложенная в их общую группу. */
+function createGroupFromSelection(): void {
+  const d = doc.value;
+  const ids = [...selection.value.cards];
+  if (!d || !ids.length) return;
+  const parent = commonTeam(d, ids);
+  const res = groupCards(d, ids, { parent });
+  if (!res.id) return;
+  applyDoc(res.doc, `группа из выделенных (${ids.length})`);
+  selection.value = { cards: [], edges: [], teams: [res.id] };
+  teamDialog.value = { mode: "edit", teamId: res.id };
+}
+
+/** Пустая точка холста: группа с одной карточкой, чтобы рамка была видна сразу. */
+async function createGroupAt(at: { x: number; y: number }): Promise<void> {
+  const d = doc.value;
+  if (!d) return;
+  const team = createTeam(d, {});
+  const card = addPerson(team.doc, { name: "Новая карточка", at, team: team.id });
+  applyDoc(card.doc, "новая группа");
+  selection.value = { cards: [], edges: [], teams: [team.id] };
+  await nextTick();
+  teamDialog.value = { mode: "edit", teamId: team.id };
+}
+
+function saveTeam(value: { label: string; parent?: string }): void {
+  const d = doc.value;
+  const dialog = teamDialog.value;
+  if (!d || !dialog) return;
+  if (dialog.mode === "edit" && dialog.teamId) {
+    const next = updateTeam(d, dialog.teamId, value);
+    if (next !== d) applyDoc(next, "правка группы");
+  } else {
+    const res = createTeam(d, { ...value, parent: value.parent ?? dialog.parent });
+    applyDoc(res.doc, "новая группа");
+    selection.value = { cards: [], edges: [], teams: [res.id] };
+  }
+  teamDialog.value = null;
+}
+
+function duplicateGroup(teamId: string): void {
+  const d = doc.value;
+  if (!d || !teamId) return;
+  const positions: Record<string, { x: number; y: number }> = {};
+  for (const card of layout.value?.cards ?? []) positions[card.id] = { x: card.x, y: card.y };
+  const res = duplicateTeam(d, teamId, { positions });
+  if (!res.teamId) return;
+  applyDoc(res.doc, `дублирование группы (${res.ids.length})`);
+  selection.value = { cards: [], edges: [], teams: [res.teamId] };
+}
+
+function deleteGroup(mode: "keep" | "people"): void {
+  const d = doc.value;
+  const id = teamDelete.value;
+  teamDelete.value = null;
+  if (!d || !id) return;
+  const next = dissolveTeam(d, id, mode);
+  if (next === d) return;
+  applyDoc(next, mode === "people" ? "удаление группы с людьми" : "роспуск группы");
+  clearSelection();
+}
+
+/** Выбор .mmd для вставки групп: разбираем и показываем список команд. */
+async function onGroupFile(e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  const text = await file.text();
+  const res = parseMermaid(text);
+  if (!res.ok || !res.doc) {
+    say(`файл не разобран: ошибок ${res.errors.length}`);
+    return;
+  }
+  const parsed = res.doc;
+  const options: ImportGroupOption[] = parsed.teams
+    .map((t) => ({
+      id: t.id,
+      label: t.label || t.id,
+      parent: t.parent,
+      count: parsed.people.filter((p) => p.team === t.id).length,
+    }))
+    .filter((g) => g.count > 0);
+  if (!options.length) {
+    say("в файле нет групп, к которым приписаны люди");
+    return;
+  }
+  pendingGroups.value = { fileName: file.name, parsed, options };
+}
+
+function insertGroups(ids: string[]): void {
+  const d = doc.value;
+  const pending = pendingGroups.value;
+  pendingGroups.value = null;
+  if (!d || !pending) return;
+  const at = importAt.value ?? layout.value?.origin ?? { x: 0, y: 0 };
+  const res = importGroups(d, pending.parsed, ids, at);
+  if (!res.teams) {
+    say("в выбранных группах нет людей");
+    return;
+  }
+  applyDoc(res.doc, `импорт групп (${res.teams})`);
+  selection.value = { cards: [], edges: [], teams: res.teamId ? [res.teamId] : [] };
+  say(`вставлено групп: ${res.teams}, карточек: ${res.ids.length}`);
 }
 
 function clearSelection(): void {
@@ -394,11 +657,33 @@ function clearSelection(): void {
   pickedWaypoint.value = null;
 }
 
-const ctxMenu = ref<{ x: number; y: number; target: Target | null; point: { x: number; y: number } } | null>(null);
+const ctxMenu = ref<{
+  x: number;
+  y: number;
+  target: Target | null;
+  point: { x: number; y: number };
+  /** Меню открыто тапом по пустому месту: пункты про создание. */
+  spot?: boolean;
+} | null>(null);
 
 function onContext(target: Target | null, point: { x: number; y: number }, screen: { x: number; y: number }): void {
   if (target) onPick(target, false);
   ctxMenu.value = { x: screen.x, y: screen.y, target, point };
+}
+
+/** Короткая строка статуса под холстом: почему действие не сработало. */
+const notice = ref("");
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+function say(text: string): void {
+  notice.value = text;
+  if (noticeTimer) clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => (notice.value = ""), 4000);
+}
+
+/** Тап по пустому месту: меню создания в этой точке. */
+function onSpotMenu(point: { x: number; y: number }, screen: { x: number; y: number }): void {
+  clearSelection();
+  ctxMenu.value = { x: screen.x, y: screen.y, target: null, point, spot: true };
 }
 
 const ctxItems = computed<MenuItem[]>(() => {
@@ -424,6 +709,13 @@ const ctxItems = computed<MenuItem[]>(() => {
     items.push({ id: "new", label: "Новая карточка здесь", before: true });
     return items;
   }
+  if (ctxMenu.value?.spot) {
+    return [
+      { id: "new", label: "Новая карточка" },
+      { id: "new-group", label: "Новая группа" },
+      { id: "group-import", label: "Группа из .mmd…" },
+    ];
+  }
   return [
     { id: "new", label: "Новая карточка здесь" },
     { id: "relayout", label: "Авто-раскладка", before: true },
@@ -446,6 +738,11 @@ function onCtxPick(id: string): void {
     patchRelation(target.id, { line });
   }
   else if (id === "new" && at) void createAt(at);
+  else if (id === "new-group" && at) void createGroupAt(at);
+  else if (id === "group-import" && at) {
+    importAt.value = at;
+    groupFile.value?.click();
+  }
   else if (id === "relayout") void relayoutAll(true);
   else if (id === "fit") canvasRef.value?.fit();
 }
@@ -459,6 +756,8 @@ shortcuts.register({ id: "delete", label: "Удалить выбранное", c
 shortcuts.register({ id: "delete-backspace", label: "Удалить выбранное", combo: "Backspace", run: () => askDelete() });
 shortcuts.register({ id: "relayout", label: "Авто-раскладка", combo: "L", run: () => void relayoutAll(true) });
 shortcuts.register({ id: "duplicate", label: "Дублировать карточку", combo: "Ctrl+D", run: () => duplicateSelection() });
+shortcuts.register({ id: "copy", label: "Скопировать карточки", combo: "Ctrl+C", run: () => copySelected() });
+shortcuts.register({ id: "paste", label: "Вставить карточки", combo: "Ctrl+V", run: () => pasteHere() });
 shortcuts.register({
   id: "escape",
   label: "Снять выделение / закрыть импорт",
@@ -659,18 +958,21 @@ void refreshDocs();
           :doc="doc"
           :layout="layout"
           :selection="selection"
+          :panel="panel"
+          @panel-action="onPanelAction"
+          @spot-menu="onSpotMenu"
           @move="onMove"
           @move-many="onMoveMany"
           @pick="onPick"
           @inspect="openInspectorFor"
           @marquee="onMarquee"
           @context="onContext"
-          @spot="createAt"
           @link="(from, to) => addLink(from, to, 'influence')"
           @route="onRoute"
           @waypoint="onWaypointPick"
           @waypoint-remove="onWaypointDelete"
         />
+        <p v-if="notice" class="notice" role="status">{{ notice }}</p>
         <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
           <span>{{ describeSelection(selection) }}</span>
           <button v-if="inspectTarget" type="button" :class="{ primary: coarsePointer }" @click="openInspector">
@@ -728,6 +1030,43 @@ void refreshDocs();
       @pick="onCtxPick"
       @close="ctxMenu = null"
     />
+
+    <input
+      ref="groupFile"
+      type="file"
+      accept=".mmd,.mermaid,.txt,.md"
+      class="visually-hidden"
+      @change="onGroupFile"
+    />
+
+    <TeamDialog
+      :open="Boolean(teamDialog)"
+      :doc="doc"
+      :mode="teamDialog?.mode ?? 'create'"
+      :team-id="teamDialog?.teamId"
+      @save="saveTeam"
+      @close="teamDialog = null"
+    />
+
+    <GroupImportDialog
+      :open="Boolean(pendingGroups)"
+      :file-name="pendingGroups?.fileName ?? ''"
+      :groups="pendingGroups?.options ?? []"
+      @confirm="insertGroups"
+      @close="pendingGroups = null"
+    />
+
+    <div v-if="teamDelete" class="overlay" @pointerdown.self="teamDelete = null">
+      <div class="dialog">
+        <h2>Удалить группу</h2>
+        <p class="dialog-note">Карточки внутри: {{ doc?.people.filter((p) => p.team === teamDelete).length ?? 0 }}.</p>
+        <div class="dialog-actions">
+          <button type="button" class="primary" @click="deleteGroup('keep')">Распустить, люди остаются</button>
+          <button type="button" class="danger" @click="deleteGroup('people')">Удалить с людьми</button>
+          <button type="button" @click="teamDelete = null">Отмена</button>
+        </div>
+      </div>
+    </div>
 
     <ImportDialog
       :open="importOpen"
@@ -1371,5 +1710,93 @@ h1 {
     user-select: none;
     -webkit-touch-callout: none;
   }
+}
+
+.notice {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  z-index: 7;
+  margin: 0;
+  padding: 7px 12px;
+  max-width: min(440px, calc(100% - 24px));
+  border-radius: 8px;
+  background: rgba(22, 26, 34, 0.82);
+  color: #eef2f8;
+  font-size: var(--ui-text-sm);
+  text-align: center;
+  pointer-events: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(10, 14, 20, 0.42);
+}
+
+.overlay .dialog {
+  width: min(380px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--ui-bg, #fff);
+  color: var(--ui-ink, #161a22);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+}
+
+.overlay .dialog h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.dialog-note {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dialog-actions button {
+  padding: 8px 14px;
+  border: 1px solid rgba(127, 127, 127, 0.4);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dialog-actions .primary {
+  background: #2f6fed;
+  border-color: #2f6fed;
+  color: #fff;
+}
+
+.dialog-actions .danger {
+  border-color: rgba(214, 68, 68, 0.7);
+  color: #d64444;
 }
 </style>

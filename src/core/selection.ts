@@ -230,3 +230,86 @@ function plural(n: number, one: string, few: string, many: string): string {
   const word = mod10 === 1 && mod100 !== 11 ? one : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? few : many;
   return `${n} ${word}`;
 }
+
+// ─── Правило «одна группа за раз» ───────────────────────────────────────────
+
+/** Лёгкий вид документа для правил выделения: без импорта тяжёлых типов. */
+export interface TeamTreeDoc {
+  people: ReadonlyArray<{ id: string; team?: string }>;
+  teams: ReadonlyArray<{ id: string; parent?: string }>;
+}
+
+/** Цепочка команд от самой карточки к корню: [team, parent, grandparent, …]. */
+export function teamChain(doc: TeamTreeDoc, team?: string): string[] {
+  const parentOf = new Map(doc.teams.map((t) => [t.id, t.parent]));
+  const chain: string[] = [];
+  const seen = new Set<string>();
+  let cur = team;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    chain.push(cur);
+    cur = parentOf.get(cur);
+  }
+  return chain;
+}
+
+/**
+ * Две команды совместимы, если это одна и та же команда или одна вложена в другую.
+ * Карточки без команды совместимы только между собой.
+ */
+export function teamsCompatible(doc: TeamTreeDoc, a?: string, b?: string): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const chainA = teamChain(doc, a);
+  const chainB = new Set(teamChain(doc, b));
+  return chainA.some((id) => chainB.has(id));
+}
+
+/**
+ * Добивает выделение карточками, не нарушая правило «одна группа за раз».
+ * Уже выбранные карточки — якорь: чужие к ним не добавляются.
+ * Пустое выделение: якорем становится первая карточка, остальные фильтруются по ней.
+ */
+export function filterCardsByTeam(
+  doc: TeamTreeDoc,
+  keep: string[],
+  incoming: string[],
+): { cards: string[]; dropped: number } {
+  const teamOf = new Map(doc.people.map((p) => [p.id, p.team]));
+  const cards = keep.slice();
+  let dropped = 0;
+  for (const id of incoming) {
+    if (cards.includes(id)) continue;
+    const anchor = cards.length ? teamOf.get(cards[0]) : undefined;
+    if (cards.length && !teamsCompatible(doc, anchor, teamOf.get(id))) {
+      dropped += 1;
+      continue;
+    }
+    cards.push(id);
+  }
+  return { cards, dropped };
+}
+
+/** Команда-родитель для новой группы: общая команда выделенных карточек. */
+export function commonTeam(doc: TeamTreeDoc, cards: string[]): string | undefined {
+  const teamOf = new Map(doc.people.map((p) => [p.id, p.team]));
+  let common: string | undefined;
+  let first = true;
+  for (const id of cards) {
+    const team = teamOf.get(id);
+    if (first) {
+      common = team;
+      first = false;
+      continue;
+    }
+    if (common === team) continue;
+    // Разные команды одной ветки: берём ту, что ближе к корню.
+    if (common && team && teamsCompatible(doc, common, team)) {
+      const chainCommon = new Set(teamChain(doc, common));
+      common = teamChain(doc, team).find((t) => chainCommon.has(t));
+      continue;
+    }
+    return undefined;
+  }
+  return common;
+}
