@@ -1,6 +1,6 @@
 import type { LinkPath, RenderedEdge, Point } from "./layout";
 import { orthogonalRoute, polylinePath } from "./route";
-import { borderPoint } from "./link";
+import { preferredSidePair, portAt } from "./ports";
 
 export interface PreviewBox {
   x: number;
@@ -13,82 +13,67 @@ function pathOf(points: readonly Point[]): string {
   return points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
 }
 
-/** Пересечение кромки прямоугольника с лучом из центра в сторону target. */
-function border(box: PreviewBox, target: Point): Point {
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  const dx = target.x - cx;
-  const dy = target.y - cy;
-  if (dx === 0 && dy === 0) return { x: cx, y: cy };
-  const scale = Math.min(
-    Math.abs(dx) < 1e-6 ? Infinity : box.width / 2 / Math.abs(dx),
-    Math.abs(dy) < 1e-6 ? Infinity : box.height / 2 / Math.abs(dy),
-  );
-  return { x: cx + dx * scale, y: cy + dy * scale };
+function alongPeer(side: "top" | "bottom" | "left" | "right", peer: PreviewBox): number {
+  const c = { x: peer.x + peer.width / 2, y: peer.y + peer.height / 2 };
+  return side === "top" || side === "bottom" ? c.x : c.y;
 }
 
 /**
  * Cheap-режим перетаскивания: связь, касающаяся движимой карточки, рисуется
- * от кромки до кромки (или через ручные изгибы). Полный роутинг — на отпускании.
+ * от назначенных сторон (вне углов) до кромки. Полный роутинг — на отпускании.
  */
 export function previewBridge(
   edge: RenderedEdge,
-  moved: PreviewBox,
-  other: PreviewBox,
+  fromBox: PreviewBox,
+  toBox: PreviewBox,
 ): RenderedEdge {
-  const movedCenterY = moved.y + moved.height / 2;
-  const otherCenterY = other.y + other.height / 2;
-  const movedCenterX = moved.x + moved.width / 2;
-  const otherCenterX = other.x + other.width / 2;
-
   const via = edge.via ?? [];
+  const [fromSide, toSide] = preferredSidePair(fromBox, toBox, "reports", via);
+  const start = portAt(fromBox, fromSide, alongPeer(fromSide, toBox)).point;
+  const end = portAt(toBox, toSide, alongPeer(toSide, fromBox)).point;
+
   if (via.length) {
-    const start = border(moved, via[0]);
-    const end = border(other, via[via.length - 1]);
     const points = orthogonalRoute([start, ...via, end]);
-    return { ...edge, d: polylinePath(points), points };
+    return { ...edge, d: polylinePath(points), points, from: start, to: end };
   }
 
-  const vertical = Math.abs(otherCenterY - movedCenterY) >= Math.abs(otherCenterX - movedCenterX);
-  const points: Point[] = vertical
-    ? [
-        { x: movedCenterX, y: otherCenterY > movedCenterY ? moved.y + moved.height : moved.y },
-        { x: otherCenterX, y: otherCenterY > movedCenterY ? other.y : other.y + other.height },
-      ]
-    : [
-        { x: otherCenterX > movedCenterX ? moved.x + moved.width : moved.x, y: movedCenterY },
-        { x: otherCenterX > movedCenterX ? other.x : other.x + other.width, y: otherCenterY },
-      ];
-  return { ...edge, d: pathOf(points), points };
+  const points: Point[] =
+    Math.abs(start.x - end.x) < 0.5 || Math.abs(start.y - end.y) < 0.5
+      ? [start, end]
+      : fromSide === "left" || fromSide === "right"
+        ? [
+            start,
+            { x: end.x, y: start.y },
+            end,
+          ]
+        : [
+            start,
+            { x: start.x, y: end.y },
+            end,
+          ];
+  return { ...edge, d: pathOf(points), points, from: start, to: end };
 }
 
 /**
- * Дешёвый предпросмотр связи при драге карточки: кромка→кромка, без трассировки
- * в обход — полный маршрут считается на отпускании.
+ * Дешёвый предпросмотр связи при драге карточки: стороны по потоку, якоря
+ * вне углов, L/прямая без полной трассировки — полный маршрут на отпускании.
  */
-export function previewLink(link: LinkPath, moved: PreviewBox, other: PreviewBox): LinkPath {
+export function previewLink(link: LinkPath, fromBox: PreviewBox, toBox: PreviewBox): LinkPath {
   const via = link.relation.via ?? [];
-  const movedCenter = { x: moved.x + moved.width / 2, y: moved.y + moved.height / 2 };
-  const otherCenter = { x: other.x + other.width / 2, y: other.y + other.height / 2 };
-  const start = borderPoint(moved, via.length ? via[0] : otherCenter);
-  const end = borderPoint(other, via.length ? via[via.length - 1] : movedCenter);
+  const [fromSide, toSide] = preferredSidePair(fromBox, toBox, link.relation.kind, via);
+  const start = portAt(fromBox, fromSide, alongPeer(fromSide, toBox)).point;
+  const end = portAt(toBox, toSide, alongPeer(toSide, fromBox)).point;
   let points: Point[];
   if (via.length) {
     points = [start, ...via, end];
-  } else if (link.shape === "elbow") {
-    const vertical =
-      Math.abs(otherCenter.y - movedCenter.y) >= Math.abs(otherCenter.x - movedCenter.x);
-    points = vertical
-      ? [
-          { x: start.x, y: start.y },
-          { x: start.x, y: end.y },
-          { x: end.x, y: end.y },
-        ]
-      : [
-          { x: start.x, y: start.y },
-          { x: end.x, y: start.y },
-          { x: end.x, y: end.y },
-        ];
+  } else if (link.shape === "elbow" || link.shape === "curve") {
+    if (Math.abs(start.x - end.x) < 0.5 || Math.abs(start.y - end.y) < 0.5) {
+      points = [start, end];
+    } else if (fromSide === "left" || fromSide === "right") {
+      points = [start, { x: end.x, y: start.y }, end];
+    } else {
+      points = [start, { x: start.x, y: end.y }, end];
+    }
   } else {
     points = [start, end];
   }

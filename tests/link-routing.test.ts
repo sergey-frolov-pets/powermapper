@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout, type LayoutResult, type LinkPath } from "@/core/layout/layout";
+import { cornerInset } from "@/core/layout/link";
 import { routePatch } from "@/core/edit/ops";
 import type { Rect } from "@/core/layout/ortho";
 
@@ -113,6 +114,73 @@ describe("трассировка связей", () => {
     const before = base.links.find((l) => l.id === relation.id)!;
     const after = shifted.links.find((l) => l.id === relation.id)!;
     expect(after.from.x === before.from.x && after.from.y === before.from.y).toBe(false);
+  });
+
+  it("ломаные не ползут по кромке своей карточки", () => {
+    for (const file of FILES) {
+      const layout = computeLayout(loadDoc(file));
+      const byId = new Map(layout.cards.map((c) => [c.id, c]));
+      for (const link of layout.links) {
+        if (link.shape !== "elbow" || link.points.length < 2) continue;
+        const ends = [byId.get(link.relation.from), byId.get(link.relation.to)];
+        for (let i = 0; i < link.points.length - 1; i += 1) {
+          const a = link.points[i];
+          const b = link.points[i + 1];
+          for (const card of ends) {
+            if (!card) continue;
+            const xOverlap =
+              Math.max(a.x, b.x) > card.x + 2 && Math.min(a.x, b.x) < card.x + card.width - 2;
+            const yOverlap =
+              Math.max(a.y, b.y) > card.y + 2 && Math.min(a.y, b.y) < card.y + card.height - 2;
+            const onBottom =
+              yOverlap &&
+              Math.abs(a.y - (card.y + card.height)) < 1.2 &&
+              Math.abs(b.y - (card.y + card.height)) < 1.2;
+            const onTop =
+              yOverlap && Math.abs(a.y - card.y) < 1.2 && Math.abs(b.y - card.y) < 1.2;
+            const onLeft =
+              xOverlap && Math.abs(a.x - card.x) < 1.2 && Math.abs(b.x - card.x) < 1.2;
+            const onRight =
+              xOverlap &&
+              Math.abs(a.x - (card.x + card.width)) < 1.2 &&
+              Math.abs(b.x - (card.x + card.width)) < 1.2;
+            const along = onBottom || onTop || onLeft || onRight;
+            const span = onBottom || onTop ? Math.abs(a.x - b.x) : Math.abs(a.y - b.y);
+            expect(along && span > 2, `${file}:${link.id} секция ${i} по кромке`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it("якоря всех связей вне углов карточек", () => {
+    for (const file of FILES) {
+      const layout = computeLayout(loadDoc(file));
+      const byId = new Map(layout.cards.map((c) => [c.id, c]));
+      for (const link of layout.links) {
+        for (const [end, cardId] of [
+          [link.from, link.relation.from],
+          [link.to, link.relation.to],
+        ] as const) {
+          const card = byId.get(cardId);
+          if (!card) continue;
+          const onTop = Math.abs(end.y - card.y) < 1.2;
+          const onBottom = Math.abs(end.y - (card.y + card.height)) < 1.2;
+          const onLeft = Math.abs(end.x - card.x) < 1.2;
+          const onRight = Math.abs(end.x - (card.x + card.width)) < 1.2;
+          if (onTop || onBottom) {
+            const inset = cornerInset(card.width);
+            expect(end.x, `${file}:${link.id}`).toBeGreaterThanOrEqual(card.x + inset - 0.6);
+            expect(end.x, `${file}:${link.id}`).toBeLessThanOrEqual(card.x + card.width - inset + 0.6);
+          }
+          if (onLeft || onRight) {
+            const inset = cornerInset(card.height);
+            expect(end.y, `${file}:${link.id}`).toBeGreaterThanOrEqual(card.y + inset - 0.6);
+            expect(end.y, `${file}:${link.id}`).toBeLessThanOrEqual(card.y + card.height - inset + 0.6);
+          }
+        }
+      }
+    }
   });
 
   it("ломаная обходит карточку, стоящую на прямой между концами", () => {

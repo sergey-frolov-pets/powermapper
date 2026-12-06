@@ -373,13 +373,13 @@ const linkEdges = computed<LinkPath[]>(() => {
   const moved = previewCards.value;
   if (moved.size === 0) return props.layout.links;
   return props.layout.links.map((link) => {
-    const fromBox = moved.get(link.relation.from);
-    const toBox = moved.get(link.relation.to);
-    if ((!fromBox && !toBox) || (fromBox && toBox)) return link;
-    const otherId = fromBox ? link.relation.to : link.relation.from;
-    const other = props.layout.cards.find((c) => c.id === otherId);
-    if (!other) return link;
-    return previewLink(link, fromBox ?? toBox!, other);
+    const movedFrom = moved.get(link.relation.from);
+    const movedTo = moved.get(link.relation.to);
+    if ((!movedFrom && !movedTo) || (movedFrom && movedTo)) return link;
+    const fromCard = props.layout.cards.find((c) => c.id === link.relation.from);
+    const toCard = props.layout.cards.find((c) => c.id === link.relation.to);
+    if (!fromCard || !toCard) return link;
+    return previewLink(link, movedFrom ?? fromCard, movedTo ?? toCard);
   });
 });
 const comms = computed(() => buildComms(props.doc, props.layout));
