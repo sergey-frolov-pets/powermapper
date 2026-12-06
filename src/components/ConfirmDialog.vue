@@ -18,36 +18,39 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div
-    v-if="open"
-    class="overlay"
-    :data-testid="testId ?? 'confirm-dialog'"
-    @pointerdown.self="emit('close')"
-  >
-    <div class="dialog" role="alertdialog" :aria-label="title">
-      <h2>{{ title }}</h2>
-      <p class="msg">{{ message }}</p>
-      <div class="actions">
-        <button
-          type="button"
-          class="primary"
-          :class="{ danger: danger !== false }"
-          data-testid="confirm-ok"
-          @click.stop="emit('confirm')"
-        >
-          {{ confirmLabel ?? "Удалить" }}
-        </button>
-        <button type="button" data-testid="confirm-cancel" @click.stop="emit('close')">Отмена</button>
+  <!-- Вне сайдбара: иначе overflow/скролл панели рисуется поверх оверлея -->
+  <Teleport to="body">
+    <div
+      v-if="open"
+      class="overlay"
+      :data-testid="testId ?? 'confirm-dialog'"
+      @pointerdown.self="emit('close')"
+    >
+      <div class="dialog" role="alertdialog" :aria-label="title">
+        <h2>{{ title }}</h2>
+        <p class="msg">{{ message }}</p>
+        <div class="actions">
+          <button
+            type="button"
+            class="primary"
+            :class="{ danger: danger !== false }"
+            data-testid="confirm-ok"
+            @click.stop="emit('confirm')"
+          >
+            {{ confirmLabel ?? "Удалить" }}
+          </button>
+          <button type="button" data-testid="confirm-cancel" @click.stop="emit('close')">Отмена</button>
+        </div>
       </div>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <style scoped>
 .overlay {
   position: fixed;
   inset: 0;
-  /* Выше .scrim (40), чтобы тап по модалке не пробивал drawer */
+  /* Выше .sidebar (50) и .scrim (40); рендер в body через Teleport */
   z-index: 60;
   display: grid;
   place-items: center;

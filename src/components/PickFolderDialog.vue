@@ -43,29 +43,31 @@ function submit(): void {
 </script>
 
 <template>
-  <div
-    v-if="open"
-    class="overlay"
-    :data-testid="testId ?? 'pick-folder-dialog'"
-    @pointerdown.self="emit('close')"
-  >
-    <form class="dialog" @submit.prevent="submit">
-      <h2>{{ title }}</h2>
-      <label class="field">
-        <span>Папка</span>
-        <select v-model="picked" data-testid="pick-folder-select">
-          <option value="">{{ rootLabel ?? "— корень библиотеки —" }}</option>
-          <option v-for="f in options" :key="f.id" :value="f.id">{{ f.name }}</option>
-        </select>
-      </label>
-      <div class="actions">
-        <button type="submit" class="primary" data-testid="pick-folder-save">
-          {{ confirmLabel ?? "Перенести" }}
-        </button>
-        <button type="button" @click="emit('close')">Отмена</button>
-      </div>
-    </form>
-  </div>
+  <Teleport to="body">
+    <div
+      v-if="open"
+      class="overlay"
+      :data-testid="testId ?? 'pick-folder-dialog'"
+      @pointerdown.self="emit('close')"
+    >
+      <form class="dialog" @submit.prevent="submit">
+        <h2>{{ title }}</h2>
+        <label class="field">
+          <span>Папка</span>
+          <select v-model="picked" data-testid="pick-folder-select">
+            <option value="">{{ rootLabel ?? "— корень библиотеки —" }}</option>
+            <option v-for="f in options" :key="f.id" :value="f.id">{{ f.name }}</option>
+          </select>
+        </label>
+        <div class="actions">
+          <button type="submit" class="primary" data-testid="pick-folder-save">
+            {{ confirmLabel ?? "Перенести" }}
+          </button>
+          <button type="button" @click="emit('close')">Отмена</button>
+        </div>
+      </form>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>

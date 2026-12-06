@@ -43,34 +43,36 @@ function submit(): void {
 </script>
 
 <template>
-  <div
-    v-if="open"
-    class="overlay"
-    :data-testid="testId ?? 'name-dialog'"
-    @pointerdown.self="emit('close')"
-  >
-    <form class="dialog" @submit.prevent="submit">
-      <h2>{{ title }}</h2>
-      <label class="field">
-        <span>{{ label ?? "Название" }}</span>
-        <input
-          v-model="value"
-          type="text"
-          maxlength="120"
-          autofocus
-          autocomplete="off"
-          :data-testid="inputTestId ?? 'name-dialog-input'"
-        />
-      </label>
-      <p v-if="error" class="err">{{ error }}</p>
-      <div class="actions">
-        <button type="submit" class="primary" data-testid="name-dialog-save">
-          {{ confirmLabel ?? "Сохранить" }}
-        </button>
-        <button type="button" @click="emit('close')">Отмена</button>
-      </div>
-    </form>
-  </div>
+  <Teleport to="body">
+    <div
+      v-if="open"
+      class="overlay"
+      :data-testid="testId ?? 'name-dialog'"
+      @pointerdown.self="emit('close')"
+    >
+      <form class="dialog" @submit.prevent="submit">
+        <h2>{{ title }}</h2>
+        <label class="field">
+          <span>{{ label ?? "Название" }}</span>
+          <input
+            v-model="value"
+            type="text"
+            maxlength="120"
+            autofocus
+            autocomplete="off"
+            :data-testid="inputTestId ?? 'name-dialog-input'"
+          />
+        </label>
+        <p v-if="error" class="err">{{ error }}</p>
+        <div class="actions">
+          <button type="submit" class="primary" data-testid="name-dialog-save">
+            {{ confirmLabel ?? "Сохранить" }}
+          </button>
+          <button type="button" @click="emit('close')">Отмена</button>
+        </div>
+      </form>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
