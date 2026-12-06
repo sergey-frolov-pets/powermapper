@@ -1,0 +1,160 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import PowerCanvas from "@/components/PowerCanvas.vue";
+import InspectorPanel from "@/components/InspectorPanel.vue";
+import type { PanelSpec } from "@/core/edit/panel";
+import type { CardView } from "@/core/layout/card";
+import type { LayoutResult } from "@/core/layout/layout";
+import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
+import {
+  describeSelection,
+  isSelectionEmpty,
+  type Selection,
+  type Target,
+} from "@/core/selection";
+
+defineProps<{
+  doc: PowerMapDoc | null;
+  layout: LayoutResult | null;
+  cardView: CardView;
+  mono: boolean;
+  selection: Selection;
+  panel: PanelSpec | null;
+  notice: string;
+  coarsePointer: boolean;
+  inspectTarget: Target | null;
+  panelOpen: boolean;
+  inspectorPeople: Person[];
+  inspectorRelation: Relation | null;
+  inspectorAt: { x: number; y: number } | null;
+  inspectorWaypoint: number | null;
+  photoError: string | null;
+  pendingDelete: { cards: string[]; edges: string[] } | null;
+}>();
+
+const emit = defineEmits<{
+  panelAction: [id: string];
+  spotMenu: [point: { x: number; y: number }, screen: { x: number; y: number }];
+  move: [id: string, x: number, y: number];
+  moveMany: [moves: { id: string; x: number; y: number }[]];
+  expandTeam: [teamId: string];
+  pick: [target: Target | null, additive: boolean];
+  inspect: [target: Target];
+  marquee: [selection: Selection, additive: boolean];
+  context: [target: Target | null, point: { x: number; y: number }, screen: { x: number; y: number }];
+  link: [from: string, to: string];
+  route: [id: string, via: { x: number; y: number }[]];
+  waypoint: [id: string, index: number];
+  waypointRemove: [id: string, index: number];
+  openInspector: [];
+  clearSelection: [];
+  doDelete: [];
+  cancelDelete: [];
+  startSample: [];
+  openImport: [];
+  patch: [id: string, patch: Partial<Person>];
+  patchMany: [ids: string[], patch: Partial<Person>];
+  relationPatch: [id: string, patch: Partial<Relation>];
+  waypointRemoveInPanel: [index: number];
+  waypointPickInPanel: [index: number];
+  selectRelation: [id: string];
+  deleteRelations: [ids: string[]];
+  askDelete: [];
+  duplicate: [];
+  unpin: [id: string];
+  addRelation: [from: string, to: string, kind: Relation["kind"]];
+  photoUpload: [file: File];
+  photoReset: [];
+  closeInspector: [];
+}>();
+
+const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
+const inspectorRef = ref<InstanceType<typeof InspectorPanel> | null>(null);
+
+defineExpose({
+  fit: () => canvasRef.value?.fit(),
+  isDragging: () => Boolean(canvasRef.value?.isDragging()),
+  pointerWorld: () => canvasRef.value?.pointerWorld?.() ?? null,
+  focusPersonId: () => inspectorRef.value?.focusId(),
+});
+</script>
+
+<template>
+  <section class="stage">
+    <div class="canvas-wrap">
+      <PowerCanvas
+        v-if="doc && layout"
+        ref="canvasRef"
+        :doc="doc"
+        :layout="layout"
+        :view="cardView"
+        :mono="mono"
+        :selection="selection"
+        :panel="panel"
+        @panel-action="emit('panelAction', $event)"
+        @spot-menu="(p, s) => emit('spotMenu', p, s)"
+        @move="(id, x, y) => emit('move', id, x, y)"
+        @move-many="emit('moveMany', $event)"
+        @expand-team="emit('expandTeam', $event)"
+        @pick="(t, a) => emit('pick', t, a)"
+        @inspect="emit('inspect', $event)"
+        @marquee="(s, a) => emit('marquee', s, a)"
+        @context="(t, p, s) => emit('context', t, p, s)"
+        @link="(from, to) => emit('link', from, to)"
+        @route="(id, via) => emit('route', id, via)"
+        @waypoint="(id, i) => emit('waypoint', id, i)"
+        @waypoint-remove="(id, i) => emit('waypointRemove', id, i)"
+      />
+      <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+      <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
+        <span>{{ describeSelection(selection) }}</span>
+        <button v-if="inspectTarget" type="button" :class="{ primary: coarsePointer }" @click="emit('openInspector')">
+          Свойства
+        </button>
+        <button type="button" @click="emit('clearSelection')">Снять</button>
+      </div>
+      <div v-if="pendingDelete" class="confirm-bar">
+        <span>
+          Удалить{{ pendingDelete.cards.length ? ` карточек: ${pendingDelete.cards.length}` : "" }}{{ pendingDelete.cards.length && pendingDelete.edges.length ? " и" : "" }}{{ pendingDelete.edges.length ? ` связей: ${pendingDelete.edges.length}` : "" }}?
+        </span>
+        <button type="button" class="danger" @click="emit('doDelete')">Удалить</button>
+        <button type="button" @click="emit('cancelDelete')">Отмена</button>
+      </div>
+      <div v-if="!doc" class="empty">
+        <div class="empty-card">
+          <p class="empty-title">Карта не загружена</p>
+          <p class="empty-note">Откройте пример или вставьте Mermaid-схему во вкладке импорта.</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-primary" @click="emit('startSample')">Открыть пример</button>
+            <button type="button" class="btn" @click="emit('openImport')">Импорт</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <InspectorPanel
+      v-if="doc && panelOpen && (inspectorPeople.length || inspectorRelation)"
+      ref="inspectorRef"
+      :doc="doc"
+      :people="inspectorPeople"
+      :relation="inspectorRelation"
+      :at="inspectorAt"
+      :waypoint="inspectorWaypoint"
+      :photo-error="photoError"
+      @patch="(id, patch) => emit('patch', id, patch)"
+      @patch-many="(ids, patch) => emit('patchMany', ids, patch)"
+      @relation-patch="(id, patch) => emit('relationPatch', id, patch)"
+      @waypoint-remove="emit('waypointRemoveInPanel', $event)"
+      @waypoint-pick="emit('waypointPickInPanel', $event)"
+      @select-relation="emit('selectRelation', $event)"
+      @delete-relations="emit('deleteRelations', $event)"
+      @delete="emit('askDelete')"
+      @duplicate="emit('duplicate')"
+      @unpin="emit('unpin', $event)"
+      @add-relation="(from, to, kind) => emit('addRelation', from, to, kind)"
+      @photo-upload="emit('photoUpload', $event)"
+      @photo-reset="emit('photoReset')"
+      @close="emit('closeInspector')"
+    />
+  </section>
+</template>
