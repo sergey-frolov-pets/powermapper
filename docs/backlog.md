@@ -66,16 +66,16 @@ _Оптимизация 06.12.2026: закрыты фактически сдел
 - [x] v1.1 · Базовый тач: пинч, long-press меню, drag без hover (остаток планшетного UX — BL-175) — BL-122
 - [x] R · План рефакторинга зафиксирован (`docs/refactor.md`) — BL-169
 - [x] R1 · Разбор `App.vue` → composables + shell (≤350 строк; факт ~238) — BL-170
+- [x] R2 · Разбор `PowerCanvas.vue` → `usePowerCanvas` + `styles/canvas.css` (≤500; факт ~230) — BL-171
 
 ## В работе
 
-- [ ] R2 · Разбор `PowerCanvas.vue` → drag / edge-edit / pointer composables (цель ≤500 строк) — BL-171
+- [ ] R3 · Разбор `InspectorPanel.vue` → Person/Relation/Team fields (цель ≤250 строк оболочки) — BL-172
 - [ ] M5 · Сохранение `.mmd` в файл: UI выбора профиля (code2graph / coords) + `showSaveFilePicker` / download fallback (экспортёр уже умеет `coordinates`) — BL-144
 
 ## Предстоит
 
 ### Рефакторинг (до крупных фич в App/холсте) — см. `docs/refactor.md`
-- [ ] R3 · Разбор `InspectorPanel.vue` → Person/Relation/Team fields (цель ≤250 строк оболочки) — BL-172
 - [ ] R4 · Границы модулей: фасад layout, убрать прямые импорты vendor из SFC, ключ locale — BL-173
 - [ ] R5 · ESLint flat config + lint в CI + Playwright smoke e2e — BL-174
 
