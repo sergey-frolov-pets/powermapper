@@ -27,8 +27,6 @@ const props = defineProps<{
   panel: PanelSpec | null;
   labelMoveEdge?: string | null;
   notice: string;
-  coarsePointer: boolean;
-  inspectTarget: Target | null;
   panelOpen: boolean;
   inspectorPeople: Person[];
   inspectorRelation: Relation | null;
@@ -64,8 +62,6 @@ const emit = defineEmits<{
   labelMove: [id: string, at: { x: number; y: number }];
   waypoint: [id: string, index: number];
   waypointRemove: [id: string, index: number];
-  openInspector: [];
-  clearSelection: [];
   doDelete: [];
   cancelDelete: [];
   startSample: [];
