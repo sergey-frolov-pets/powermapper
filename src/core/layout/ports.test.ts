@@ -145,23 +145,13 @@ describe("assignPorts", () => {
     expect(xs[1]).toBeCloseTo(expected[1], 0);
   });
 
-  it("fromAlong меняет порядок even-slots на грани", () => {
+  it("fromAlong — абсолютная позиция на грани, не even-slot", () => {
     const cards = new Map([
       ["a", { id: "a", x: 0, y: 0, width: 200, height: 80 }],
       ["b", { id: "b", x: 0, y: 200, width: 100, height: 80 }],
       ["c", { id: "c", x: 100, y: 200, width: 100, height: 80 }],
     ]);
-    const base = assignPorts(
-      [
-        { id: "r1", fromId: "a", toId: "b", kind: "reports", fromSide: "bottom", toSide: "top" },
-        { id: "r2", fromId: "a", toId: "c", kind: "reports", fromSide: "bottom", toSide: "top" },
-      ],
-      cards,
-    );
-    const x1 = base.get("r1")!.from.point.x;
-    const x2 = base.get("r2")!.from.point.x;
-    expect(x1).toBeLessThan(x2);
-    const swapped = assignPorts(
+    const ports = assignPorts(
       [
         {
           id: "r1",
@@ -170,21 +160,16 @@ describe("assignPorts", () => {
           kind: "reports",
           fromSide: "bottom",
           toSide: "top",
-          fromAlong: 180,
+          fromAlong: 160,
         },
-        {
-          id: "r2",
-          fromId: "a",
-          toId: "c",
-          kind: "reports",
-          fromSide: "bottom",
-          toSide: "top",
-          fromAlong: 20,
-        },
+        { id: "r2", fromId: "a", toId: "c", kind: "reports", fromSide: "bottom", toSide: "top" },
       ],
       cards,
     );
-    expect(swapped.get("r1")!.from.point.x).toBeGreaterThan(swapped.get("r2")!.from.point.x);
+    expect(ports.get("r1")!.from.point.x).toBeCloseTo(160, 5);
+    // Авто-якорь — единственный even-slot (середина).
+    const inset = cornerInset(200);
+    expect(ports.get("r2")!.from.point.x).toBeCloseTo((inset + (200 - inset)) / 2, 5);
   });
 
   it("ранговое влияние: авто верх/низ, явный боковой якорь сохраняется", () => {

@@ -56,7 +56,16 @@ const emit = defineEmits<{
   marquee: [selection: Selection, additive: boolean];
   context: [target: Target | null, point: { x: number; y: number }, screen: { x: number; y: number }];
   link: [from: string, to: string];
-  route: [id: string, via: { x: number; y: number }[]];
+  route: [
+    id: string,
+    via: { x: number; y: number }[],
+    sides?: {
+      fromSide?: "top" | "bottom" | "left" | "right";
+      toSide?: "top" | "bottom" | "left" | "right";
+      fromAlong?: number;
+      toAlong?: number;
+    },
+  ];
   labelMove: [id: string, at: { x: number; y: number }];
   waypoint: [id: string, index: number];
   waypointRemove: [id: string, index: number];
@@ -178,7 +187,7 @@ defineExpose({
         @marquee="(s, a) => emit('marquee', s, a)"
         @context="(t, p, s) => emit('context', t, p, s)"
         @link="(from, to) => emit('link', from, to)"
-        @route="(id, via) => emit('route', id, via)"
+        @route="(id, via, sides) => emit('route', id, via, sides)"
         @label-move="(id, at) => emit('labelMove', id, at)"
         @waypoint="(id, i) => emit('waypoint', id, i)"
         @waypoint-remove="(id, i) => emit('waypointRemove', id, i)"

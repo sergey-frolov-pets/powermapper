@@ -3,6 +3,7 @@ import {
   allowedSidesForStraight,
   inVisibilitySector,
   nearestSide,
+  projectToPerimeter,
   startEdgeDrag,
   stepEdgeDrag,
 } from "./edge-drag";
@@ -166,5 +167,33 @@ describe("edge-drag: якорь до via", () => {
     const onRight = stepEdgeDrag(start, { from: tall, to: peer }, { x: 150, y: 72 });
     expect(onRight.fromSide).toBe("right");
     expect(onRight.fromAlong).toBeDefined();
+  });
+
+  it("якорь едет непрерывно по грани и переходит на соседнюю", () => {
+    const box = { id: "a", x: 0, y: 0, width: 120, height: 80 };
+    const peer = { id: "b", x: 200, y: 0, width: 120, height: 80 };
+    const start = startEdgeDrag({
+      pointer: { x: 40, y: 80 },
+      from: { x: 40, y: 80 },
+      to: { x: 200, y: 40 },
+      via: [],
+      fromSide: "bottom",
+      toSide: "left",
+      straight: false,
+    });
+    const mid = stepEdgeDrag(start, { from: box, to: peer }, { x: 90, y: 95 });
+    expect(mid.fromSide).toBe("bottom");
+    expect(mid.fromAlong).toBeCloseTo(90, 0);
+    const corner = stepEdgeDrag(mid, { from: box, to: peer }, { x: 140, y: 70 });
+    expect(corner.fromSide).toBe("right");
+    expect(corner.fromAlong).toBeGreaterThan(40);
+  });
+
+  it("projectToPerimeter обходит углы снаружи", () => {
+    const box = { x: 0, y: 0, width: 100, height: 80 };
+    expect(projectToPerimeter(box, { x: 50, y: 100 }).side).toBe("bottom");
+    expect(projectToPerimeter(box, { x: 120, y: 40 }).side).toBe("right");
+    expect(projectToPerimeter(box, { x: 120, y: -10 }).side).toBe("right");
+    expect(projectToPerimeter(box, { x: 50, y: -10 }).side).toBe("top");
   });
 });

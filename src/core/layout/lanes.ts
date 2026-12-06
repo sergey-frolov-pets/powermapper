@@ -174,21 +174,19 @@ export function spreadContacts(routes: readonly LaneRoute[], cards: readonly Lan
       const pb = b.route.points[b.index];
       return horizontal ? pa.x - pb.x : pa.y - pb.y;
     });
-    const expected = evenEdgeSlots(sorted.length, lo, hi);
-    let spaced = true;
-    for (let i = 0; i < sorted.length; i += 1) {
-      const p = sorted[i].route.points[sorted[i].index];
-      const v = horizontal ? p.x : p.y;
-      if (Math.abs(v - expected[i]) > 1.5) {
-        spaced = false;
-        break;
-      }
-      if (i > 0 && Math.abs(v - (horizontal ? sorted[i - 1].route.points[sorted[i - 1].index].x : sorted[i - 1].route.points[sorted[i - 1].index].y)) < CONTACT_GAP - 0.6) {
-        spaced = false;
+    // Только при слипании — иначе ручной along после драга сбросится в even-slot.
+    let collided = false;
+    for (let i = 1; i < sorted.length; i += 1) {
+      const a = sorted[i - 1].route.points[sorted[i - 1].index];
+      const b = sorted[i].route.points[sorted[i].index];
+      const gap = horizontal ? Math.abs(b.x - a.x) : Math.abs(b.y - a.y);
+      if (gap < CONTACT_GAP - 0.6) {
+        collided = true;
         break;
       }
     }
-    if (spaced) continue;
+    if (!collided) continue;
+    const expected = evenEdgeSlots(sorted.length, lo, hi);
     for (let i = 0; i < sorted.length; i += 1) {
       writePort(sorted[i], expected[i], horizontal, cards);
     }

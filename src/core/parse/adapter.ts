@@ -20,13 +20,23 @@ export interface ParseOutcome {
 type EdgeLine = NonNullable<Relation["line"]>;
 type Point = { x: number; y: number };
 
+type EdgeSide = NonNullable<Relation["fromSide"]>;
+
 interface EdgeExtra {
   line?: EdgeLine;
   via?: Point[];
+  fromSide?: EdgeSide;
+  toSide?: EdgeSide;
+  fromAlong?: number;
+  toAlong?: number;
 }
 
 const LINE_ATTR_RE = /\sline=(straight|elbow|curve)\b/i;
 const VIA_ATTR_RE = /\svia=("[^"]*"|'[^']*'|\S+)/;
+const FROM_SIDE_RE = /\sfromSide=(top|bottom|left|right)\b/i;
+const TO_SIDE_RE = /\stoSide=(top|bottom|left|right)\b/i;
+const FROM_ALONG_RE = /\sfromAlong=(-?\d+(?:\.\d+)?)\b/i;
+const TO_ALONG_RE = /\stoAlong=(-?\d+(?:\.\d+)?)\b/i;
 /** Стрелка со своим именем: `A -enemy-> B` и `A <-enemy-> B`. */
 const NAMED_EDGE_RE = /^(.*?)\s+-\s*[\p{L}][\p{L}\p{N}_-]*\s*->\s*(.+)$/u;
 const NAMED_BOTH_RE = /^(.*?)\s+<-\s*[\p{L}][\p{L}\p{N}_-]*\s*->\s*(.+)$/u;
@@ -109,18 +119,43 @@ function parseViaValue(token: string): Point[] {
 function takeEdgeExtra(raw: string): { text: string; extra: EdgeExtra | null } {
   let text = raw;
   const extra: EdgeExtra = {};
-  const lineMatch = LINE_ATTR_RE.exec(text);
-  if (lineMatch) {
-    extra.line = lineMatch[1]!.toLowerCase() as EdgeLine;
-    text = text.slice(0, lineMatch.index) + text.slice(lineMatch.index + lineMatch[0].length);
-  }
-  const viaMatch = VIA_ATTR_RE.exec(text);
-  if (viaMatch) {
-    const via = parseViaValue(viaMatch[1]!);
+  const take = (re: RegExp, apply: (m: RegExpExecArray) => void): void => {
+    const match = re.exec(text);
+    if (!match) return;
+    apply(match);
+    text = text.slice(0, match.index) + text.slice(match.index + match[0].length);
+  };
+  take(LINE_ATTR_RE, (m) => {
+    extra.line = m[1]!.toLowerCase() as EdgeLine;
+  });
+  take(VIA_ATTR_RE, (m) => {
+    const via = parseViaValue(m[1]!);
     if (via.length) extra.via = via;
-    text = text.slice(0, viaMatch.index) + text.slice(viaMatch.index + viaMatch[0].length);
+  });
+  take(FROM_SIDE_RE, (m) => {
+    extra.fromSide = m[1]!.toLowerCase() as EdgeSide;
+  });
+  take(TO_SIDE_RE, (m) => {
+    extra.toSide = m[1]!.toLowerCase() as EdgeSide;
+  });
+  take(FROM_ALONG_RE, (m) => {
+    const n = Number(m[1]);
+    if (Number.isFinite(n)) extra.fromAlong = n;
+  });
+  take(TO_ALONG_RE, (m) => {
+    const n = Number(m[1]);
+    if (Number.isFinite(n)) extra.toAlong = n;
+  });
+  if (
+    !extra.line &&
+    !extra.via &&
+    !extra.fromSide &&
+    !extra.toSide &&
+    extra.fromAlong === undefined &&
+    extra.toAlong === undefined
+  ) {
+    return { text: raw, extra: null };
   }
-  if (!extra.line && !extra.via) return { text: raw, extra: null };
   return { text: text.replace(/\s{2,}/g, " ").trim(), extra };
 }
 
@@ -154,11 +189,14 @@ function extractEdgeExtras(source: string): { text: string; extras: Map<string, 
 function applyEdgeExtras(doc: PowerMapDoc, extras: Map<string, EdgeExtra[]>): void {
   if (extras.size === 0) return;
   for (const r of doc.relations) {
-    if (r.kind !== "influence") continue;
     const extra = extras.get(`${r.from}->${r.to}`)?.shift();
     if (!extra) continue;
     if (extra.line) r.line = extra.line;
     if (extra.via) r.via = extra.via.map((p) => ({ ...p }));
+    if (extra.fromSide) r.fromSide = extra.fromSide;
+    if (extra.toSide) r.toSide = extra.toSide;
+    if (extra.fromAlong !== undefined) r.fromAlong = extra.fromAlong;
+    if (extra.toAlong !== undefined) r.toAlong = extra.toAlong;
   }
 }
 
