@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { ChevronDown, Map } from "@lucide/vue";
 import type { LayoutResult } from "@/core/layout";
-import { centerOn, minimapBox } from "@/core/render/minimap";
+import {
+  centerOn,
+  loadMinimapCollapsed,
+  minimapBox,
+  saveMinimapCollapsed,
+} from "@/core/render/minimap";
 
 /**
  * Миникарта: вся карта в масштабе плюс рамка видимой области.
- * Клик и протяжка переносят центр вида; сама карта в подложке `pointer-events` не глушит.
+ * Клик и протяжка переносят центр вида; саму карту можно свернуть.
  */
 const props = withDefaults(
   defineProps<{
@@ -21,6 +27,9 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ navigate: [tx: number, ty: number] }>();
+
+const collapsed = ref(loadMinimapCollapsed());
+watch(collapsed, (next) => saveMinimapCollapsed(next));
 
 const box = computed(() =>
   minimapBox({
@@ -41,6 +50,10 @@ const view = computed(() => box.value.view);
 
 const dragging = ref(false);
 const origin = computed(() => props.layout.origin ?? { x: 0, y: 0 });
+
+function toggleCollapsed(): void {
+  collapsed.value = !collapsed.value;
+}
 
 function moveTo(event: PointerEvent): void {
   const host = event.currentTarget as SVGSVGElement | null;
@@ -70,63 +83,137 @@ function onUp(): void {
 </script>
 
 <template>
-  <svg
-    class="minimap"
-    :width="width"
-    :height="height"
-    :viewBox="`0 0 ${width} ${height}`"
-    role="img"
-    aria-label="Обзор карты"
-    @pointerdown="onDown"
-    @pointermove="onMove"
-    @pointerup="onUp"
-    @pointercancel="onUp"
-  >
-    <rect class="paper" x="0" y="0" :width="width" :height="height" rx="4" />
-    <g class="mini-frames">
-      <rect
-        v-for="f in layout.frames"
-        :key="f.id"
-        :x="(f.x - origin.x) * k"
-        :y="(f.y - origin.y) * k"
-        :width="f.width * k"
-        :height="f.height * k"
-        rx="2"
-        :fill="f.fill"
-        fill-opacity="0.35"
-        :stroke="f.stroke"
-        stroke-width="0.5"
-      />
-    </g>
-    <g class="mini-cards">
-      <rect
-        v-for="c in layout.cards"
-        :key="c.id"
-        :x="(c.x - origin.x) * k"
-        :y="(c.y - origin.y) * k"
-        :width="Math.max(1.5, c.width * k)"
-        :height="Math.max(1.5, c.height * k)"
-        rx="1"
-      />
-    </g>
-    <rect class="viewport" :x="view.x" :y="view.y" :width="view.w" :height="view.h" rx="3" />
-  </svg>
+  <div class="minimap-host" :class="{ collapsed }">
+    <button
+      v-if="collapsed"
+      type="button"
+      class="minimap-open"
+      aria-label="Показать обзор карты"
+      title="Показать обзор карты"
+      @click="toggleCollapsed"
+    >
+      <Map class="minimap-open-icon" :size="14" aria-hidden="true" />
+      <span>Обзор</span>
+    </button>
+
+    <div v-else class="minimap-panel">
+      <button
+        type="button"
+        class="minimap-collapse"
+        aria-label="Свернуть обзор карты"
+        title="Свернуть обзор"
+        @click="toggleCollapsed"
+      >
+        <ChevronDown :size="14" aria-hidden="true" />
+      </button>
+      <svg
+        class="minimap"
+        :width="width"
+        :height="height"
+        :viewBox="`0 0 ${width} ${height}`"
+        role="img"
+        aria-label="Обзор карты"
+        @pointerdown="onDown"
+        @pointermove="onMove"
+        @pointerup="onUp"
+        @pointercancel="onUp"
+      >
+        <rect class="paper" x="0" y="0" :width="width" :height="height" rx="4" />
+        <g class="mini-frames">
+          <rect
+            v-for="f in layout.frames"
+            :key="f.id"
+            :x="(f.x - origin.x) * k"
+            :y="(f.y - origin.y) * k"
+            :width="f.width * k"
+            :height="f.height * k"
+            rx="2"
+            :fill="f.fill"
+            fill-opacity="0.35"
+            :stroke="f.stroke"
+            stroke-width="0.5"
+          />
+        </g>
+        <g class="mini-cards">
+          <rect
+            v-for="c in layout.cards"
+            :key="c.id"
+            :x="(c.x - origin.x) * k"
+            :y="(c.y - origin.y) * k"
+            :width="Math.max(1.5, c.width * k)"
+            :height="Math.max(1.5, c.height * k)"
+            rx="1"
+          />
+        </g>
+        <rect class="viewport" :x="view.x" :y="view.y" :width="view.w" :height="view.h" rx="3" />
+      </svg>
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.minimap {
+.minimap-host {
   position: absolute;
   right: 10px;
   bottom: 48px;
-  cursor: crosshair;
-  touch-action: none;
-  border-radius: 6px;
+  z-index: 2;
+}
+.minimap-panel {
+  position: relative;
   opacity: 0.85;
   transition: opacity 120ms ease;
 }
-.minimap:hover,
-.minimap:focus-within {
+.minimap-panel:hover,
+.minimap-panel:focus-within {
   opacity: 1;
+}
+.minimap {
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+  border-radius: 6px;
+}
+.minimap-collapse {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--pm-surface, #fff) 92%, transparent);
+  color: var(--pm-ink-muted, #57606a);
+  cursor: pointer;
+}
+.minimap-collapse:hover,
+.minimap-collapse:focus-visible {
+  color: var(--pm-ink, #1f2328);
+  border-color: var(--pm-selection, #0969da);
+}
+.minimap-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 12px system-ui, sans-serif;
+  padding: 5px 9px;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--pm-surface, #fff) 92%, transparent);
+  color: var(--pm-ink, #1f2328);
+  cursor: pointer;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--pm-ink, #1f2328) 8%, transparent);
+}
+.minimap-open:hover,
+.minimap-open:focus-visible {
+  border-color: var(--pm-selection, #0969da);
+}
+.minimap-open-icon {
+  flex-shrink: 0;
 }
 .paper {
   fill: color-mix(in srgb, var(--pm-surface, #fff) 90%, transparent);
@@ -143,7 +230,7 @@ function onUp(): void {
   pointer-events: none;
 }
 @container (max-width: 520px) {
-  .minimap {
+  .minimap-host {
     display: none;
   }
 }
