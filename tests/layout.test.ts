@@ -132,6 +132,22 @@ describe("computeLayout", () => {
     expect(JSON.stringify(computeLayout(doc))).toBe(JSON.stringify(computeLayout(doc)));
   });
 
+  it("labelAt фиксирует mid подписи", () => {
+    const base = computeLayout(doc);
+    const link = base.links.find((l) => l.relation.label?.trim()) ?? base.links[0];
+    expect(link).toBeTruthy();
+    const withLabel = {
+      ...doc,
+      relations: doc.relations.map((r) =>
+        r.id === link.id
+          ? { ...r, label: r.label?.trim() ? r.label : "метка", labelAt: { x: 42, y: 77 } }
+          : r,
+      ),
+    };
+    const mid = computeLayout(withLabel).links.find((l) => l.id === link.id)!.mid;
+    expect(mid).toEqual({ x: 42, y: 77 });
+  });
+
   it("закреплённая карточка стоит там, куда её поставили", () => {
     const moved = withPinned(doc, "sales", 500, 40);
     const layout = computeLayout(moved);

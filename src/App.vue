@@ -60,7 +60,7 @@ const {
   deleteRelationsOnly, duplicateSelection, addLink, relayoutAll, unpin, copySelected, pasteHere, expandTeam,
   saveTeam, deleteGroup, onGroupFile, insertGroups, onPanelAction, onContext, onSpotMenu, onCtxPick,
   onStripUpdate, addLinkType, patchLinkType, deleteLinkType, toggleComms,
-  consumeLinkPick, cancelAddLink,
+  consumeLinkPick, cancelAddLink, cancelLabelMove, finishLabelMove, labelMoveEdge,
 } = actions;
 
 const issues = ref<ExtParseError[]>([]);
@@ -211,6 +211,10 @@ registerNudgeShortcuts(shortcuts, {
 
 function onCanvasPick(target: Parameters<typeof onPick>[0], additive: boolean): void {
   if (consumeLinkPick(target)) return;
+  // Смена выделения сбрасывает режим «Передвинуть подпись».
+  if (labelMoveEdge.value && (!target || target.kind !== "edge" || target.id !== labelMoveEdge.value)) {
+    cancelLabelMove();
+  }
   onPick(target, additive);
   stageRef.value?.focusCanvas?.();
 }
@@ -224,6 +228,7 @@ shortcuts.register({
   id: "escape", label: "Снять выделение / закрыть диалог", combo: "Escape",
   run: () => {
     if (cancelAddLink()) return;
+    if (cancelLabelMove()) return;
     if (ctxMenu.value) { ctxMenu.value = null; return; }
     if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
@@ -295,7 +300,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
 
     <AppStage
       ref="stageRef" :doc="doc" :layout="layout" :card-view="cardView" :mono="theme === 'mono'"
-      :selection="selection" :panel="panel" :notice="notice" :coarse-pointer="coarsePointer"
+      :selection="selection" :panel="panel" :label-move-edge="labelMoveEdge" :notice="notice" :coarse-pointer="coarsePointer"
       :inspect-target="inspectTarget" :panel-open="panelOpen" :inspector-people="inspectorPeople"
       :inspector-relation="inspectorRelation" :inspector-at="inspectorAt" :inspector-waypoint="inspectorWaypoint"
       :photo-error="photoError" :pending-delete="pendingDelete"
@@ -303,6 +308,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @panel-action="onPanelAction" @spot-menu="onSpotMenu" @move="onMove" @move-many="onMoveMany"
       @expand-team="expandTeam" @pick="onCanvasPick" @inspect="onCanvasInspect" @marquee="onMarquee"
       @context="onContext" @link="(from, to) => addLink(from, to, 'influence')" @route="onRoute"
+      @label-move="finishLabelMove"
       @waypoint="onWaypointPick" @waypoint-remove="onWaypointDelete" @open-inspector="openInspector"
       @clear-selection="clearSelection" @do-delete="doDelete" @cancel-delete="pendingDelete = null"
       @start-sample="startSample" @open-import="importOpen = true" @patch="patchPerson" @patch-many="patchMany"

@@ -76,20 +76,6 @@ export function nearestSide(box: Box, point: Pt): Side {
   return "right";
 }
 
-function distToBox(box: Box, p: Pt): number {
-  const cx = clamp(p.x, box.x, box.x + box.width);
-  const cy = clamp(p.y, box.y, box.y + box.height);
-  return Math.hypot(p.x - cx, p.y - cy);
-}
-
-function distToSegment(a: Pt, b: Pt, p: Pt): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len2 = dx * dx + dy * dy || 1;
-  const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0, 1);
-  return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
-}
-
 /** Грань, допустимая для прямой: peer должен быть в секторе видимости. */
 export function allowedSidesForStraight(box: Box, peer: Box, peerSide: Side): Side[] {
   const range = edgeUsableRange(peer, peerSide);
@@ -153,10 +139,9 @@ export function startEdgeDrag(input: {
   };
 }
 
-const VIA_INSERT_GAP = 28;
-
 /**
- * Шаг драга: сначала якорь, при уходе от хорды — вставка via (не для прямой).
+ * Шаг драга: якорь/грани или существующий via.
+ * Новые узлы автоматически не вставляем — только кнопкой «добавить узел».
  */
 export function stepEdgeDrag(
   model: EdgeDragModel,
@@ -221,39 +206,5 @@ export function stepEdgeDrag(
     }
   }
 
-  if (next.straight) return next;
-
-  // Переход к via: далеко от обеих карточек и от текущей хорды.
-  const fromPort = portAt(
-    cards.from,
-    next.fromSide,
-    (edgeUsableRange(cards.from, next.fromSide).lo + edgeUsableRange(cards.from, next.fromSide).hi) / 2,
-  ).point;
-  const toPort = portAt(
-    cards.to,
-    next.toSide,
-    (edgeUsableRange(cards.to, next.toSide).lo + edgeUsableRange(cards.to, next.toSide).hi) / 2,
-  ).point;
-  const awayCards =
-    distToBox(cards.from, pointer) > VIA_INSERT_GAP && distToBox(cards.to, pointer) > VIA_INSERT_GAP;
-  const awayChord = distToSegment(fromPort, toPort, pointer) > VIA_INSERT_GAP;
-  if (awayCards && awayChord) {
-    const via = next.via.slice();
-    // Вставляем в середину цепочки from…via…to по проекции.
-    let slot = via.length;
-    const chain = [fromPort, ...via, toPort];
-    let best = Infinity;
-    for (let i = 0; i < chain.length - 1; i += 1) {
-      const d = distToSegment(chain[i], chain[i + 1], pointer);
-      if (d < best) {
-        best = d;
-        slot = i;
-      }
-    }
-    via.splice(slot, 0, { x: Math.round(pointer.x), y: Math.round(pointer.y) });
-    next.phase = "via";
-    next.via = via;
-    next.viaIndex = slot;
-  }
   return next;
 }

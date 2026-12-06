@@ -92,6 +92,8 @@ export function useContextActions(deps: ContextActionsDeps) {
   } | null>(null);
   /** Режим «Добавить связь»: ждём клик по целевой карточке. */
   const linkFrom = ref<string | null>(null);
+  /** Режим «Передвинуть подпись»: id связи, у которой двигаем текст. */
+  const labelMoveEdge = ref<string | null>(null);
 
   onScopeDispose(() => {
     if (deleteTimer) clearTimeout(deleteTimer);
@@ -115,6 +117,36 @@ export function useContextActions(deps: ContextActionsDeps) {
         { id: "team-delete", title: "Удалить группу", icon: "trash", danger: true },
       ];
       return { at: { x: frame.x + frame.width, y: frame.y + frame.height / 2 }, actions };
+    }
+
+    // Связь: добавить/удалить узел вручную, удалить связь — без подтверждения.
+    if (s.edges.length === 1 && !s.cards.length && !s.teams.length) {
+      const edgeId = s.edges[0];
+      const link = l.links.find((x) => x.id === edgeId);
+      const relation = d.relations.find((r) => r.id === edgeId);
+      if (!link || !relation) return null;
+      const picked = deps.pickedWaypoint.value;
+      const hasPicked = Boolean(picked && picked.edge === edgeId);
+      const hasLabel = Boolean(relation.label?.trim());
+      const actions: PanelAction[] = [
+        {
+          id: "edge-add-node",
+          title: "Добавить узел",
+          icon: "plus",
+          disabled: relation.line === "straight",
+        },
+        {
+          id: "edge-remove-node",
+          title: "Удалить выделенный узел",
+          icon: "minus",
+          disabled: !hasPicked,
+        },
+      ];
+      if (hasLabel) {
+        actions.push({ id: "edge-move-label", title: "Передвинуть подпись", icon: "text-move" });
+      }
+      actions.push({ id: "edge-delete", title: "Удалить связь", icon: "trash", danger: true });
+      return { at: { x: link.mid.x + 16, y: link.mid.y }, actions };
     }
 
     if (!s.cards.length || s.edges.length || s.teams.length) return null;
@@ -478,6 +510,49 @@ export function useContextActions(deps: ContextActionsDeps) {
     deps.say(`вставлено групп: ${res.teams}, карточек: ${res.ids.length}`);
   }
 
+  /** Добавить via в середину выделенной связи и выделить новый узел. */
+  function addEdgeNode(): void {
+    const edgeId = deps.selection.value.edges[0];
+    if (!edgeId || !deps.doc.value) return;
+    const relation = deps.doc.value.relations.find((r) => r.id === edgeId);
+    if (!relation || relation.line === "straight") return;
+    const link = deps.layout.value?.links.find((l) => l.id === edgeId);
+    const via = (relation.via ?? []).map((p) => ({ ...p }));
+    let point = link
+      ? {
+          x: Math.round((link.from.x + link.to.x) / 2),
+          y: Math.round((link.from.y + link.to.y) / 2),
+        }
+      : { x: 0, y: 0 };
+    if (link && link.points.length >= 2) {
+      // Вставка на середину самого длинного сегмента пути.
+      let best = 0;
+      let bestLen = -1;
+      for (let i = 0; i < link.points.length - 1; i += 1) {
+        const a = link.points[i];
+        const b = link.points[i + 1];
+        const len = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        if (len > bestLen) {
+          bestLen = len;
+          best = i;
+          point = {
+            x: Math.round((a.x + b.x) / 2),
+            y: Math.round((a.y + b.y) / 2),
+          };
+        }
+      }
+      // Индекс в via: сегмент 0 = до первого via, последний = после последнего.
+      const slot = Math.min(best, via.length);
+      via.splice(slot, 0, point);
+      patchRelation(edgeId, routePatch(relation, via));
+      deps.pickedWaypoint.value = { edge: edgeId, index: slot };
+      return;
+    }
+    via.push(point);
+    patchRelation(edgeId, routePatch(relation, via));
+    deps.pickedWaypoint.value = { edge: edgeId, index: via.length - 1 };
+  }
+
   function onPanelAction(id: string): void {
     if (id === "boss" || id === "colleague" || id === "subordinate") addRelativeCard(id);
     else if (id === "add-link") beginAddLink();
@@ -486,7 +561,20 @@ export function useContextActions(deps: ContextActionsDeps) {
     else if (id === "group") createGroupFromSelection();
     else if (id === "delete") askDelete();
     else if (id === "props") deps.openInspector();
-    else if (id === "team-props") teamDialog.value = { mode: "edit", teamId: deps.selection.value.teams[0] };
+    else if (id === "edge-add-node") addEdgeNode();
+    else if (id === "edge-remove-node") {
+      const picked = deps.pickedWaypoint.value;
+      if (picked) onWaypointDelete(picked.edge, picked.index);
+    } else if (id === "edge-delete") {
+      const edges = [...deps.selection.value.edges];
+      if (edges.length) deleteRelationsOnly(edges);
+    } else if (id === "edge-move-label") {
+      const edgeId = deps.selection.value.edges[0];
+      if (edgeId) {
+        labelMoveEdge.value = edgeId;
+        deps.say("перетащите подпись на новое место");
+      }
+    } else if (id === "team-props") teamDialog.value = { mode: "edit", teamId: deps.selection.value.teams[0] };
     else if (id === "team-subgroup") {
       teamDialog.value = { mode: "create", parent: deps.selection.value.teams[0] };
     } else if (id === "team-duplicate") duplicateGroup(deps.selection.value.teams[0]);
@@ -650,7 +738,20 @@ export function useContextActions(deps: ContextActionsDeps) {
     deleteLinkType,
     toggleComms,
     linkFrom,
+    labelMoveEdge,
     consumeLinkPick,
     cancelAddLink,
+    cancelLabelMove: (): boolean => {
+      if (!labelMoveEdge.value) return false;
+      labelMoveEdge.value = null;
+      deps.say("перемещение подписи отменено");
+      return true;
+    },
+    finishLabelMove: (id: string, at: { x: number; y: number }) => {
+      if (labelMoveEdge.value !== id) return;
+      patchRelation(id, { labelAt: { x: Math.round(at.x), y: Math.round(at.y) } });
+      labelMoveEdge.value = null;
+      deps.say("подпись сдвинута");
+    },
   };
 }
