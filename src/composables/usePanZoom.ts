@@ -6,13 +6,26 @@ export interface PanZoomState {
   ty: number;
 }
 
+/** Нижняя и верхняя граница масштаба редактора. */
+export const PAN_ZOOM_MIN = 0.25;
+export const PAN_ZOOM_MAX = 2.5;
+
+/** Разбор поля «85%» / «85» → масштаб 0.85; иначе null. */
+export function parseZoomPercent(raw: string): number | null {
+  const cleaned = raw.replace(/%/g, "").replace(",", ".").trim();
+  if (!cleaned) return null;
+  const n = Number.parseFloat(cleaned);
+  if (!Number.isFinite(n)) return null;
+  return n / 100;
+}
+
 export function usePanZoom(initial: PanZoomState = { scale: 1, tx: 24, ty: 24 }) {
   const scale = ref(initial.scale);
   const tx = ref(initial.tx);
   const ty = ref(initial.ty);
 
-  const MIN = 0.25;
-  const MAX = 2.5;
+  const MIN = PAN_ZOOM_MIN;
+  const MAX = PAN_ZOOM_MAX;
 
   const transform = computed(() => `translate(${tx.value} ${ty.value}) scale(${scale.value})`);
 
@@ -23,6 +36,17 @@ export function usePanZoom(initial: PanZoomState = { scale: 1, tx: 24, ty: 24 })
   /** Зум к точке под курсором: точка остаётся на месте. */
   function zoomAt(x: number, y: number, factor: number): void {
     const next = Math.min(MAX, Math.max(MIN, scale.value * factor));
+    if (next === scale.value) return;
+    const world = screenToWorld(x, y);
+    scale.value = next;
+    tx.value = x - world.x * next;
+    ty.value = y - world.y * next;
+  }
+
+  /** Абсолютный масштаб с якорем в точке экрана. */
+  function setScaleAt(x: number, y: number, nextScale: number): void {
+    if (!Number.isFinite(nextScale)) return;
+    const next = Math.min(MAX, Math.max(MIN, nextScale));
     if (next === scale.value) return;
     const world = screenToWorld(x, y);
     scale.value = next;
@@ -101,6 +125,7 @@ export function usePanZoom(initial: PanZoomState = { scale: 1, tx: 24, ty: 24 })
     transform,
     screenToWorld,
     zoomAt,
+    setScaleAt,
     onWheel,
     startPan,
     movePan,

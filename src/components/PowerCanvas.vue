@@ -10,6 +10,7 @@ import CanvasLegend from "./canvas/CanvasLegend.vue";
 import MiniMap from "./canvas/MiniMap.vue";
 import CommsTable from "./canvas/CommsTable.vue";
 import ActionPanel from "./ActionPanel.vue";
+import ActionIcon from "./icons/ActionIcon.vue";
 import type { PanelSpec } from "@/core/edit/panel";
 import type { LayoutResult } from "@/core/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
@@ -17,9 +18,10 @@ import type { CardView } from "@/core/layout";
 import { photoHref } from "@/core/render/avatar";
 import { COMMS_DRAG_ID, LEGEND_DRAG_ID } from "@/core/render/legend";
 import type { Selection } from "@/core/selection";
-import { computed } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { usePowerCanvas } from "@/composables/usePowerCanvas";
 import { canvasAriaLabel } from "@/core/a11y/announce";
+import { parseZoomPercent } from "@/composables/usePanZoom";
 
 const props = defineProps<{
   doc: PowerMapDoc;
@@ -93,6 +95,48 @@ defineExpose({
   viewSize: () => ({ w: size.value.w, h: size.value.h }),
   focusHost: () => host.value?.focus({ preventScroll: true }),
 });
+
+const zoomEditing = ref(false);
+const zoomDraft = ref("");
+const zoomPercent = computed(() => Math.round(pan.scale.value * 100));
+const zoomDisplay = computed(() =>
+  zoomEditing.value ? zoomDraft.value : `${zoomPercent.value}%`,
+);
+
+watch(zoomPercent, (next) => {
+  if (!zoomEditing.value) zoomDraft.value = `${next}%`;
+});
+
+function beginZoomEdit(event: FocusEvent): void {
+  zoomEditing.value = true;
+  zoomDraft.value = String(zoomPercent.value);
+  const input = event.target as HTMLInputElement;
+  void nextTick(() => input.select());
+}
+
+function commitZoomEdit(): void {
+  if (!zoomEditing.value) return;
+  zoomEditing.value = false;
+  const next = parseZoomPercent(zoomDraft.value);
+  if (next == null) {
+    zoomDraft.value = `${zoomPercent.value}%`;
+    return;
+  }
+  pan.setScaleAt(size.value.w / 2, size.value.h / 2, next);
+  zoomDraft.value = `${Math.round(pan.scale.value * 100)}%`;
+}
+
+function onZoomKeydown(event: KeyboardEvent): void {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    (event.target as HTMLInputElement).blur();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    zoomEditing.value = false;
+    zoomDraft.value = `${zoomPercent.value}%`;
+    (event.target as HTMLInputElement).blur();
+  }
+}
 </script>
 
 <template>
@@ -276,100 +320,124 @@ defineExpose({
       :actions="panel.actions"
       @action="(id) => emit('panelAction', id)"
     />
-    <MiniMap
-      :layout="layout"
-      :scale="pan.scale.value"
-      :tx="pan.tx.value"
-      :ty="pan.ty.value"
-      :view-width="size.w"
-      :view-height="size.h"
-      @navigate="onMiniNavigate"
-    />
     <template v-if="!presenting">
       <div class="tools">
-        <button
-          type="button"
-          class="tool-toggle"
-          :class="{ on: locked }"
-          :aria-pressed="locked"
-          :aria-label="locked ? 'Снять замок: элементы снова двигаются' : 'Замок: зафиксировать элементы'"
-          :title="
-            locked
-              ? 'Элементы зафиксированы: протяжка переносит холст, два пальца — зум'
-              : 'Зафиксировать элементы, чтобы случайно не сдвинуть'
-          "
-          @click="toggleLock"
-        >
-          <!-- Heroicons outline lock-closed / lock-open, MIT © Tailwind Labs -->
-          <svg
-            v-if="locked"
-            class="tool-icon"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+        <MiniMap
+          embedded
+          :layout="layout"
+          :scale="pan.scale.value"
+          :tx="pan.tx.value"
+          :ty="pan.ty.value"
+          :view-width="size.w"
+          :view-height="size.h"
+          :width="148"
+          @navigate="onMiniNavigate"
+        />
+        <div class="tools-row">
+          <button
+            type="button"
+            class="tool-toggle"
+            :class="{ on: locked }"
+            :aria-pressed="locked"
+            :aria-label="locked ? 'Снять замок: элементы снова двигаются' : 'Замок: зафиксировать элементы'"
+            :title="
+              locked
+                ? 'Элементы зафиксированы: протяжка переносит холст, два пальца — зум'
+                : 'Зафиксировать элементы, чтобы случайно не сдвинуть'
+            "
+            @click="toggleLock"
           >
-            <path
-              d="M16.5 10.5V6.75C16.5 4.26472 14.4853 2.25 12 2.25C9.51472 2.25 7.5 4.26472 7.5 6.75V10.5M6.75 21.75H17.25C18.4926 21.75 19.5 20.7426 19.5 19.5V12.75C19.5 11.5074 18.4926 10.5 17.25 10.5H6.75C5.50736 10.5 4.5 11.5074 4.5 12.75V19.5C4.5 20.7426 5.50736 21.75 6.75 21.75Z"
-            />
-          </svg>
-          <svg
-            v-else
-            class="tool-icon"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+            <!-- Heroicons outline lock-closed / lock-open, MIT © Tailwind Labs -->
+            <svg
+              v-if="locked"
+              class="tool-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M16.5 10.5V6.75C16.5 4.26472 14.4853 2.25 12 2.25C9.51472 2.25 7.5 4.26472 7.5 6.75V10.5M6.75 21.75H17.25C18.4926 21.75 19.5 20.7426 19.5 19.5V12.75C19.5 11.5074 18.4926 10.5 17.25 10.5H6.75C5.50736 10.5 4.5 11.5074 4.5 12.75V19.5C4.5 20.7426 5.50736 21.75 6.75 21.75Z"
+              />
+            </svg>
+            <svg
+              v-else
+              class="tool-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M13.5 10.5V6.75C13.5 4.26472 15.5147 2.25 18 2.25C20.4853 2.25 22.5 4.26472 22.5 6.75V10.5M3.75 21.75H14.25C15.4926 21.75 16.5 20.7426 16.5 19.5V12.75C16.5 11.5074 15.4926 10.5 14.25 10.5H3.75C2.50736 10.5 1.5 11.5074 1.5 12.75V19.5C1.5 20.7426 2.50736 21.75 3.75 21.75Z"
+              />
+            </svg>
+            <span class="tool-text">Замок</span>
+          </button>
+          <button
+            type="button"
+            class="tool-toggle"
+            :class="{ on: multiSelect }"
+            :aria-pressed="multiSelect"
+            :aria-label="
+              multiSelect
+                ? 'Выключить выбор нескольких: тап снова выделяет одну карточку'
+                : 'Несколько: тапом добавлять и снимать карточки из выделения'
+            "
+            :title="
+              multiSelect
+                ? 'Режим «несколько»: тап добавляет или снимает карточку, протяжка — панорама'
+                : 'Выбирать несколько карточек тапом (как Shift)'
+            "
+            @click="toggleMultiSelect"
           >
-            <path
-              d="M13.5 10.5V6.75C13.5 4.26472 15.5147 2.25 18 2.25C20.4853 2.25 22.5 4.26472 22.5 6.75V10.5M3.75 21.75H14.25C15.4926 21.75 16.5 20.7426 16.5 19.5V12.75C16.5 11.5074 15.4926 10.5 14.25 10.5H3.75C2.50736 10.5 1.5 11.5074 1.5 12.75V19.5C1.5 20.7426 2.50736 21.75 3.75 21.75Z"
-            />
-          </svg>
-          <span class="tool-text">Замок</span>
-        </button>
-        <button
-          type="button"
-          class="tool-toggle"
-          :class="{ on: multiSelect }"
-          :aria-pressed="multiSelect"
-          :aria-label="
-            multiSelect
-              ? 'Выключить выбор нескольких: тап снова выделяет одну карточку'
-              : 'Несколько: тапом добавлять и снимать карточки из выделения'
-          "
-          :title="
-            multiSelect
-              ? 'Режим «несколько»: тап добавляет или снимает карточку, протяжка — панорама'
-              : 'Выбирать несколько карточек тапом (как Shift)'
-          "
-          @click="toggleMultiSelect"
-        >
-          <!-- Heroicons outline squares-plus, MIT © Tailwind Labs -->
-          <svg
-            class="tool-icon"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+            <!-- Heroicons outline squares-plus, MIT © Tailwind Labs -->
+            <svg
+              class="tool-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M13.5 16.875H16.875M16.875 16.875H20.25M16.875 16.875V13.5M16.875 16.875V20.25M6 10.5H8.25C9.49264 10.5 10.5 9.49264 10.5 8.25V6C10.5 4.75736 9.49264 3.75 8.25 3.75H6C4.75736 3.75 3.75 4.75736 3.75 6V8.25C3.75 9.49264 4.75736 10.5 6 10.5ZM6 20.25H8.25C9.49264 20.25 10.5 19.2426 10.5 18V15.75C10.5 14.5074 9.49264 13.5 8.25 13.5H6C4.75736 13.5 3.75 14.5074 3.75 15.75V18C3.75 19.2426 4.75736 20.25 6 20.25ZM15.75 10.5H18C19.2426 10.5 20.25 9.49264 20.25 8.25V6C20.25 4.75736 19.2426 3.75 18 3.75H15.75C14.5074 3.75 13.5 4.75736 13.5 6V8.25C13.5 9.49264 14.5074 10.5 15.75 10.5Z"
+              />
+            </svg>
+            <span class="tool-text">Несколько</span>
+          </button>
+          <button
+            type="button"
+            class="fit"
+            aria-label="Вписать в окно"
+            title="Вписать в окно"
+            @click="fit"
           >
-            <path
-              d="M13.5 16.875H16.875M16.875 16.875H20.25M16.875 16.875V13.5M16.875 16.875V20.25M6 10.5H8.25C9.49264 10.5 10.5 9.49264 10.5 8.25V6C10.5 4.75736 9.49264 3.75 8.25 3.75H6C4.75736 3.75 3.75 4.75736 3.75 6V8.25C3.75 9.49264 4.75736 10.5 6 10.5ZM6 20.25H8.25C9.49264 20.25 10.5 19.2426 10.5 18V15.75C10.5 14.5074 9.49264 13.5 8.25 13.5H6C4.75736 13.5 3.75 14.5074 3.75 15.75V18C3.75 19.2426 4.75736 20.25 6 20.25ZM15.75 10.5H18C19.2426 10.5 20.25 9.49264 20.25 8.25V6C20.25 4.75736 19.2426 3.75 18 3.75H15.75C14.5074 3.75 13.5 4.75736 13.5 6V8.25C13.5 9.49264 14.5074 10.5 15.75 10.5Z"
-            />
-          </svg>
-          <span class="tool-text">Несколько</span>
-        </button>
-        <button type="button" @click="fit">Вписать</button>
-        <button type="button" @click="pan.reset()">100%</button>
-        <span class="zoom">{{ Math.round(pan.scale.value * 100) }}%</span>
+            <ActionIcon name="fit" />
+          </button>
+          <input
+            class="zoom"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Масштаб в процентах"
+            title="Масштаб, Enter — применить"
+            :value="zoomDisplay"
+            @focus="beginZoomEdit"
+            @input="zoomDraft = ($event.target as HTMLInputElement).value"
+            @blur="commitZoomEdit"
+            @keydown="onZoomKeydown"
+          />
+        </div>
       </div>
       <p v-if="multiSelect" class="hint hint-mouse">несколько: клик добавляет/снимает · протяжка — панорама · рамка — добавить</p>
       <p v-else-if="locked" class="hint hint-mouse">замок включён: элементы зафиксированы · протяжка — панорама · Shift+протяжка — рамка выделения</p>

@@ -12,6 +12,7 @@ import {
 /**
  * Миникарта: вся карта в масштабе плюс рамка видимой области.
  * Клик и протяжка переносят центр вида; саму карту можно свернуть.
+ * `embedded` — внутри панели инструментов (без своего absolute).
  */
 const props = withDefaults(
   defineProps<{
@@ -22,8 +23,9 @@ const props = withDefaults(
     viewWidth: number;
     viewHeight: number;
     width?: number;
+    embedded?: boolean;
   }>(),
-  { width: 150 },
+  { width: 150, embedded: false },
 );
 
 const emit = defineEmits<{ navigate: [tx: number, ty: number] }>();
@@ -83,7 +85,7 @@ function onUp(): void {
 </script>
 
 <template>
-  <div class="minimap-host" :class="{ collapsed }">
+  <div class="minimap-host" :class="{ collapsed, embedded }">
     <button
       v-if="collapsed"
       type="button"
@@ -158,14 +160,14 @@ function onUp(): void {
   bottom: 48px;
   z-index: 2;
 }
+.minimap-host.embedded {
+  position: static;
+  right: auto;
+  bottom: auto;
+  z-index: auto;
+}
 .minimap-panel {
   position: relative;
-  opacity: 0.85;
-  transition: opacity 120ms ease;
-}
-.minimap-panel:hover,
-.minimap-panel:focus-within {
-  opacity: 1;
 }
 .minimap {
   display: block;
@@ -207,6 +209,11 @@ function onUp(): void {
   color: var(--pm-ink, #1f2328);
   cursor: pointer;
   box-shadow: 0 1px 2px color-mix(in srgb, var(--pm-ink, #1f2328) 8%, transparent);
+}
+.minimap-host.embedded .minimap-open {
+  box-shadow: none;
+  width: 100%;
+  justify-content: center;
 }
 .minimap-open:hover,
 .minimap-open:focus-visible {
