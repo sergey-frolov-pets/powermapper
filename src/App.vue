@@ -18,6 +18,7 @@ import { putAsset } from "@/data/idb/store";
 import { ShortcutRegistry } from "@/core/shortcuts";
 import { emptySelection } from "@/core/selection";
 import type { ExtParseError } from "@/core/import-issues";
+import type { SheetPreview, WorkbookData } from "@/core/import";
 import { SAMPLE_TEAMS } from "@/samples";
 
 const appVersion = __APP_VERSION__;
@@ -60,6 +61,8 @@ const issues = ref<ExtParseError[]>([]);
 const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
 const stripBuilderOpen = ref(false);
+const excelOpen = ref(false);
+const excelReady = ref<{ book: WorkbookData; preview: SheetPreview } | null>(null);
 const photoError = ref<string | null>(null);
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
@@ -83,7 +86,22 @@ function onImportText(value: string): void {
 }
 function toggleImport(): void {
   importOpen.value = !importOpen.value;
-  if (importOpen.value) validateNow();
+  if (importOpen.value) {
+    excelOpen.value = false;
+    validateNow();
+  }
+}
+function openExcel(): void {
+  excelOpen.value = true;
+  importOpen.value = false;
+}
+function onExcelPreview(payload: { book: WorkbookData; preview: SheetPreview }): void {
+  // BL-103: маппинг колонок. Пока фиксируем превью и сообщаем готовность.
+  excelReady.value = payload;
+  excelOpen.value = false;
+  say(
+    `Таблица «${payload.preview.sheetName}»: ${payload.preview.totalRows}×${payload.preview.totalCols}. Маппинг — следующий шаг (BL-103).`,
+  );
 }
 function loadSource(text: string): void {
   const res = parseMermaid(text);
@@ -174,6 +192,7 @@ shortcuts.register({
     if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
     if (importOpen.value) { importOpen.value = false; return; }
+    if (excelOpen.value) { excelOpen.value = false; return; }
     if (pendingDelete.value) { pendingDelete.value = null; return; }
     setSelection(emptySelection());
   },
@@ -216,7 +235,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :app-version="appVersion" :app-version-title="appVersionTitle"
       :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
-      @toggle-import="toggleImport" @download-svg="downloadSvg" @undo="undo" @redo="redo"
+      @toggle-import="toggleImport" @open-excel="openExcel" @download-svg="downloadSvg" @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
@@ -248,13 +267,14 @@ function setGroupFile(el: HTMLInputElement | null): void {
     <AppDialogs
       :ctx-menu="ctxMenu" :ctx-items="ctxItems" :team-dialog="teamDialog" :team-delete="teamDelete"
       :pending-groups="pendingGroups" :doc="doc" :import-open="importOpen" :import-text="importText"
-      :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen"
+      :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen" :excel-open="excelOpen"
       @ctx-pick="onCtxPick" @close-ctx="ctxMenu = null" @group-file="onGroupFile"
       @set-group-file="setGroupFile" @save-team="saveTeam" @close-team="teamDialog = null"
       @confirm-groups="insertGroups" @close-groups="pendingGroups = null" @delete-group="deleteGroup"
       @clear-team-delete="teamDelete = null" @update:import-text="onImportText" @close-import="importOpen = false"
       @submit-import="loadSource(importText)" @strip-update="onStripUpdate"
       @close-strip-builder="stripBuilderOpen = false"
+      @close-excel="excelOpen = false" @excel-preview="onExcelPreview"
     />
   </main>
 </template>

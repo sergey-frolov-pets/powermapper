@@ -4,10 +4,12 @@ import TeamDialog from "@/components/TeamDialog.vue";
 import GroupImportDialog from "@/components/GroupImportDialog.vue";
 import ImportDialog from "@/components/ImportDialog.vue";
 import StripBuilder from "@/components/StripBuilder.vue";
+import ExcelImportDialog from "@/components/ExcelImportDialog.vue";
 import type { MenuItem } from "@/components/context-menu";
 import type { ImportGroupOption } from "@/core/edit/panel";
 import type { PowerMapDoc } from "@/core/model/doc";
 import type { ExtParseError } from "@/core/import-issues";
+import type { SheetPreview, WorkbookData } from "@/core/import";
 
 defineProps<{
   ctxMenu: { x: number; y: number; target: unknown; point: { x: number; y: number }; spot?: boolean } | null;
@@ -21,6 +23,7 @@ defineProps<{
   issues: ExtParseError[];
   sourceText: string;
   stripBuilderOpen: boolean;
+  excelOpen: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -39,6 +42,8 @@ const emit = defineEmits<{
   setGroupFile: [el: HTMLInputElement | null];
   stripUpdate: [strip: PowerMapDoc["strip"]];
   closeStripBuilder: [];
+  closeExcel: [];
+  excelPreview: [payload: { book: WorkbookData; preview: SheetPreview }];
 }>();
 </script>
 
@@ -104,6 +109,12 @@ const emit = defineEmits<{
     :doc="doc"
     @update="emit('stripUpdate', $event)"
     @close="emit('closeStripBuilder')"
+  />
+
+  <ExcelImportDialog
+    :open="excelOpen"
+    @close="emit('closeExcel')"
+    @preview="emit('excelPreview', $event)"
   />
 
   <details v-if="doc" class="source">

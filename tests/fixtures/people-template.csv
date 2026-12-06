@@ -1,0 +1,4 @@
+id,name,title,role,influence,team,photo,notes
+p1,Иванов,CEO,sponsor,high,hq,ivanov.jpg,главный
+p2,Петрова,CFO,ally,medium,finance,petrova.jpg,
+p3,"Сидоров, А.",CTO,blocker,low,it,sidorov.jpg,"заметка с ""кавычками"""
