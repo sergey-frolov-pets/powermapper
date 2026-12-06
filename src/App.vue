@@ -18,7 +18,8 @@ import { putAsset } from "@/data/idb/store";
 import { ShortcutRegistry } from "@/core/shortcuts";
 import { emptySelection } from "@/core/selection";
 import type { ExtParseError } from "@/core/import-issues";
-import type { SheetPreview, WorkbookData } from "@/core/import";
+import type { ImportIssue } from "@/core/import";
+import type { PowerMapDoc } from "@/core/model/doc";
 import { SAMPLE_TEAMS } from "@/samples";
 
 const appVersion = __APP_VERSION__;
@@ -62,7 +63,6 @@ const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
 const stripBuilderOpen = ref(false);
 const excelOpen = ref(false);
-const excelReady = ref<{ book: WorkbookData; preview: SheetPreview } | null>(null);
 const photoError = ref<string | null>(null);
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
@@ -95,13 +95,17 @@ function openExcel(): void {
   excelOpen.value = true;
   importOpen.value = false;
 }
-function onExcelPreview(payload: { book: WorkbookData; preview: SheetPreview }): void {
-  // BL-103: маппинг колонок. Пока фиксируем превью и сообщаем готовность.
-  excelReady.value = payload;
+function onExcelApply(payload: { doc: PowerMapDoc; issues: ImportIssue[] }): void {
+  replaceDoc(payload.doc);
+  clearSelection();
   excelOpen.value = false;
-  say(
-    `Таблица «${payload.preview.sheetName}»: ${payload.preview.totalRows}×${payload.preview.totalCols}. Маппинг — следующий шаг (BL-103).`,
-  );
+  const errors = payload.issues.filter((i) => i.level === "error").length;
+  const warns = payload.issues.filter((i) => i.level === "warning").length;
+  const tail =
+    errors || warns
+      ? ` · замечаний: ${errors} ош. / ${warns} пред.`
+      : "";
+  say(`Импорт Excel: ${payload.doc.people.length} чел., ${payload.doc.relations.length} связей${tail}`);
 }
 function loadSource(text: string): void {
   const res = parseMermaid(text);
@@ -274,7 +278,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @clear-team-delete="teamDelete = null" @update:import-text="onImportText" @close-import="importOpen = false"
       @submit-import="loadSource(importText)" @strip-update="onStripUpdate"
       @close-strip-builder="stripBuilderOpen = false"
-      @close-excel="excelOpen = false" @excel-preview="onExcelPreview"
+      @close-excel="excelOpen = false" @excel-apply="onExcelApply"
     />
   </main>
 </template>

@@ -1,5 +1,30 @@
-/** Импорт таблиц Excel/CSV (M3 / BL-102). */
+/** Импорт таблиц Excel/CSV (M3 / BL-102…103). */
 export { parseCsv, parseCsvLine } from "./csv";
+export {
+  FIELD_OPTIONS,
+  TEMPLATE_FIELDS,
+  normalizeHeader,
+  parseAction,
+  parseAttitude,
+  parseGender,
+  parseInfluence,
+  parseRole,
+  suggestField,
+  suggestMapping,
+  type FieldOption,
+  type MappingTarget,
+  type TemplateField,
+} from "./fields";
+export {
+  buildDocFromMapping,
+  importSheetToDoc,
+  indexByField,
+  mapSheetRows,
+  type ApplyImportOptions,
+  type ImportIssue,
+  type MappedPersonRow,
+  type MappingResult,
+} from "./mapping";
 export {
   colLettersToIndex,
   formatA1Range,

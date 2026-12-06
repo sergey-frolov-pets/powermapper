@@ -9,7 +9,7 @@ import type { MenuItem } from "@/components/context-menu";
 import type { ImportGroupOption } from "@/core/edit/panel";
 import type { PowerMapDoc } from "@/core/model/doc";
 import type { ExtParseError } from "@/core/import-issues";
-import type { SheetPreview, WorkbookData } from "@/core/import";
+import type { ImportIssue } from "@/core/import";
 
 defineProps<{
   ctxMenu: { x: number; y: number; target: unknown; point: { x: number; y: number }; spot?: boolean } | null;
@@ -43,7 +43,7 @@ const emit = defineEmits<{
   stripUpdate: [strip: PowerMapDoc["strip"]];
   closeStripBuilder: [];
   closeExcel: [];
-  excelPreview: [payload: { book: WorkbookData; preview: SheetPreview }];
+  excelApply: [payload: { doc: PowerMapDoc; issues: ImportIssue[] }];
 }>();
 </script>
 
@@ -114,7 +114,7 @@ const emit = defineEmits<{
   <ExcelImportDialog
     :open="excelOpen"
     @close="emit('closeExcel')"
-    @preview="emit('excelPreview', $event)"
+    @apply="emit('excelApply', $event)"
   />
 
   <details v-if="doc" class="source">
