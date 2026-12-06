@@ -13,6 +13,7 @@ import {
   type MappingTarget,
   type TemplateField,
 } from "./fields";
+import { sanitizeId, sanitizeName, sanitizePlainText } from "./sanitize";
 import type { SheetGrid } from "./types";
 
 export interface ImportIssue {
@@ -52,11 +53,11 @@ export interface ApplyImportOptions {
 
 function cell(row: string[], index: number | undefined): string {
   if (index == null || index < 0) return "";
-  return (row[index] ?? "").trim();
+  return sanitizePlainText(String(row[index] ?? ""), 2000).trim();
 }
 
 function slugId(raw: string, name: string): string {
-  const t = raw.trim();
+  const t = sanitizeId(raw);
   if (t && ID_RE.test(t)) return t;
   if (t) {
     const cleaned = t
@@ -116,7 +117,7 @@ export function mapSheetRows(
     const empty = row.every((c) => !String(c ?? "").trim());
     if (empty) return;
 
-    const nameRaw = cell(row, by.name);
+    const nameRaw = sanitizeName(cell(row, by.name));
     const idRaw = cell(row, by.id);
     if (!nameRaw && !idRaw) {
       issues.push({

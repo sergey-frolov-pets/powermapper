@@ -26,6 +26,14 @@ export {
   type MappingResult,
 } from "./mapping";
 export {
+  SANITIZE_MAX_DEFAULT,
+  SANITIZE_MAX_ID,
+  SANITIZE_MAX_NAME,
+  sanitizeId,
+  sanitizeName,
+  sanitizePlainText,
+} from "./sanitize";
+export {
   IMPORT_STRATEGIES,
   applyImportStrategy,
   normalizePersonName,

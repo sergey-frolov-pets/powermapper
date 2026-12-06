@@ -135,7 +135,7 @@ async function onPhotoMatchApply(plan: PhotoMatchPlan): Promise<void> {
       continue;
     }
     try {
-      const shot = await processPhoto(entry.blob, undefined, entry.mime);
+      const shot = await processPhoto(entry.blob, undefined, entry.mime, entry.fileName);
       const assetId = newAssetId();
       await putAsset({
         id: assetId,
