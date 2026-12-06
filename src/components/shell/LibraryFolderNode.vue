@@ -27,7 +27,7 @@ const emit = defineEmits<{
 
 <template>
   <div class="folder-block" role="treeitem" :aria-expanded="isOpen(node.folder.id)">
-    <div class="folder-row" :style="{ paddingLeft: `${depth * 10}px` }">
+    <div class="folder-row">
       <button
         type="button"
         class="folder-toggle"
@@ -52,6 +52,7 @@ const emit = defineEmits<{
         <button type="button" class="act danger" title="Удалить папку" @click.stop="emit('deleteFolder', node.folder)">×</button>
       </div>
     </div>
+    <!-- Один небольшой сдвиг на уровень: дети ближе к строке названия папки -->
     <div v-if="isOpen(node.folder.id)" class="folder-body" role="group">
       <LibraryFolderNode
         v-for="child in node.children"
@@ -77,7 +78,6 @@ const emit = defineEmits<{
         :key="d.id"
         class="doc lib-doc"
         :class="{ on: d.id === activeDocId, selected: d.id === selectedDocId }"
-        :style="{ paddingLeft: `${(depth + 1) * 10 + 6}px` }"
         role="treeitem"
         :aria-selected="d.id === selectedDocId"
       >
@@ -124,14 +124,22 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: 26px;
+  min-height: 22px;
   max-width: 100%;
   min-width: 0;
 }
+.folder-body {
+  /* Под названием: чуть правее шеврона, без лишнего depth*10 */
+  padding-left: 14px;
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
 .folder-toggle {
   flex: none;
-  width: 18px;
-  height: 22px;
+  width: 16px;
+  height: 20px;
   border: none;
   background: transparent;
   color: var(--ui-ink-3);
@@ -203,9 +211,9 @@ const emit = defineEmits<{
   min-width: 0;
   box-sizing: border-box;
   color: var(--ui-ink);
-  padding: 2px 4px 2px 0;
+  padding: 1px 4px 1px 0;
   border-radius: var(--ui-r-sm);
-  min-height: 26px;
+  min-height: 22px;
 }
 .lib-doc:hover,
 .lib-doc.selected {
