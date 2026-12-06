@@ -1,6 +1,7 @@
 /**
  * Логика перетаскивания связи: сначала якорь/грань, потом узел via.
- * Прямая не меняет тип; грань — только в секторе видимости второй стороны.
+ * Якорь едет непрерывно по периметру карточки; грань меняется на углу,
+ * если сектор видимости (для прямой) это позволяет.
  */
 
 import type { Box } from "./link";
@@ -21,7 +22,7 @@ export interface EdgeDragModel {
   end: "from" | "to";
   fromSide: Side;
   toSide: Side;
-  /** Предпочтительная координата вдоль грани (для порядка even-slots). */
+  /** Абсолютная координата вдоль грани (непрерывный драг). */
   fromAlong?: number;
   toAlong?: number;
   via: Pt[];
@@ -34,6 +35,10 @@ const SIDES: Side[] = ["top", "right", "bottom", "left"];
 
 function centerOf(box: Box): Pt {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
 }
 
 export { evenEdgeSlots, edgeUsableRange } from "./ports";
@@ -54,7 +59,6 @@ export function inVisibilitySector(box: Box, side: Side, point: Pt): boolean {
   const n = outwardNormal(side);
   const dx = point.x - c.x;
   const dy = point.y - c.y;
-  // Доминирующая ось нормали + допуск ±45° по другой оси относительно размера.
   const along = n.x !== 0 ? dx * n.x : dy * n.y;
   if (along < 0) return false;
   const cross = n.x !== 0 ? Math.abs(dy) : Math.abs(dx);
@@ -63,16 +67,84 @@ export function inVisibilitySector(box: Box, side: Side, point: Pt): boolean {
 }
 
 /**
- * Грань по направлению от центра карточки к указателю (4 конуса).
- * Иначе «ближайшая кромка» прыгает низ→верх через середину, минуя бок.
+ * Ближайшая точка на периметре прямоугольника → грань и координата вдоль неё.
+ * Обход снаружи даёт непрерывный переход низ→бок→верх без прыжка через карточку.
  */
+export function projectToPerimeter(
+  box: Box,
+  point: Pt,
+): { side: Side; along: number; point: Pt } {
+  const l = box.x;
+  const r = box.x + box.width;
+  const t = box.y;
+  const b = box.y + box.height;
+  const cx = clamp(point.x, l, r);
+  const cy = clamp(point.y, t, b);
+  const inside = point.x >= l && point.x <= r && point.y >= t && point.y <= b;
+
+  if (inside) {
+    const dt = cy - t;
+    const db = b - cy;
+    const dl = cx - l;
+    const dr = r - cx;
+    const best = Math.min(dt, db, dl, dr);
+    if (best === dt) return { side: "top", along: cx, point: { x: cx, y: t } };
+    if (best === db) return { side: "bottom", along: cx, point: { x: cx, y: b } };
+    if (best === dl) return { side: "left", along: cy, point: { x: l, y: cy } };
+    return { side: "right", along: cy, point: { x: r, y: cy } };
+  }
+
+  // Снаружи: прямые зоны и углы.
+  if (point.x < l && point.y >= t && point.y <= b) {
+    return { side: "left", along: cy, point: { x: l, y: cy } };
+  }
+  if (point.x > r && point.y >= t && point.y <= b) {
+    return { side: "right", along: cy, point: { x: r, y: cy } };
+  }
+  if (point.y < t && point.x >= l && point.x <= r) {
+    return { side: "top", along: cx, point: { x: cx, y: t } };
+  }
+  if (point.y > b && point.x >= l && point.x <= r) {
+    return { side: "bottom", along: cx, point: { x: cx, y: b } };
+  }
+
+  // Угловые квадранты: ближе к какой стороне угла.
+  if (point.x < l && point.y < t) {
+    const dLeft = Math.hypot(point.x - l, point.y - clamp(point.y, t, b));
+    const dTop = Math.hypot(point.x - clamp(point.x, l, r), point.y - t);
+    return dLeft <= dTop
+      ? { side: "left", along: t, point: { x: l, y: t } }
+      : { side: "top", along: l, point: { x: l, y: t } };
+  }
+  if (point.x > r && point.y < t) {
+    const dRight = Math.hypot(point.x - r, point.y - clamp(point.y, t, b));
+    const dTop = Math.hypot(point.x - clamp(point.x, l, r), point.y - t);
+    return dRight <= dTop
+      ? { side: "right", along: t, point: { x: r, y: t } }
+      : { side: "top", along: r, point: { x: r, y: t } };
+  }
+  if (point.x < l && point.y > b) {
+    const dLeft = Math.hypot(point.x - l, point.y - clamp(point.y, t, b));
+    const dBottom = Math.hypot(point.x - clamp(point.x, l, r), point.y - b);
+    return dLeft <= dBottom
+      ? { side: "left", along: b, point: { x: l, y: b } }
+      : { side: "bottom", along: l, point: { x: l, y: b } };
+  }
+  // point.x > r && point.y > b
+  const dRight = Math.hypot(point.x - r, point.y - clamp(point.y, t, b));
+  const dBottom = Math.hypot(point.x - clamp(point.x, l, r), point.y - b);
+  return dRight <= dBottom
+    ? { side: "right", along: b, point: { x: r, y: b } }
+    : { side: "bottom", along: r, point: { x: r, y: b } };
+}
+
+/** Конус от центра (тесты / совместимость); драг использует projectToPerimeter. */
 export function nearestSide(box: Box, point: Pt, current?: Side): Side {
   const c = centerOf(box);
   const dx = point.x - c.x;
   const dy = point.y - c.y;
   const absDx = Math.abs(dx);
   const absDy = Math.abs(dy);
-  // Гистерезис: чуть расширяем текущий конус, чтобы не дрожало на границе.
   const bias = 0.82;
   const bx = current === "left" || current === "right" ? absDx * bias : absDx;
   const by = current === "top" || current === "bottom" ? absDy * bias : absDy;
@@ -82,11 +154,11 @@ export function nearestSide(box: Box, point: Pt, current?: Side): Side {
   return dy >= 0 ? "bottom" : "top";
 }
 
-/** Проекция точки на usable-диапазон грани (для порядка якорей). */
+/** Проекция на usable-диапазон грани. */
 export function alongOnSide(box: Box, side: Side, point: Pt): number {
   const { lo, hi } = edgeUsableRange(box, side);
   const raw = side === "top" || side === "bottom" ? point.x : point.y;
-  return Math.min(hi, Math.max(lo, raw));
+  return clamp(raw, lo, hi);
 }
 
 /** Грань, допустимая для прямой: peer должен быть в секторе видимости. */
@@ -97,6 +169,37 @@ export function allowedSidesForStraight(box: Box, peer: Box, peerSide: Side): Si
   return SIDES.filter((side) => inVisibilitySector(box, side, peerPort.point));
 }
 
+/**
+ * Выбрать грань и along по указателю: периметр + правила видимости для прямой.
+ */
+export function pickAnchorOnPerimeter(
+  box: Box,
+  peer: Box,
+  peerSide: Side,
+  pointer: Pt,
+  straight: boolean,
+  current: Side,
+): { side: Side; along: number } {
+  const hit = projectToPerimeter(box, pointer);
+  let side = hit.side;
+  if (straight) {
+    const allowed = allowedSidesForStraight(box, peer, peerSide);
+    if (!allowed.includes(side)) {
+      side = allowed.includes(current) ? current : (allowed[0] ?? current);
+    }
+  }
+  const { lo, hi } = edgeUsableRange(box, side);
+  // Если остались на текущей грани — along из указателя; при смене грани
+  // берём проекцию на новую (у угла — у края usable).
+  const raw =
+    side === hit.side
+      ? hit.along
+      : side === "top" || side === "bottom"
+        ? pointer.x
+        : pointer.y;
+  return { side, along: clamp(raw, lo, hi) };
+}
+
 export function pickSideForDrag(
   box: Box,
   peer: Box,
@@ -105,13 +208,7 @@ export function pickSideForDrag(
   straight: boolean,
   current: Side,
 ): Side {
-  const nearest = nearestSide(box, pointer, current);
-  if (!straight) return nearest;
-  const allowed = allowedSidesForStraight(box, peer, peerSide);
-  if (allowed.includes(nearest)) return nearest;
-  // Оставляем текущую, если ближайшая вне сектора.
-  if (allowed.includes(current)) return current;
-  return allowed[0] ?? current;
+  return pickAnchorOnPerimeter(box, peer, peerSide, pointer, straight, current).side;
 }
 
 /**
@@ -159,9 +256,8 @@ export function startEdgeDrag(input: {
 }
 
 /**
- * Шаг драга: якорь/грани или существующий via.
- * Тянем только схваченный конец — второй не перескакивает сам.
- * Новые узлы автоматически не вставляем — только кнопкой «добавить узел».
+ * Шаг драга: якорь непрерывно по периметру или существующий via.
+ * Тянем только схваченный конец. Новые via — только кнопкой.
  */
 export function stepEdgeDrag(
   model: EdgeDragModel,
@@ -179,7 +275,7 @@ export function stepEdgeDrag(
   }
 
   if (next.end === "from") {
-    next.fromSide = pickSideForDrag(
+    const hit = pickAnchorOnPerimeter(
       cards.from,
       cards.to,
       next.toSide,
@@ -187,13 +283,14 @@ export function stepEdgeDrag(
       next.straight,
       next.fromSide,
     );
-    next.fromAlong = alongOnSide(cards.from, next.fromSide, pointer);
+    next.fromSide = hit.side;
+    next.fromAlong = hit.along;
     if (next.straight) {
       const allowed = allowedSidesForStraight(cards.to, cards.from, next.fromSide);
       if (!allowed.includes(next.toSide) && allowed.length) next.toSide = allowed[0];
     }
   } else {
-    next.toSide = pickSideForDrag(
+    const hit = pickAnchorOnPerimeter(
       cards.to,
       cards.from,
       next.fromSide,
@@ -201,7 +298,8 @@ export function stepEdgeDrag(
       next.straight,
       next.toSide,
     );
-    next.toAlong = alongOnSide(cards.to, next.toSide, pointer);
+    next.toSide = hit.side;
+    next.toAlong = hit.along;
     if (next.straight) {
       const allowed = allowedSidesForStraight(cards.from, cards.to, next.toSide);
       if (!allowed.includes(next.fromSide) && allowed.length) next.fromSide = allowed[0];

@@ -237,7 +237,13 @@ export function assignPorts(
     }
   }
 
-  type EdgeSlot = { linkId: string; end: "from" | "to"; prefer: number };
+  type EdgeSlot = {
+    linkId: string;
+    end: "from" | "to";
+    prefer: number;
+    /** Явный along после драга — абсолютная позиция, не even-slot. */
+    fixed?: number;
+  };
   const edgeSlots = new Map<string, EdgeSlot[]>();
   for (const link of links) {
     const side = sides.get(link.id);
@@ -252,15 +258,25 @@ export function assignPorts(
       link.toAlong !== undefined ? link.toAlong : alongKey(side.toSide, from) || along;
     edgeSlots.set(`${link.fromId}|${side.fromSide}`, [
       ...(edgeSlots.get(`${link.fromId}|${side.fromSide}`) ?? []),
-      { linkId: link.id, end: "from", prefer: fromPrefer },
+      {
+        linkId: link.id,
+        end: "from",
+        prefer: fromPrefer,
+        fixed: link.fromAlong,
+      },
     ]);
     edgeSlots.set(`${link.toId}|${side.toSide}`, [
       ...(edgeSlots.get(`${link.toId}|${side.toSide}`) ?? []),
-      { linkId: link.id, end: "to", prefer: toPrefer },
+      {
+        linkId: link.id,
+        end: "to",
+        prefer: toPrefer,
+        fixed: link.toAlong,
+      },
     ]);
   }
 
-  // Слоты на грани: сортируем по prefer, ставим равномерно i/(n+1).
+  // Слоты: явный along — как есть; остальные — равномерно i/(n+1).
   const adjusted = new Map<string, { fromAlong?: number; toAlong?: number }>();
   const edgeCount = new Map<string, number>();
   for (const [key, slots] of edgeSlots) {
@@ -272,7 +288,6 @@ export function assignPorts(
     const sorted = [...slots].sort(
       (a, b) => a.prefer - b.prefer || a.linkId.localeCompare(b.linkId),
     );
-    // Уникальные linkId на грани (from и to одной связи на одной грани — редко).
     const unique: EdgeSlot[] = [];
     const seen = new Set<string>();
     for (const s of sorted) {
@@ -282,19 +297,23 @@ export function assignPorts(
       unique.push(s);
     }
     edgeCount.set(key, unique.length);
-    const positions = evenEdgeSlots(unique.length, lo, hi);
-    for (let i = 0; i < unique.length; i += 1) {
-      const slot = unique[i];
+    const auto = unique.filter((s) => s.fixed === undefined);
+    const positions = evenEdgeSlots(auto.length, lo, hi);
+    let autoIndex = 0;
+    for (const slot of unique) {
       const bucket = adjusted.get(slot.linkId) ?? {};
-      if (slot.end === "from") bucket.fromAlong = positions[i];
-      else bucket.toAlong = positions[i];
+      const value =
+        slot.fixed !== undefined ? clamp(slot.fixed, lo, hi) : positions[autoIndex++];
+      if (slot.end === "from") bucket.fromAlong = value;
+      else bucket.toAlong = value;
       adjusted.set(slot.linkId, bucket);
     }
   }
 
   // Один якорь на каждой грани — общий коридор (без микро-Z).
-  // На многолюдной грани even-slots не трогаем — иначе куча слева.
+  // Явный toAlong после драга не перетираем.
   for (const link of links) {
+    if (link.toAlong !== undefined) continue;
     const side = sides.get(link.id);
     const bucket = adjusted.get(link.id);
     const to = cards.get(link.toId);
