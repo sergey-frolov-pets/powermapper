@@ -59,3 +59,13 @@ export { easeInOut, lerpScale, sampleTransitionPoint } from "@/core/present/path
 
 export { visibleOverlays, noteTextOf } from "@/core/present/visible-overlays";
 export type { PresentPhase } from "@/core/present/visible-overlays";
+
+export {
+  samplePresentationGifFrames,
+  presentationGifFileName,
+  presentationGifCycleMs,
+} from "@/core/present/gif-timeline";
+export { renderPresentationGif } from "@/core/present/gif-export";
+export type { PresentationGifSource, PresentationGifTheme } from "@/core/present/gif-export";
+export { renderPresentationHtml, presentationHtmlFileName } from "@/core/present/html-export";
+export type { PresentationHtmlSource } from "@/core/present/html-export";

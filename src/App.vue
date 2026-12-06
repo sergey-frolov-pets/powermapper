@@ -10,6 +10,7 @@ import { useContextActions } from "@/composables/useContextActions";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { usePhotoImport } from "@/composables/usePhotoImport";
 import { usePresentationMode } from "@/composables/usePresentationMode";
+import { usePresentationExport } from "@/composables/usePresentationExport";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout } from "@/core/layout";
@@ -73,6 +74,10 @@ const {
 const present = usePresentationMode({
   doc, layout, applyDoc, say,
   getTarget: () => stageRef.value,
+});
+const presentExport = usePresentationExport({
+  doc, layout, themeTokens, cardView, say,
+  viewSize: () => stageRef.value?.viewSize() ?? { w: 0, h: 0 },
 });
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
@@ -292,6 +297,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @present-play="present.playback.togglePlay()" @present-stop="present.stop()"
       @present-prev="present.playback.step(-1)" @present-next="present.playback.step(1)"
       @present-regenerate="present.regenerate()"
+      @present-export-gif="presentExport.exportGif()" @present-export-html="presentExport.exportHtml()"
       @present-select="present.playback.goToViewpoint($event)"
       @present-dwell="present.setDwell" @present-transition="present.setTransitionSeconds"
       @present-path="present.setPath" @present-note-edit="present.setNote"

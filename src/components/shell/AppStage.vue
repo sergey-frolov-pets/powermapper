@@ -81,6 +81,8 @@ const emit = defineEmits<{
   presentPrev: [];
   presentNext: [];
   presentRegenerate: [];
+  presentExportGif: [];
+  presentExportHtml: [];
   presentSelect: [index: number];
   presentDwell: [viewpointId: string, seconds: number];
   presentTransition: [transitionId: string, seconds: number];
@@ -159,6 +161,8 @@ defineExpose({
         @next="emit('presentNext')"
         @regenerate="emit('presentRegenerate')"
         @fullscreen="fullscreen.toggle()"
+        @export-gif="emit('presentExportGif')"
+        @export-html="emit('presentExportHtml')"
       />
       <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
         <span>{{ describeSelection(selection) }}</span>

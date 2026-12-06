@@ -14,6 +14,8 @@ const emit = defineEmits<{
   next: [];
   regenerate: [];
   fullscreen: [];
+  exportGif: [];
+  exportHtml: [];
 }>();
 </script>
 
@@ -36,6 +38,8 @@ const emit = defineEmits<{
       >
         {{ fullscreen ? "Свернуть" : "На весь экран" }}
       </button>
+      <button type="button" class="btn btn-quiet" data-testid="present-gif" @click="emit('exportGif')">GIF</button>
+      <button type="button" class="btn btn-quiet" data-testid="present-html" @click="emit('exportHtml')">HTML</button>
       <button type="button" class="btn btn-quiet" data-testid="present-rebuild" @click="emit('regenerate')">Сцены заново</button>
       <button type="button" class="btn btn-quiet" data-testid="present-stop" @click="emit('stop')">Закрыть</button>
     </div>
