@@ -36,10 +36,10 @@ export interface Port {
 }
 
 const EPS = 0.5;
-/** Минимальный отступ якоря от угла — угол визуально «занят», туда не садимся. */
-const CORNER_INSET_MIN = 32;
+/** Минимальный отступ якоря от угла (карточки rx≈10 — нужен запас). */
+const CORNER_INSET_MIN = 40;
 /** Доля стороны у каждого угла, куда якорь не пускаем. */
-const CORNER_INSET_RATIO = 0.28;
+const CORNER_INSET_RATIO = 0.35;
 
 const SIDES = ["top", "right", "bottom", "left"] as const;
 type Side = (typeof SIDES)[number];
@@ -53,7 +53,7 @@ const round = (n: number): number => Math.round(n * 10) / 10;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-/** Отступ от углов по горизонтали/вертикали — не меньше 32 px и не больше ⅓ стороны. */
+/** Отступ от углов по горизонтали/вертикали — не меньше 40 px и не больше ⅓ стороны. */
 export function cornerInset(size: number): number {
   if (size <= 0) return 0;
   return Math.min(Math.max(CORNER_INSET_MIN, size * CORNER_INSET_RATIO), size / 3);
@@ -290,8 +290,24 @@ export interface Geometry {
 export const LINK_CORNER = 14;
 
 /**
- * Быстрый путь без A*: прямая по оси или один угол (L).
- * Иерархия читаемости: 0 изломов > 1 (L) > 2 (Z).
+ * Сегмент «ползёт» по кромке своей карточки — визуально якорь в углу.
+ * Такие L без пятачка запрещаем.
+ */
+function runsAlongOwnEdge(a: Pt, b: Pt, box: Box): boolean {
+  const onBottom =
+    Math.abs(a.y - (box.y + box.height)) < 1.2 && Math.abs(b.y - (box.y + box.height)) < 1.2;
+  const onTop = Math.abs(a.y - box.y) < 1.2 && Math.abs(b.y - box.y) < 1.2;
+  const onLeft = Math.abs(a.x - box.x) < 1.2 && Math.abs(b.x - box.x) < 1.2;
+  const onRight =
+    Math.abs(a.x - (box.x + box.width)) < 1.2 && Math.abs(b.x - (box.x + box.width)) < 1.2;
+  if (!(onBottom || onTop || onLeft || onRight)) return false;
+  const span = onBottom || onTop ? Math.abs(a.x - b.x) : Math.abs(a.y - b.y);
+  return span > 2;
+}
+
+/**
+ * Быстрый путь без A*: прямая, либо ортогональ с пятачками.
+ * Сначала выходим по нормали — иначе ломаная ползёт по кромке и «торчит из угла».
  */
 function quickElbow(
   from: Box,
@@ -325,23 +341,22 @@ function quickElbow(
   if ((Math.abs(p1.x - p2.x) < 0.5 || Math.abs(p1.y - p2.y) < 0.5) && clear(p1, p2)) {
     return { points: [p1, p2] };
   }
-  // L: один угол (предпочтительно перед Z).
-  const corners = [
-    { x: p2.x, y: p1.y },
-    { x: p1.x, y: p2.y },
-  ].filter((c) => !insideRect(c, ownInflated[0]) && !insideRect(c, ownInflated[1]));
-  let best: { points: Pt[]; cost: number } | null = null;
-  for (const c of corners) {
-    if (!clear(p1, c) || !clear(c, p2)) continue;
-    const points = [p1, c, p2];
-    const cost = bendCount(points) * 1e6 + polylineLength(points);
-    if (!best || cost < best.cost) best = { points, cost };
-  }
-  if (best && bendCount(best.points) <= 1) return { points: best.points };
 
-  // Z через пятачки по нормалям портов — только ортогональные секции.
+  const candidates: { points: Pt[]; cost: number }[] = [];
+  const consider = (raw: Pt[]): void => {
+    const clean = join(raw);
+    if (clean.length < 2) return;
+    for (let i = 0; i < clean.length - 1; i += 1) {
+      if (!clear(clean[i], clean[i + 1])) return;
+      if (runsAlongOwnEdge(clean[i], clean[i + 1], from)) return;
+      if (runsAlongOwnEdge(clean[i], clean[i + 1], to)) return;
+    }
+    candidates.push({ points: clean, cost: routeCost(clean) });
+  };
+
+  // С портами — только через пятачки (шина под/над/сбоку карточки).
   if (fromPort && toPort) {
-    const stubLen = Math.max(gap, 16);
+    const stubLen = Math.max(gap, 18);
     const stubA = {
       x: p1.x + fromPort.normal.x * stubLen,
       y: p1.y + fromPort.normal.y * stubLen,
@@ -351,11 +366,12 @@ function quickElbow(
       y: p2.y + toPort.normal.y * stubLen,
     };
     if (!insideRect(stubA, ownInflated[0]) && !insideRect(stubB, ownInflated[1])) {
-      const zCandidates: Pt[][] = [
-        [p1, stubA, { x: stubB.x, y: stubA.y }, stubB, p2],
-        [p1, stubA, { x: stubA.x, y: stubB.y }, stubB, p2],
-      ];
-      // Одинаковая ось нормалей (оба вертикаль / оба горизонт) — полка между пятачками.
+      // Прямая между пятачками, если уже на одной оси.
+      if (Math.abs(stubA.x - stubB.x) < 0.5 || Math.abs(stubA.y - stubB.y) < 0.5) {
+        consider([p1, stubA, stubB, p2]);
+      }
+      consider([p1, stubA, { x: stubB.x, y: stubA.y }, stubB, p2]);
+      consider([p1, stubA, { x: stubA.x, y: stubB.y }, stubB, p2]);
       if (
         Math.abs(fromPort.normal.x) === Math.abs(toPort.normal.x) &&
         Math.abs(fromPort.normal.y) === Math.abs(toPort.normal.y)
@@ -364,28 +380,30 @@ function quickElbow(
           Math.abs(fromPort.normal.y) > 0
             ? (stubA.y + stubB.y) / 2
             : (stubA.x + stubB.x) / 2;
-        zCandidates.push(
+        consider(
           Math.abs(fromPort.normal.y) > 0
             ? [p1, stubA, { x: stubA.x, y: mid }, { x: stubB.x, y: mid }, stubB, p2]
             : [p1, stubA, { x: mid, y: stubA.y }, { x: mid, y: stubB.y }, stubB, p2],
         );
       }
-      for (const raw of zCandidates) {
-        const clean = join(raw);
-        let ok = true;
-        for (let i = 0; i < clean.length - 1; i += 1) {
-          if (!clear(clean[i], clean[i + 1])) {
-            ok = false;
-            break;
-          }
-        }
-        if (!ok) continue;
-        const cost = routeCost(clean);
-        if (!best || cost < best.cost) best = { points: clean, cost };
-      }
+    }
+    if (candidates.length) {
+      candidates.sort((a, b) => a.cost - b.cost);
+      return { points: candidates[0].points };
     }
   }
-  return best ? { points: best.points } : null;
+
+  // Без портов: L, но не по кромке своих карточек.
+  for (const c of [
+    { x: p2.x, y: p1.y },
+    { x: p1.x, y: p2.y },
+  ]) {
+    if (insideRect(c, ownInflated[0]) || insideRect(c, ownInflated[1])) continue;
+    consider([p1, c, p2]);
+  }
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => a.cost - b.cost);
+  return { points: candidates[0].points };
 }
 
 function insideRect(p: Pt, r: Rect): boolean {

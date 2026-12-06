@@ -1,11 +1,11 @@
 /**
  * Глобальное назначение якорей связей.
  *
- * Практика оргсхем / drumlin / ELK:
  * 1) сторона по направлению потока (подчинение — низ→верх);
- * 2) на одной кромке — равномерный разнос ≥ PORT_GAP, порядок по позиции второй карточки
- *    (меньше пересечений у выхода);
- * 3) отступ от углов.
+ * 2) на одной кромке — разнос ≥ PORT_GAP, порядок по позиции второй карточки;
+ * 3) жёсткий отступ от углов;
+ * 4) для вертикального потока: вход на ребёнке выравниваем с выходом родителя,
+ *    если x попадает в допустимый диапазон — чистая вертикаль с шины.
  */
 
 import { cornerInset, type Box, type Port } from "./link";
@@ -31,13 +31,26 @@ export interface PortEnds {
   toSide: Side;
 }
 
-/** Минимальный шаг между якорями на одной кромке (drumlin: 24px). */
+/** Минимальный шаг между якорями на одной кромке. */
 export const PORT_GAP = 24;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
 function centerOf(box: Box): { x: number; y: number } {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+function isHorizontal(side: Side): boolean {
+  return side === "top" || side === "bottom";
+}
+
+function usableRange(box: Box, side: Side): { lo: number; hi: number; mid: number } {
+  const horizontal = isHorizontal(side);
+  const size = horizontal ? box.width : box.height;
+  const inset = cornerInset(size);
+  const lo = (horizontal ? box.x : box.y) + inset;
+  const hi = (horizontal ? box.x + box.width : box.y + box.height) - inset;
+  return { lo, hi, mid: (lo + hi) / 2 };
 }
 
 /** Якорь на стороне в абсолютной координате вдоль кромки. */
@@ -124,7 +137,18 @@ function facingSide(box: Box, toward: { x: number; y: number }): Side {
 
 function alongKey(side: Side, peer: Box): number {
   const c = centerOf(peer);
-  return side === "top" || side === "bottom" ? c.x : c.y;
+  return isHorizontal(side) ? c.x : c.y;
+}
+
+/** Общий «коридор» по оси для выравнивания портов (без S-дрожи). */
+function sharedAlong(from: Box, to: Box, fromSide: Side, toSide: Side): number | null {
+  if (isHorizontal(fromSide) !== isHorizontal(toSide)) return null;
+  const a = usableRange(from, fromSide);
+  const b = usableRange(to, toSide);
+  const lo = Math.max(a.lo, b.lo);
+  const hi = Math.min(a.hi, b.hi);
+  if (hi - lo < 8) return null;
+  return (lo + hi) / 2;
 }
 
 interface Slot {
@@ -133,6 +157,26 @@ interface Slot {
   cardId: string;
   side: Side;
   peerKey: number;
+}
+
+function placeGroup(sorted: Slot[], lo: number, hi: number): Map<string, number> {
+  const out = new Map<string, number>();
+  const n = sorted.length;
+  if (n === 0 || hi <= lo) return out;
+  if (n === 1) {
+    out.set(`${sorted[0].linkId}|${sorted[0].end}`, clamp(sorted[0].peerKey, lo, hi));
+    return out;
+  }
+  const step = Math.max(PORT_GAP, Math.min(PORT_GAP * 1.25, (hi - lo) / (n - 1)));
+  const fit = Math.max(14, Math.min(step, (hi - lo) / (n - 1)));
+  const span = fit * (n - 1);
+  const mid = (lo + hi) / 2;
+  let cursor = Math.min(hi - span, Math.max(lo, mid - span / 2));
+  for (const slot of sorted) {
+    out.set(`${slot.linkId}|${slot.end}`, cursor);
+    cursor += fit;
+  }
+  return out;
 }
 
 /**
@@ -144,6 +188,7 @@ export function assignPorts(
 ): Map<string, PortEnds> {
   const sides = new Map<string, { fromSide: Side; toSide: Side }>();
   const slots: Slot[] = [];
+  const shared = new Map<string, number>();
 
   for (const link of links) {
     const from = cards.get(link.fromId);
@@ -151,19 +196,21 @@ export function assignPorts(
     if (!from || !to) continue;
     const [fromSide, toSide] = preferredSidePair(from, to, link.kind, link.via);
     sides.set(link.id, { fromSide, toSide });
+    const align = sharedAlong(from, to, fromSide, toSide);
+    if (align !== null) shared.set(link.id, align);
     slots.push({
       linkId: link.id,
       end: "from",
       cardId: link.fromId,
       side: fromSide,
-      peerKey: alongKey(fromSide, to),
+      peerKey: align ?? alongKey(fromSide, to),
     });
     slots.push({
       linkId: link.id,
       end: "to",
       cardId: link.toId,
       side: toSide,
-      peerKey: alongKey(toSide, from),
+      peerKey: align ?? alongKey(toSide, from),
     });
   }
 
@@ -176,41 +223,100 @@ export function assignPorts(
     groups.set(key, list);
   }
 
-  for (const group of groups.values()) {
+  // Сначала выходы (from) — от них потом выравниваем входы.
+  const fromGroups: [string, Slot[]][] = [];
+  const toGroups: [string, Slot[]][] = [];
+  for (const [key, group] of groups) {
+    if (group.every((s) => s.end === "from")) fromGroups.push([key, group]);
+    else if (group.every((s) => s.end === "to")) toGroups.push([key, group]);
+    else {
+      // Смешанная кромка (редко): кладём все вместе.
+      fromGroups.push([key, group]);
+    }
+  }
+
+  for (const [, group] of fromGroups) {
     const card = cards.get(group[0].cardId);
     if (!card) continue;
-    const horizontal = group[0].side === "top" || group[0].side === "bottom";
-    const size = horizontal ? card.width : card.height;
-    const inset = cornerInset(size);
-    const lo = (horizontal ? card.x : card.y) + inset;
-    const hi = (horizontal ? card.x + card.width : card.y + card.height) - inset;
+    const { lo, hi } = usableRange(card, group[0].side);
     if (hi <= lo) continue;
-
     const sorted = [...group].sort((a, b) => a.peerKey - b.peerKey || a.linkId.localeCompare(b.linkId));
-    const n = sorted.length;
-    // Один якорь — тянем к центру второй карточки (скользит при драге), не в угол.
-    if (n === 1) {
-      const along = clamp(sorted[0].peerKey, lo, hi);
-      const bucket = placed.get(sorted[0].linkId) ?? {};
-      if (sorted[0].end === "from") bucket.fromAlong = along;
+    for (const [id, along] of placeGroup(sorted, lo, hi)) {
+      const [linkId, end] = id.split("|") as [string, "from" | "to"];
+      const bucket = placed.get(linkId) ?? {};
+      if (end === "from") bucket.fromAlong = along;
       else bucket.toAlong = along;
-      placed.set(sorted[0].linkId, bucket);
+      placed.set(linkId, bucket);
+    }
+  }
+
+  for (const [, group] of toGroups) {
+    const card = cards.get(group[0].cardId);
+    if (!card) continue;
+    const { lo, hi } = usableRange(card, group[0].side);
+    if (hi <= lo) continue;
+    // Для входа: если уже есть выход на той же оси — тянем к нему (вертикаль/горизонталь с шины).
+    const sorted = [...group].sort((a, b) => {
+      const aExit = placed.get(a.linkId)?.fromAlong;
+      const bExit = placed.get(b.linkId)?.fromAlong;
+      const ak = aExit ?? a.peerKey;
+      const bk = bExit ?? b.peerKey;
+      return ak - bk || a.linkId.localeCompare(b.linkId);
+    });
+    const desired = sorted.map((slot) => {
+      const exit = placed.get(slot.linkId)?.fromAlong;
+      const align = shared.get(slot.linkId);
+      return {
+        slot,
+        prefer: clamp(exit ?? align ?? slot.peerKey, lo, hi),
+      };
+    });
+    // Если желаемые точки достаточно разведены — ставим их; иначе равномерный разнос вокруг центра желаемых.
+    const n = desired.length;
+    if (n === 1) {
+      const bucket = placed.get(desired[0].slot.linkId) ?? {};
+      bucket.toAlong = desired[0].prefer;
+      placed.set(desired[0].slot.linkId, bucket);
       continue;
     }
-    const step = Math.max(PORT_GAP, Math.min(PORT_GAP * 1.4, (hi - lo) / (n - 1)));
-    // Если не влезает с PORT_GAP — ужимаем, но не меньше 12 px.
-    const fit = Math.max(12, Math.min(step, (hi - lo) / (n - 1)));
-    const span = fit * (n - 1);
-    const mid = (lo + hi) / 2;
-    let cursor = Math.min(hi - span, Math.max(lo, mid - span / 2));
-
-    for (const slot of sorted) {
-      const bucket = placed.get(slot.linkId) ?? {};
-      if (slot.end === "from") bucket.fromAlong = cursor;
-      else bucket.toAlong = cursor;
-      placed.set(slot.linkId, bucket);
-      cursor += fit;
+    const prefs = desired.map((d) => d.prefer).sort((a, b) => a - b);
+    let ok = true;
+    for (let i = 1; i < prefs.length; i += 1) {
+      if (prefs[i] - prefs[i - 1] < PORT_GAP - 0.5) ok = false;
     }
+    if (ok && prefs[0] >= lo - 0.1 && prefs[prefs.length - 1] <= hi + 0.1) {
+      for (const d of desired) {
+        const bucket = placed.get(d.slot.linkId) ?? {};
+        bucket.toAlong = d.prefer;
+        placed.set(d.slot.linkId, bucket);
+      }
+      continue;
+    }
+    const placedMap = placeGroup(
+      desired.map((d) => ({ ...d.slot, peerKey: d.prefer })),
+      lo,
+      hi,
+    );
+    for (const [id, along] of placedMap) {
+      const linkId = id.split("|")[0]!;
+      const bucket = placed.get(linkId) ?? {};
+      bucket.toAlong = along;
+      placed.set(linkId, bucket);
+    }
+  }
+
+  // Смешанные группы уже обработаны в fromGroups — доберём toAlong, если пусто.
+  for (const slot of slots) {
+    if (slot.end !== "to") continue;
+    const bucket = placed.get(slot.linkId) ?? {};
+    if (bucket.toAlong !== undefined) continue;
+    const card = cards.get(slot.cardId);
+    if (!card) continue;
+    const { lo, hi } = usableRange(card, slot.side);
+    if (hi <= lo) continue;
+    const exit = bucket.fromAlong;
+    bucket.toAlong = clamp(exit ?? shared.get(slot.linkId) ?? slot.peerKey, lo, hi);
+    placed.set(slot.linkId, bucket);
   }
 
   const out = new Map<string, PortEnds>();

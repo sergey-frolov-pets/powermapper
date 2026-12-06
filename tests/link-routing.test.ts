@@ -116,6 +116,43 @@ describe("трассировка связей", () => {
     expect(after.from.x === before.from.x && after.from.y === before.from.y).toBe(false);
   });
 
+  it("ломаные не ползут по кромке своей карточки", () => {
+    for (const file of FILES) {
+      const layout = computeLayout(loadDoc(file));
+      const byId = new Map(layout.cards.map((c) => [c.id, c]));
+      for (const link of layout.links) {
+        if (link.shape !== "elbow" || link.points.length < 2) continue;
+        const ends = [byId.get(link.relation.from), byId.get(link.relation.to)];
+        for (let i = 0; i < link.points.length - 1; i += 1) {
+          const a = link.points[i];
+          const b = link.points[i + 1];
+          for (const card of ends) {
+            if (!card) continue;
+            const xOverlap =
+              Math.max(a.x, b.x) > card.x + 2 && Math.min(a.x, b.x) < card.x + card.width - 2;
+            const yOverlap =
+              Math.max(a.y, b.y) > card.y + 2 && Math.min(a.y, b.y) < card.y + card.height - 2;
+            const onBottom =
+              yOverlap &&
+              Math.abs(a.y - (card.y + card.height)) < 1.2 &&
+              Math.abs(b.y - (card.y + card.height)) < 1.2;
+            const onTop =
+              yOverlap && Math.abs(a.y - card.y) < 1.2 && Math.abs(b.y - card.y) < 1.2;
+            const onLeft =
+              xOverlap && Math.abs(a.x - card.x) < 1.2 && Math.abs(b.x - card.x) < 1.2;
+            const onRight =
+              xOverlap &&
+              Math.abs(a.x - (card.x + card.width)) < 1.2 &&
+              Math.abs(b.x - (card.x + card.width)) < 1.2;
+            const along = onBottom || onTop || onLeft || onRight;
+            const span = onBottom || onTop ? Math.abs(a.x - b.x) : Math.abs(a.y - b.y);
+            expect(along && span > 2, `${file}:${link.id} секция ${i} по кромке`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
   it("якоря всех связей вне углов карточек", () => {
     for (const file of FILES) {
       const layout = computeLayout(loadDoc(file));

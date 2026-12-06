@@ -61,4 +61,16 @@ describe("assignPorts", () => {
       expect(end.from.point.y).toBe(a.y + a.height);
     }
   });
+
+  it("при перекрытии по X выравнивает порты — без S-дрожи", () => {
+    const cards = new Map([
+      ["p", { id: "p", x: 40, y: 0, width: 160, height: 80 }],
+      ["c", { id: "c", x: 60, y: 200, width: 160, height: 80 }],
+    ]);
+    const ports = assignPorts([{ id: "r", fromId: "p", toId: "c", kind: "reports" }], cards);
+    const ends = ports.get("r")!;
+    expect(ends.from.point.x).toBe(ends.to.point.x);
+    expect(ends.from.point.x).toBeGreaterThan(40 + cornerInset(160) - 0.1);
+    expect(ends.from.point.x).toBeLessThan(40 + 160 - cornerInset(160) + 0.1);
+  });
 });
