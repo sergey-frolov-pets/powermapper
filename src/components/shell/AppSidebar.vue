@@ -74,8 +74,10 @@ const emit = defineEmits<{
   deleteFolder: [id: string];
   moveFolder: [id: string, parentId: string | null];
   moveDoc: [docId: string, folderId: string | null];
+  moveDocs: [docIds: string[], folderId: string | null];
   renameDoc: [docId: string, title: string];
   deleteDoc: [docId: string];
+  deleteDocs: [docIds: string[]];
   installPwa: [];
   dismissIosTip: [];
 }>();
@@ -169,8 +171,10 @@ function formatSnap(ts: number): string {
       @delete-folder="emit('deleteFolder', $event)"
       @move-folder="(id, parentId) => emit('moveFolder', id, parentId)"
       @move-doc="(docId, folderId) => emit('moveDoc', docId, folderId)"
+      @move-docs="(docIds, folderId) => emit('moveDocs', docIds, folderId)"
       @rename-doc="(docId, title) => emit('renameDoc', docId, title)"
       @delete-doc="emit('deleteDoc', $event)"
+      @delete-docs="emit('deleteDocs', $event)"
     />
 
     <!-- Presentation: own zone, not mixed with file export -->

@@ -1,5 +1,5 @@
 /**
- * Библиотека карт: папки, перенос, уникальные имена (BL-185).
+ * Библиотека карт: папки, перенос, массовое удаление/перенос (BL-185 / BL-206).
  */
 import { computed, ref, type Ref } from "vue";
 import {
@@ -33,7 +33,9 @@ export interface LibraryTreeApi {
   removeFolder: (id: string) => Promise<void>;
   moveFolderItem: (id: string, parentId: string | null) => Promise<boolean>;
   moveMap: (docId: string, folderId: string | null) => Promise<void>;
+  moveMaps: (docIds: string[], folderId: string | null) => Promise<void>;
   removeMap: (docId: string) => Promise<boolean>;
+  removeMaps: (docIds: string[]) => Promise<string[]>;
   renameMap: (doc: PowerMapDoc, title: string) => Promise<PowerMapDoc | null>;
 }
 
@@ -125,17 +127,44 @@ export function useLibraryTree(
     }
   }
 
-  async function removeMap(docId: string): Promise<boolean> {
+  async function moveMaps(docIds: string[], folderId: string | null): Promise<void> {
+    const ids = [...new Set(docIds.filter(Boolean))];
+    if (!ids.length) return;
     try {
-      await deleteDoc(docId);
-      if (options.activeDocId?.value === docId) options.clearActiveDoc?.();
+      for (const id of ids) await moveDoc(id, folderId);
       await refresh();
-      options.say("Карта удалена");
-      return true;
+      options.say(ids.length === 1 ? "Карта перенесена" : `Перенесено карт: ${ids.length}`);
     } catch {
-      options.say("Не удалось удалить карту");
-      return false;
+      options.say("Не удалось перенести карты");
     }
+  }
+
+  async function removeMaps(docIds: string[]): Promise<string[]> {
+    const ids = [...new Set(docIds.filter(Boolean))];
+    if (!ids.length) return [];
+    const deleted: string[] = [];
+    try {
+      for (const id of ids) {
+        await deleteDoc(id);
+        deleted.push(id);
+      }
+      const active = options.activeDocId?.value;
+      if (active && deleted.includes(active)) {
+        options.clearActiveDoc?.();
+      }
+      await refresh();
+      options.say(deleted.length === 1 ? "Карта удалена" : `Удалено карт: ${deleted.length}`);
+      return deleted;
+    } catch {
+      options.say("Не удалось удалить карты");
+      await refresh();
+      return deleted;
+    }
+  }
+
+  async function removeMap(docId: string): Promise<boolean> {
+    const deleted = await removeMaps([docId]);
+    return deleted.includes(docId);
   }
 
   async function renameMap(doc: PowerMapDoc, title: string): Promise<PowerMapDoc | null> {
@@ -173,7 +202,9 @@ export function useLibraryTree(
     removeFolder,
     moveFolderItem,
     moveMap,
+    moveMaps,
     removeMap,
+    removeMaps,
     renameMap,
   };
 }

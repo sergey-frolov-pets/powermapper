@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Дерево библиотеки: папки/карты + кастомные модалки (имя / перенос / удаление).
+ * Дерево библиотеки: папки/карты, мультивыбор, кастомные модалки (имя / перенос / удаление).
  */
 import { computed, onUnmounted, ref, watch } from "vue";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
@@ -8,6 +8,11 @@ import NameDialog from "@/components/NameDialog.vue";
 import PickFolderDialog from "@/components/PickFolderDialog.vue";
 import LibraryFolderNode from "@/components/shell/LibraryFolderNode.vue";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
+import {
+  clearSelection as emptySelection,
+  collectDocIds,
+  toggleId,
+} from "@/core/library/selection";
 import type { DocListItem } from "@/data/idb/store";
 
 const MODAL_BODY_CLASS = "pm-library-modal";
@@ -26,12 +31,15 @@ const emit = defineEmits<{
   deleteFolder: [id: string];
   moveFolder: [id: string, parentId: string | null];
   moveDoc: [docId: string, folderId: string | null];
+  moveDocs: [docIds: string[], folderId: string | null];
   renameDoc: [docId: string, title: string];
   deleteDoc: [docId: string];
+  deleteDocs: [docIds: string[]];
 }>();
 
 const openFolders = ref<Record<string, boolean>>({});
 const selectedDocId = ref<string | null>(null);
+const selectedIds = ref<string[]>([]);
 
 type NameDlg =
   | { kind: "rename-doc"; doc: DocListItem }
@@ -39,9 +47,11 @@ type NameDlg =
   | { kind: "create-folder"; parentId: string | null };
 type MoveDlg =
   | { kind: "move-doc"; doc: DocListItem }
+  | { kind: "move-docs"; docIds: string[] }
   | { kind: "move-folder"; folder: LibraryFolder };
 type ConfirmDlg =
   | { kind: "delete-doc"; doc: DocListItem }
+  | { kind: "delete-docs"; docIds: string[] }
   | { kind: "delete-folder"; folder: LibraryFolder };
 
 const nameDlg = ref<NameDlg | null>(null);
@@ -65,6 +75,12 @@ onUnmounted(() => {
   document.body.classList.remove(MODAL_BODY_CLASS);
 });
 
+const selectedCount = computed(() => selectedIds.value.length);
+const allDocIds = computed(() => collectDocIds(props.rootMaps, props.tree));
+const allSelected = computed(
+  () => allDocIds.value.length > 0 && allDocIds.value.every((id) => selectedIds.value.includes(id)),
+);
+
 function isOpen(id: string): boolean {
   return openFolders.value[id] !== false;
 }
@@ -76,6 +92,18 @@ function toggleFolder(id: string): void {
 
 function selectDoc(id: string): void {
   selectedDocId.value = selectedDocId.value === id ? null : id;
+}
+
+function toggleDoc(id: string): void {
+  selectedIds.value = toggleId(selectedIds.value, id);
+}
+
+function clearSelected(): void {
+  selectedIds.value = emptySelection();
+}
+
+function selectAll(): void {
+  selectedIds.value = allDocIds.value.slice();
 }
 
 const nameTitle = computed(() => {
@@ -102,13 +130,18 @@ const moveTitle = computed(() => {
   const d = moveDlg.value;
   if (!d) return "";
   if (d.kind === "move-doc") return `Куда перенести «${d.doc.title}»?`;
+  if (d.kind === "move-docs") {
+    return d.docIds.length === 1
+      ? "Куда перенести выделенную карту?"
+      : `Куда перенести карты (${d.docIds.length})?`;
+  }
   return `Родитель для «${d.folder.name}»?`;
 });
 
 const moveOptions = computed(() => {
   const d = moveDlg.value;
   if (!d) return [] as { id: string; name: string }[];
-  if (d.kind === "move-doc") {
+  if (d.kind === "move-doc" || d.kind === "move-docs") {
     return props.folders.map((f) => ({ id: f.id, name: f.name }));
   }
   return props.folders
@@ -120,17 +153,31 @@ const moveInitial = computed(() => {
   const d = moveDlg.value;
   if (!d) return null;
   if (d.kind === "move-doc") return d.doc.folderId ?? null;
+  if (d.kind === "move-docs") return null;
   return d.folder.parentId ?? null;
 });
 
-const confirmTitle = computed(() =>
-  confirmDlg.value?.kind === "delete-folder" ? "Удалить папку?" : "Удалить карту?",
-);
+const confirmTitle = computed(() => {
+  const d = confirmDlg.value;
+  if (!d) return "";
+  if (d.kind === "delete-folder") return "Удалить папку?";
+  if (d.kind === "delete-docs") {
+    return d.docIds.length === 1 ? "Удалить карту?" : `Удалить карты (${d.docIds.length})?`;
+  }
+  return "Удалить карту?";
+});
 
 const confirmMessage = computed(() => {
   const d = confirmDlg.value;
   if (!d) return "";
-  if (d.kind === "delete-doc") return `Карта «${d.doc.title}» будет удалена без возможности восстановления.`;
+  if (d.kind === "delete-doc") {
+    return `Карта «${d.doc.title}» будет удалена без возможности восстановления.`;
+  }
+  if (d.kind === "delete-docs") {
+    return d.docIds.length === 1
+      ? "Выделенная карта будет удалена без возможности восстановления."
+      : `Будут удалены карты (${d.docIds.length}) без возможности восстановления.`;
+  }
   return `Папка «${d.folder.name}» будет удалена. Карты останутся у родителя.`;
 });
 
@@ -148,7 +195,10 @@ function onMoveSave(folderId: string | null): void {
   moveDlg.value = null;
   if (!d) return;
   if (d.kind === "move-doc") emit("moveDoc", d.doc.id, folderId);
-  else emit("moveFolder", d.folder.id, folderId);
+  else if (d.kind === "move-docs") {
+    emit("moveDocs", d.docIds, folderId);
+    clearSelected();
+  } else emit("moveFolder", d.folder.id, folderId);
 }
 
 function onConfirm(): void {
@@ -157,6 +207,13 @@ function onConfirm(): void {
   if (d.kind === "delete-doc") {
     emit("deleteDoc", d.doc.id);
     if (selectedDocId.value === d.doc.id) selectedDocId.value = null;
+    selectedIds.value = selectedIds.value.filter((id) => id !== d.doc.id);
+  } else if (d.kind === "delete-docs") {
+    emit("deleteDocs", d.docIds);
+    clearSelected();
+    if (selectedDocId.value && d.docIds.includes(selectedDocId.value)) {
+      selectedDocId.value = null;
+    }
   } else {
     emit("deleteFolder", d.folder.id);
   }
@@ -182,6 +239,51 @@ function onConfirm(): void {
       </button>
     </div>
 
+    <div
+      v-if="selectedCount"
+      class="library-sel"
+      role="toolbar"
+      aria-label="Действия с выделенными картами"
+    >
+      <span class="library-sel-count">Выделено: {{ selectedCount }}</span>
+      <button
+        type="button"
+        class="btn btn-quiet btn-tiny"
+        data-testid="library-move-selected"
+        @click="moveDlg = { kind: 'move-docs', docIds: selectedIds.slice() }"
+      >
+        Переместить
+      </button>
+      <button
+        type="button"
+        class="btn btn-quiet btn-tiny danger"
+        data-testid="library-delete-selected"
+        @click="confirmDlg = { kind: 'delete-docs', docIds: selectedIds.slice() }"
+      >
+        Удалить
+      </button>
+      <button
+        type="button"
+        class="btn btn-quiet btn-tiny"
+        data-testid="library-clear-selected"
+        @click="clearSelected"
+      >
+        Снять
+      </button>
+    </div>
+    <div v-else class="library-sel library-sel-idle">
+      <button
+        type="button"
+        class="btn btn-quiet btn-tiny"
+        data-testid="library-select-all"
+        :disabled="!allDocIds.length"
+        @click="selectAll"
+      >
+        Выделить все
+      </button>
+      <span v-if="allSelected" class="hint-inline">все карты</span>
+    </div>
+
     <div class="library-tree" role="tree" aria-label="Библиотека карт">
       <LibraryFolderNode
         v-for="node in tree"
@@ -189,10 +291,12 @@ function onConfirm(): void {
         :node="node"
         :active-doc-id="activeDocId"
         :selected-doc-id="selectedDocId"
+        :selected-ids="selectedIds"
         :depth="0"
         :is-open="isOpen"
         @toggle="toggleFolder"
         @select-doc="selectDoc"
+        @toggle-doc="toggleDoc"
         @open-doc="emit('openDoc', $event)"
         @add-folder="nameDlg = { kind: 'create-folder', parentId: $event }"
         @rename-folder="nameDlg = { kind: 'rename-folder', folder: $event }"
@@ -208,9 +312,23 @@ function onConfirm(): void {
         :key="d.id"
         class="doc lib-doc"
         role="treeitem"
-        :class="{ on: d.id === activeDocId, selected: d.id === selectedDocId }"
-        :aria-selected="d.id === selectedDocId"
+        :class="{
+          on: d.id === activeDocId,
+          selected: d.id === selectedDocId || selectedIds.includes(d.id),
+          checked: selectedIds.includes(d.id),
+        }"
+        :aria-selected="d.id === selectedDocId || selectedIds.includes(d.id)"
       >
+        <label class="doc-check" :title="selectedIds.includes(d.id) ? 'Снять' : 'Выделить'">
+          <input
+            type="checkbox"
+            :checked="selectedIds.includes(d.id)"
+            :aria-label="`Выделить «${d.title}»`"
+            :data-testid="`library-select-${d.id}`"
+            @click.stop
+            @change="toggleDoc(d.id)"
+          />
+        </label>
         <button
           type="button"
           class="doc-name"
@@ -267,7 +385,7 @@ function onConfirm(): void {
         </div>
       </div>
     </div>
-    <p class="hint">Тап по карте — действия; ↗ открыть, × удалить.</p>
+    <p class="hint">Чекбокс — выделить; тап — действия; ↗ открыть, × удалить.</p>
 
     <NameDialog
       :open="Boolean(nameDlg)"
@@ -314,6 +432,28 @@ function onConfirm(): void {
   padding: 0 8px;
   font-size: 10px;
 }
+.btn-tiny.danger {
+  color: var(--ui-danger);
+}
+.library-sel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 4px;
+}
+.library-sel-idle {
+  min-height: 22px;
+}
+.library-sel-count {
+  font-size: 10px;
+  color: var(--ui-ink-2);
+  margin-right: 2px;
+}
+.hint-inline {
+  font-size: 10px;
+  color: var(--ui-ink-3);
+}
 .library-tree {
   display: flex;
   flex-direction: column;
@@ -342,6 +482,24 @@ function onConfirm(): void {
 .lib-doc.on {
   background: var(--ui-accent-soft);
   color: var(--ui-accent);
+}
+.lib-doc.checked {
+  outline: 1px solid color-mix(in srgb, var(--ui-accent) 45%, transparent);
+  outline-offset: -1px;
+}
+.doc-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 22px;
+  margin: 0;
+  cursor: pointer;
+}
+.doc-check input {
+  margin: 0;
+  accent-color: var(--ui-accent);
+  cursor: pointer;
 }
 .doc-name {
   flex: 1;

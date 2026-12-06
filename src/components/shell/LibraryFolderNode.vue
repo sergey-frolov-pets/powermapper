@@ -7,6 +7,7 @@ defineProps<{
   node: LibraryTreeNode;
   activeDocId: string | null;
   selectedDocId: string | null;
+  selectedIds: readonly string[];
   depth: number;
   isOpen: (id: string) => boolean;
 }>();
@@ -14,6 +15,7 @@ defineProps<{
 const emit = defineEmits<{
   toggle: [id: string];
   selectDoc: [id: string];
+  toggleDoc: [id: string];
   openDoc: [id: string];
   addFolder: [parentId: string];
   renameFolder: [folder: LibraryFolder];
@@ -60,10 +62,12 @@ const emit = defineEmits<{
         :node="child"
         :active-doc-id="activeDocId"
         :selected-doc-id="selectedDocId"
+        :selected-ids="selectedIds"
         :depth="depth + 1"
         :is-open="isOpen"
         @toggle="emit('toggle', $event)"
         @select-doc="emit('selectDoc', $event)"
+        @toggle-doc="emit('toggleDoc', $event)"
         @open-doc="emit('openDoc', $event)"
         @add-folder="emit('addFolder', $event)"
         @rename-folder="emit('renameFolder', $event)"
@@ -77,10 +81,24 @@ const emit = defineEmits<{
         v-for="d in node.docs"
         :key="d.id"
         class="doc lib-doc"
-        :class="{ on: d.id === activeDocId, selected: d.id === selectedDocId }"
+        :class="{
+          on: d.id === activeDocId,
+          selected: d.id === selectedDocId || selectedIds.includes(d.id),
+          checked: selectedIds.includes(d.id),
+        }"
         role="treeitem"
-        :aria-selected="d.id === selectedDocId"
+        :aria-selected="d.id === selectedDocId || selectedIds.includes(d.id)"
       >
+        <label class="doc-check" :title="selectedIds.includes(d.id) ? 'Снять' : 'Выделить'">
+          <input
+            type="checkbox"
+            :checked="selectedIds.includes(d.id)"
+            :aria-label="`Выделить «${d.title}»`"
+            :data-testid="`library-select-${d.id}`"
+            @click.stop
+            @change="emit('toggleDoc', d.id)"
+          />
+        </label>
         <button
           type="button"
           class="doc-name"
@@ -222,6 +240,24 @@ const emit = defineEmits<{
 .lib-doc.on {
   background: var(--ui-accent-soft);
   color: var(--ui-accent);
+}
+.lib-doc.checked {
+  outline: 1px solid color-mix(in srgb, var(--ui-accent) 45%, transparent);
+  outline-offset: -1px;
+}
+.doc-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 22px;
+  margin: 0;
+  cursor: pointer;
+}
+.doc-check input {
+  margin: 0;
+  accent-color: var(--ui-accent);
+  cursor: pointer;
 }
 .doc-name {
   flex: 1;
