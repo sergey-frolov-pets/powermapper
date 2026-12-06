@@ -1,12 +1,16 @@
 <script setup lang="ts">
 /**
- * Дерево библиотеки: папки/карты, мультивыбор, кастомные модалки (имя / перенос / удаление).
+ * Дерево библиотеки: мультивыбор, пароль папок, Teleport-модалки.
  */
 import { computed, onUnmounted, ref, watch } from "vue";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
+import FolderDialog from "@/components/FolderDialog.vue";
+import FolderUnlockDialog from "@/components/FolderUnlockDialog.vue";
 import NameDialog from "@/components/NameDialog.vue";
 import PickFolderDialog from "@/components/PickFolderDialog.vue";
 import LibraryFolderNode from "@/components/shell/LibraryFolderNode.vue";
+import type { FolderSavePayload } from "@/composables/useLibraryTree";
+import { folderHasPassword } from "@/core/library/folder-password";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import {
   clearSelection as emptySelection,
@@ -22,12 +26,13 @@ const props = defineProps<{
   rootMaps: DocListItem[];
   folders: LibraryFolder[];
   activeDocId: string | null;
+  unlockedFolderIds: readonly string[];
+  unlockFolder: (id: string, password: string) => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
   openDoc: [id: string];
-  addFolder: [parentId: string | null, name?: string];
-  renameFolder: [id: string, name: string];
+  saveFolder: [payload: FolderSavePayload];
   deleteFolder: [id: string];
   moveFolder: [id: string, parentId: string | null];
   moveDoc: [docId: string, folderId: string | null];
@@ -41,10 +46,17 @@ const openFolders = ref<Record<string, boolean>>({});
 const selectedDocId = ref<string | null>(null);
 const selectedIds = ref<string[]>([]);
 
-type NameDlg =
-  | { kind: "rename-doc"; doc: DocListItem }
-  | { kind: "rename-folder"; folder: LibraryFolder }
-  | { kind: "create-folder"; parentId: string | null };
+const folderDialog = ref<{
+  mode: "create" | "edit";
+  parentId: string | null;
+  folder: LibraryFolder | null;
+} | null>(null);
+
+const unlockDialog = ref<{ folder: LibraryFolder } | null>(null);
+const unlockError = ref("");
+const unlockBusy = ref(false);
+
+type NameDlg = { kind: "rename-doc"; doc: DocListItem };
 type MoveDlg =
   | { kind: "move-doc"; doc: DocListItem }
   | { kind: "move-docs"; docIds: string[] }
@@ -60,7 +72,14 @@ const confirmDlg = ref<ConfirmDlg | null>(null);
 
 /** Пока модалка открыта — прячем скролл сайдбара (native scrollbar иначе поверх fixed). */
 const modalOpen = computed(
-  () => Boolean(nameDlg.value || moveDlg.value || confirmDlg.value),
+  () =>
+    Boolean(
+      nameDlg.value ||
+        moveDlg.value ||
+        confirmDlg.value ||
+        folderDialog.value ||
+        unlockDialog.value,
+    ),
 );
 watch(
   modalOpen,
@@ -85,9 +104,24 @@ function isOpen(id: string): boolean {
   return openFolders.value[id] !== false;
 }
 
-function toggleFolder(id: string): void {
-  openFolders.value = { ...openFolders.value, [id]: !isOpen(id) };
+function isUnlocked(folder: LibraryFolder): boolean {
+  return !folderHasPassword(folder) || props.unlockedFolderIds.includes(folder.id);
+}
+
+function requestToggle(id: string): void {
+  const folder = props.folders.find((f) => f.id === id);
+  if (!folder) return;
   selectedDocId.value = null;
+  if (isOpen(id)) {
+    openFolders.value = { ...openFolders.value, [id]: false };
+    return;
+  }
+  if (!isUnlocked(folder)) {
+    unlockError.value = "";
+    unlockDialog.value = { folder };
+    return;
+  }
+  openFolders.value = { ...openFolders.value, [id]: true };
 }
 
 function selectDoc(id: string): void {
@@ -106,25 +140,40 @@ function selectAll(): void {
   selectedIds.value = allDocIds.value.slice();
 }
 
-const nameTitle = computed(() => {
-  const d = nameDlg.value;
-  if (!d) return "";
-  if (d.kind === "rename-doc") return "Имя карты";
-  if (d.kind === "rename-folder") return "Имя папки";
-  return "Новая папка";
-});
+function openCreate(parentId: string | null): void {
+  folderDialog.value = { mode: "create", parentId, folder: null };
+}
 
-const nameInitial = computed(() => {
-  const d = nameDlg.value;
-  if (!d) return "";
-  if (d.kind === "rename-doc") return d.doc.title;
-  if (d.kind === "rename-folder") return d.folder.name;
-  return "Новая папка";
-});
+function openEdit(folder: LibraryFolder): void {
+  folderDialog.value = { mode: "edit", parentId: folder.parentId, folder };
+}
 
-const nameHint = computed(() =>
-  nameDlg.value?.kind === "rename-doc" ? "Имя должно быть уникальным" : "Название",
-);
+function onFolderSave(payload: FolderSavePayload): void {
+  emit("saveFolder", payload);
+  folderDialog.value = null;
+}
+
+async function onUnlock(password: string): Promise<void> {
+  const folder = unlockDialog.value?.folder;
+  if (!folder) return;
+  unlockBusy.value = true;
+  unlockError.value = "";
+  try {
+    const ok = await props.unlockFolder(folder.id, password);
+    if (ok) {
+      unlockDialog.value = null;
+      openFolders.value = { ...openFolders.value, [folder.id]: true };
+    } else {
+      unlockError.value = "Неверный пароль";
+    }
+  } finally {
+    unlockBusy.value = false;
+  }
+}
+
+const nameTitle = computed(() => (nameDlg.value ? "Имя карты" : ""));
+const nameInitial = computed(() => nameDlg.value?.doc.title ?? "");
+const nameHint = computed(() => "Имя должно быть уникальным");
 
 const moveTitle = computed(() => {
   const d = moveDlg.value;
@@ -185,9 +234,7 @@ function onNameSave(name: string): void {
   const d = nameDlg.value;
   nameDlg.value = null;
   if (!d) return;
-  if (d.kind === "rename-doc") emit("renameDoc", d.doc.id, name);
-  else if (d.kind === "rename-folder") emit("renameFolder", d.folder.id, name);
-  else emit("addFolder", d.parentId, name);
+  emit("renameDoc", d.doc.id, name);
 }
 
 function onMoveSave(folderId: string | null): void {
@@ -233,7 +280,7 @@ function onConfirm(): void {
         class="btn btn-quiet btn-tiny"
         data-testid="library-add-folder"
         title="Новая папка в корне"
-        @click="nameDlg = { kind: 'create-folder', parentId: null }"
+        @click="openCreate(null)"
       >
         + папка
       </button>
@@ -292,14 +339,15 @@ function onConfirm(): void {
         :active-doc-id="activeDocId"
         :selected-doc-id="selectedDocId"
         :selected-ids="selectedIds"
+        :unlocked-folder-ids="unlockedFolderIds"
         :depth="0"
         :is-open="isOpen"
-        @toggle="toggleFolder"
+        @toggle="requestToggle"
         @select-doc="selectDoc"
         @toggle-doc="toggleDoc"
         @open-doc="emit('openDoc', $event)"
-        @add-folder="nameDlg = { kind: 'create-folder', parentId: $event }"
-        @rename-folder="nameDlg = { kind: 'rename-folder', folder: $event }"
+        @add-folder="openCreate"
+        @edit-folder="openEdit"
         @delete-folder="confirmDlg = { kind: 'delete-folder', folder: $event }"
         @move-folder="moveDlg = { kind: 'move-folder', folder: $event }"
         @rename-doc="nameDlg = { kind: 'rename-doc', doc: $event }"
@@ -385,14 +433,30 @@ function onConfirm(): void {
         </div>
       </div>
     </div>
-    <p class="hint">Чекбокс — выделить; тап — действия; ↗ открыть, × удалить.</p>
+    <p class="hint">Чекбокс — выделить; 🔒 — пароль; тап — действия; ↗ открыть.</p>
 
+    <FolderDialog
+      :open="Boolean(folderDialog)"
+      :mode="folderDialog?.mode ?? 'create'"
+      :folder="folderDialog?.folder ?? null"
+      :parent-id="folderDialog?.parentId ?? null"
+      @save="onFolderSave"
+      @close="folderDialog = null"
+    />
+    <FolderUnlockDialog
+      :open="Boolean(unlockDialog)"
+      :folder="unlockDialog?.folder ?? null"
+      :busy="unlockBusy"
+      :error="unlockError"
+      @unlock="onUnlock"
+      @close="unlockDialog = null; unlockError = ''"
+    />
     <NameDialog
       :open="Boolean(nameDlg)"
       :title="nameTitle"
       :label="nameHint"
       :initial="nameInitial"
-      :confirm-label="nameDlg?.kind === 'create-folder' ? 'Создать' : 'Сохранить'"
+      confirm-label="Сохранить"
       test-id="library-name-dialog"
       @save="onNameSave"
       @close="nameDlg = null"

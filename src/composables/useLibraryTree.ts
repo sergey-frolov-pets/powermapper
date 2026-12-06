@@ -1,5 +1,5 @@
 /**
- * Библиотека карт: папки, перенос, массовое удаление/перенос (BL-185 / BL-206).
+ * Библиотека карт: папки, пароль, массовое удаление/перенос (BL-206 / BL-207).
  */
 import { computed, ref, type Ref } from "vue";
 import {
@@ -8,6 +8,7 @@ import {
   type LibraryFolder,
   type LibraryTreeNode,
 } from "@/core/library/folders";
+import { folderHasPassword, verifyFolderPassword } from "@/core/library/folder-password";
 import { isTitleTaken, normalizeTitle, uniqueTitle } from "@/core/library/titles";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
@@ -18,18 +19,26 @@ import {
   listFolders,
   moveDoc,
   moveFolder,
-  renameFolder,
   saveDoc,
+  updateFolder,
   type DocListItem,
 } from "@/data/idb/store";
+
+export interface FolderSavePayload {
+  name: string;
+  parentId: string | null;
+  folderId?: string;
+  password?: string | null;
+  clearPassword?: boolean;
+}
 
 export interface LibraryTreeApi {
   folders: Ref<LibraryFolder[]>;
   tree: Ref<LibraryTreeNode[]>;
   rootMaps: Ref<DocListItem[]>;
+  unlockedFolderIds: Ref<string[]>;
   refresh: () => Promise<void>;
-  addFolder: (parentId: string | null, name?: string) => Promise<LibraryFolder | null>;
-  renameFolderItem: (id: string, name: string) => Promise<boolean>;
+  saveFolder: (payload: FolderSavePayload) => Promise<LibraryFolder | null>;
   removeFolder: (id: string) => Promise<void>;
   moveFolderItem: (id: string, parentId: string | null) => Promise<boolean>;
   moveMap: (docId: string, folderId: string | null) => Promise<void>;
@@ -37,6 +46,8 @@ export interface LibraryTreeApi {
   removeMap: (docId: string) => Promise<boolean>;
   removeMaps: (docIds: string[]) => Promise<string[]>;
   renameMap: (doc: PowerMapDoc, title: string) => Promise<PowerMapDoc | null>;
+  unlockFolder: (id: string, password: string) => Promise<boolean>;
+  isFolderUnlocked: (id: string) => boolean;
 }
 
 export function useLibraryTree(
@@ -51,13 +62,22 @@ export function useLibraryTree(
   },
 ): LibraryTreeApi {
   const folders = ref<LibraryFolder[]>([]);
+  const unlockedFolderIds = ref<string[]>([]);
 
   const tree = computed(() => buildFolderTree(folders.value, docs.value));
   const rootMaps = computed(() => rootDocs(docs.value));
 
+  function isFolderUnlocked(id: string): boolean {
+    const folder = folders.value.find((f) => f.id === id);
+    if (!folder || !folderHasPassword(folder)) return true;
+    return unlockedFolderIds.value.includes(id);
+  }
+
   async function refreshFolders(): Promise<void> {
     try {
       folders.value = await listFolders();
+      const valid = new Set(folders.value.map((f) => f.id));
+      unlockedFolderIds.value = unlockedFolderIds.value.filter((id) => valid.has(id));
     } catch {
       folders.value = [];
     }
@@ -68,38 +88,46 @@ export function useLibraryTree(
     await options.refreshDocs();
   }
 
-  async function addFolder(parentId: string | null, name = "Новая папка"): Promise<LibraryFolder | null> {
+  async function saveFolder(payload: FolderSavePayload): Promise<LibraryFolder | null> {
+    const name = normalizeTitle(payload.name);
+    if (!name) {
+      options.say("Имя папки пустое");
+      return null;
+    }
     try {
-      const folder = await createFolder(name, parentId);
+      if (payload.folderId) {
+        const folder = await updateFolder(payload.folderId, {
+          name,
+          password: payload.password,
+          clearPassword: payload.clearPassword,
+        });
+        if (!folder) return null;
+        if (payload.clearPassword) {
+          unlockedFolderIds.value = unlockedFolderIds.value.filter((id) => id !== folder.id);
+        } else if (payload.password?.trim()) {
+          unlockedFolderIds.value = [...new Set([...unlockedFolderIds.value, folder.id])];
+        }
+        await refresh();
+        options.say(`Папка «${folder.name}»`);
+        return folder;
+      }
+      const folder = await createFolder(name, payload.parentId, payload.password);
+      if (payload.password?.trim()) {
+        unlockedFolderIds.value = [...new Set([...unlockedFolderIds.value, folder.id])];
+      }
       await refresh();
       options.say(`Папка «${folder.name}»`);
       return folder;
-    } catch {
-      options.say("Не удалось создать папку");
+    } catch (err) {
+      options.say(err instanceof Error ? err.message : "Не удалось сохранить папку");
       return null;
-    }
-  }
-
-  async function renameFolderItem(id: string, name: string): Promise<boolean> {
-    const next = normalizeTitle(name);
-    if (!next) {
-      options.say("Имя папки пустое");
-      return false;
-    }
-    try {
-      const folder = await renameFolder(id, next);
-      if (!folder) return false;
-      await refresh();
-      return true;
-    } catch {
-      options.say("Не удалось переименовать папку");
-      return false;
     }
   }
 
   async function removeFolder(id: string): Promise<void> {
     try {
       await idbDeleteFolder(id);
+      unlockedFolderIds.value = unlockedFolderIds.value.filter((x) => x !== id);
       await refresh();
       options.say("Папка удалена");
     } catch {
@@ -190,15 +218,35 @@ export function useLibraryTree(
     return next;
   }
 
+  async function unlockFolder(id: string, password: string): Promise<boolean> {
+    const folder = folders.value.find((f) => f.id === id);
+    if (!folder) return false;
+    if (!folderHasPassword(folder)) {
+      unlockedFolderIds.value = [...new Set([...unlockedFolderIds.value, id])];
+      return true;
+    }
+    const ok = await verifyFolderPassword(password, {
+      salt: folder.passwordSalt!,
+      hash: folder.passwordHash!,
+    });
+    if (!ok) {
+      options.say("Неверный пароль");
+      return false;
+    }
+    unlockedFolderIds.value = [...new Set([...unlockedFolderIds.value, id])];
+    options.say(`Папка «${folder.name}» открыта`);
+    return true;
+  }
+
   void refresh();
 
   return {
     folders,
     tree,
     rootMaps,
+    unlockedFolderIds,
     refresh,
-    addFolder,
-    renameFolderItem,
+    saveFolder,
     removeFolder,
     moveFolderItem,
     moveMap,
@@ -206,5 +254,7 @@ export function useLibraryTree(
     removeMap,
     removeMaps,
     renameMap,
+    unlockFolder,
+    isFolderUnlocked,
   };
 }

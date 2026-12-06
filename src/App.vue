@@ -104,8 +104,8 @@ const {
   folders: libraryFolders,
   tree: libraryTree,
   rootMaps: libraryRootMaps,
-  addFolder,
-  renameFolderItem,
+  unlockedFolderIds,
+  saveFolder,
   removeFolder,
   moveFolderItem,
   moveMap,
@@ -113,6 +113,7 @@ const {
   removeMap,
   removeMaps,
   renameMap,
+  unlockFolder,
   refresh: refreshLibrary,
 } = libraryTreeApi;
 const mapExport = useMapExport({ doc, layout, themeTokens, cardView, say });
@@ -321,7 +322,8 @@ function setGroupFile(el: HTMLInputElement | null): void {
 
     <AppSidebar
       :doc="doc" :docs="docs" :library-tree="libraryTree" :library-root-maps="libraryRootMaps"
-      :library-folders="libraryFolders" :snapshots="snapshots" :theme="theme" :card-view="cardView"
+      :library-folders="libraryFolders" :unlocked-folder-ids="unlockedFolderIds" :unlock-folder="unlockFolder"
+      :snapshots="snapshots" :theme="theme" :card-view="cardView"
       :save-state="saveState" :can-undo="canUndo" :can-redo="canRedo" :undo-label="undoLabel" :redo-label="redoLabel"
       :undo-title="undoTitle" :redo-title="redoTitle" :pinned-now="pinnedNow"
       :present-open="present.open.value || present.panelOpen.value" :has-presentation-tracks="hasPresentationTracks"
@@ -344,8 +346,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
       @relayout="relayoutAll" @open-doc="openSavedDoc"
-      @add-folder="(parentId, name) => addFolder(parentId, name)" @rename-folder="renameFolderItem"
-      @delete-folder="removeFolder"
+      @save-folder="saveFolder" @delete-folder="removeFolder"
       @move-folder="moveFolderItem" @move-doc="moveMap" @move-docs="moveMaps"
       @rename-doc="onRenameDoc" @delete-doc="removeMap" @delete-docs="removeMaps"
       @install-pwa="installPwa" @dismiss-ios-tip="dismissIosTip"
