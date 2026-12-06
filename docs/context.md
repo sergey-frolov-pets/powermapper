@@ -22,15 +22,14 @@ map) на синтаксисе Mermaid-расширения `powermap`, кото
 
 ## Состояние на 06.12.2026, 10:15
 
-- Репозиторий `/root/work/powermapper`, `main` @ `ece4453`, Pages живой (`powermap.code2graph.ru`,
-  но HTTPS не выпущен — см. «Открытые вопросы»). **4 коммита не запушены**: `origin/main` на
-  `e3cd7ea`, впереди BL-166 (панель действий карточки и группы) и BL-167 (структуры в группах).
+- Репозиторий `/root/work/powermapper`, `main` @ `0aa78e4`, запушено, Pages живой
+  (`powermap.code2graph.ru`, но HTTPS не выпущен — см. «Открытые вопросы»).
 - Проверки на `main`: **268 тестов в 27 файлах зелёные**, `vue-tsc --noEmit` — 0 ошибок,
   build 4,5 с (329 КБ JS / 109 КБ gzip, 45 КБ CSS / 8,3 КБ gzip). CI (`.github/workflows/
   deploy-pages.yml`) гоняет typecheck + test + build на push в `main` и деплоит на Pages.
-- Незамерженные ветки: `sess/20261206-frame-pinch` (3 коммита), `sess/20261206-strip-builder`
-  (3), `sess/20261205-card-view` (1). Смерженные и уже не нужные: `sess/20261205-lock`,
-  `sess/20261205-waypoint-edit`, `sess/20261205-build-version`.
+- Незамерженная ветка одна: `sess/20261206-frame-pinch` (3 коммита, worktree
+  `/root/work/powermapper-frame-pinch`). Смержены и ждут уборки ветки: `sess/20261205-lock`,
+  `sess/20261205-waypoint-edit`, `sess/20261205-card-view`, `sess/20261206-strip-builder`.
 - M0 закрыт: каркас Vite/Vue/TS, модель документа на zod с миграциями, порт парсера powermap,
   IndexedDB, форк code2graph в `src/vendor/code2graph/`, лицензия, публикация на GitHub.
 - M1 практически закрыт: раскладка в чистых модулях, SVG-холст с пан/зумом и перетаскиванием,
@@ -61,7 +60,8 @@ map) на синтаксисе Mermaid-расширения `powermap`, кото
    добавить `eslint.config.js` (flat config) или убрать из беклога.
 4. **BL-122** помечен `(отложено)`, но тач-UX и мобильная обвязка смержены (`b163275`) — уточнить,
    что осталось от пункта, или закрыть.
-5. `main` впереди `origin/main` на 4 коммита — запушить.
+5. Убрать лишний worktree `/root/work/powermapper-build-version` (ветка смержена) и старые
+   ветки после мержа.
 
 ## Что берём из code2graph (кратко)
 
