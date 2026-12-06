@@ -26,12 +26,13 @@ export interface LaneRoute {
 }
 
 const EPS = 0.6;
-const CONTACT_GAP = 14;
-const LANE_GAP = 10;
+/** Шаг разноса якорей на одной кромке — согласован с PORT_GAP. */
+const CONTACT_GAP = 24;
+const LANE_GAP = 14;
 const SHELF_BORDER = 10;
 const MIN_SPAN = 8;
 /** Если якорь ближе к углу — считаем его «угловым» и отодвигаем. */
-const CORNER_NEAR = 18;
+const CORNER_NEAR = 32;
 
 function rangesOverlap(a0: number, a1: number, b0: number, b1: number, pad = 2): boolean {
   return a1 > b0 + pad && a0 < b1 - pad;
@@ -163,7 +164,7 @@ export function spreadContacts(routes: readonly LaneRoute[], cards: readonly Lan
       const pb = b.route.points[b.index];
       return horizontal ? pa.x - pb.x : pa.y - pb.y;
     });
-    const step = Math.max(8, Math.min(CONTACT_GAP, (hi - lo) / Math.max(1, sorted.length - 1)));
+    const step = Math.max(12, Math.min(CONTACT_GAP, (hi - lo) / Math.max(1, sorted.length - 1)));
     const span = step * (sorted.length - 1);
     const average =
       sorted.reduce((sum, end) => {
@@ -256,10 +257,15 @@ export function separateHorizontals(routes: readonly LaneRoute[], cards: readonl
     taken.push({ y: a.y, x0, x1 });
   }
 
-  // Общая шина: все горизонтали reports от одного fromId → одна y.
+  // Общая шина: только первая горизонталь reports у родителя (язык оргсхемы).
+  // Глубокие полки обхода (цикл, Z вокруг карточки) не трогаем — иначе U схлопнется.
   const byParent = new Map<string, Shelf[]>();
   for (const shelf of shelves) {
     if (shelf.locked || shelf.route.kind !== "reports") continue;
+    const first = shelves
+      .filter((s) => s.route === shelf.route && !s.locked)
+      .sort((a, b) => a.index - b.index)[0];
+    if (first !== shelf) continue;
     const list = byParent.get(shelf.route.fromId) ?? [];
     list.push(shelf);
     byParent.set(shelf.route.fromId, list);

@@ -96,6 +96,17 @@ export {
 export { previewLink, previewBridge, type PreviewBox } from "./preview";
 
 export {
+  assignPorts,
+  portAt,
+  preferredSidePair,
+  PORT_GAP,
+  type Side,
+  type PortEnds,
+  type PortCard,
+  type PortLink,
+} from "./ports";
+
+export {
   projectOnPolyline,
   polylinePath,
   polylineMidpoint,

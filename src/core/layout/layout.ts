@@ -14,9 +14,11 @@ import {
   roundedPath,
   LINK_CORNER,
   type LinkShape,
+  type Port,
 } from "./link";
 import { inflate, type Rect as ObstacleRect } from "./ortho";
 import { refreshRouteDrawing, separateLinkLanes, type LaneRoute } from "./lanes";
+import { assignPorts, type PortEnds } from "./ports";
 import { textWidth } from "./text";
 import { measureCard, type CardMeasure, type CardView } from "./card";
 
@@ -176,9 +178,26 @@ export function linkObstacles(
   return out;
 }
 
+/** Глобальные якоря для всех связей документа по текущим карточкам. */
+function portsForCards(
+  doc: PowerMapDoc,
+  cards: Map<string, PlacedCard>,
+): Map<string, PortEnds> {
+  return assignPorts(
+    doc.relations.map((r) => ({
+      id: r.id,
+      fromId: r.from,
+      toId: r.to,
+      kind: r.kind,
+      via: r.via,
+    })),
+    cards,
+  );
+}
+
 /**
- * Геометрия одной связи: стиль линии (прямая/ломаная/кривая), скользящие порты
- * по периметру карточек, обязательные ручные изгибы.
+ * Геометрия одной связи: стиль линии (прямая/ломаная/кривая), якоря с глобальным
+ * разносом по кромкам (вне углов), обязательные ручные изгибы.
  */
 export function buildLinkPath(
   doc: PowerMapDoc,
@@ -188,6 +207,7 @@ export function buildLinkPath(
   theme?: Theme,
   viaObstacles?: readonly ObstacleRect[],
   lane = 0,
+  ports?: { from: Port; to: Port },
 ): LinkPath | null {
   const from = cards.get(relation.from);
   const to = cards.get(relation.to);
@@ -202,6 +222,8 @@ export function buildLinkPath(
     viaObstacles,
     gap: LINK_GAP,
     lane,
+    fromPort: ports?.from,
+    toPort: ports?.to,
   });
   const points = geometry.points;
   const anchor = points[Math.floor((points.length - 1) / 2)] ?? points[0];
@@ -311,9 +333,11 @@ export function elbowPath(
  */
 export function reportEdges(doc: PowerMapDoc, layout: LayoutResult): RenderedEdge[] {
   const cards = new Map(layout.cards.map((c) => [c.id, c]));
+  const ports = portsForCards(doc, cards);
   const out: RenderedEdge[] = [];
   for (const relation of doc.relations) {
     if (relation.kind !== "reports") continue;
+    const ends = ports.get(relation.id);
     const link = buildLinkPath(
       doc,
       cards,
@@ -321,6 +345,8 @@ export function reportEdges(doc: PowerMapDoc, layout: LayoutResult): RenderedEdg
       layout.obstacles,
       undefined,
       layout.viaObstacles,
+      0,
+      ends ? { from: ends.from, to: ends.to } : undefined,
     );
     if (!link) continue;
     out.push({
@@ -348,7 +374,17 @@ export function computeLink(
   theme?: Theme,
 ): LinkPath | null {
   const cards = new Map(layout.cards.map((c) => [c.id, c]));
-  return buildLinkPath(doc, cards, relation, layout.obstacles, theme, layout.viaObstacles);
+  const ends = portsForCards(doc, cards).get(relation.id);
+  return buildLinkPath(
+    doc,
+    cards,
+    relation,
+    layout.obstacles,
+    theme,
+    layout.viaObstacles,
+    0,
+    ends ? { from: ends.from, to: ends.to } : undefined,
+  );
 }
 
 /** Старое имя для кривых влияния: оставлено для совместимости вызовов. */
@@ -482,6 +518,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   const byId = new Map(placedCards.map((c) => [c.id, c]));
   const obstacles = linkObstacles(placedCards, frames);
   const viaObstacles = linkObstacles(placedCards, frames, VIA_GAP);
+  const ports = portsForCards(doc, byId);
   const links: LinkPath[] = [];
   const curveLanes: { cx: number; cy: number; count: number }[] = [];
   for (const r of doc.relations) {
@@ -489,7 +526,17 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
       linkShape(r) === "curve" && !(r.via && r.via.length)
         ? curveLaneIndex(r, byId, curveLanes)
         : 0;
-    const link = buildLinkPath(doc, byId, r, obstacles, theme, viaObstacles, lane);
+    const ends = ports.get(r.id);
+    const link = buildLinkPath(
+      doc,
+      byId,
+      r,
+      obstacles,
+      theme,
+      viaObstacles,
+      lane,
+      ends ? { from: ends.from, to: ends.to } : undefined,
+    );
     if (link) links.push(link);
   }
   beautifyLinks(links, placedCards);

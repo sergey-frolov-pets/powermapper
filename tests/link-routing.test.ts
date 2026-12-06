@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout, type LayoutResult, type LinkPath } from "@/core/layout/layout";
+import { cornerInset } from "@/core/layout/link";
 import { routePatch } from "@/core/edit/ops";
 import type { Rect } from "@/core/layout/ortho";
 
@@ -113,6 +114,36 @@ describe("трассировка связей", () => {
     const before = base.links.find((l) => l.id === relation.id)!;
     const after = shifted.links.find((l) => l.id === relation.id)!;
     expect(after.from.x === before.from.x && after.from.y === before.from.y).toBe(false);
+  });
+
+  it("якоря всех связей вне углов карточек", () => {
+    for (const file of FILES) {
+      const layout = computeLayout(loadDoc(file));
+      const byId = new Map(layout.cards.map((c) => [c.id, c]));
+      for (const link of layout.links) {
+        for (const [end, cardId] of [
+          [link.from, link.relation.from],
+          [link.to, link.relation.to],
+        ] as const) {
+          const card = byId.get(cardId);
+          if (!card) continue;
+          const onTop = Math.abs(end.y - card.y) < 1.2;
+          const onBottom = Math.abs(end.y - (card.y + card.height)) < 1.2;
+          const onLeft = Math.abs(end.x - card.x) < 1.2;
+          const onRight = Math.abs(end.x - (card.x + card.width)) < 1.2;
+          if (onTop || onBottom) {
+            const inset = cornerInset(card.width);
+            expect(end.x, `${file}:${link.id}`).toBeGreaterThanOrEqual(card.x + inset - 0.6);
+            expect(end.x, `${file}:${link.id}`).toBeLessThanOrEqual(card.x + card.width - inset + 0.6);
+          }
+          if (onLeft || onRight) {
+            const inset = cornerInset(card.height);
+            expect(end.y, `${file}:${link.id}`).toBeGreaterThanOrEqual(card.y + inset - 0.6);
+            expect(end.y, `${file}:${link.id}`).toBeLessThanOrEqual(card.y + card.height - inset + 0.6);
+          }
+        }
+      }
+    }
   });
 
   it("ломаная обходит карточку, стоящую на прямой между концами", () => {
