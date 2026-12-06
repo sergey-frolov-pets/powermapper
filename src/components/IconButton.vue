@@ -123,14 +123,30 @@ function onClick(event: MouseEvent): void {
 <style scoped>
 .icon-btn {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  line-height: 0;
+  overflow: visible;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
 
+.icon-btn :deep(svg) {
+  display: block;
+  flex-shrink: 0;
+}
+
 .icon-btn--pressed {
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: color-mix(in srgb, var(--accent, var(--ui-accent)) 14%, var(--surface, var(--ui-surface)));
+  border-color: color-mix(in srgb, var(--accent, var(--ui-accent)) 40%, var(--border, var(--ui-border)));
 }
 </style>

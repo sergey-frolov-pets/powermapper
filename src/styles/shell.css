@@ -287,6 +287,25 @@ body.pm-library-modal .library-tree {
   border-color: var(--ui-accent-hover);
   color: var(--ui-accent-hover);
 }
+/* Квадратные иконки (порт PresentationPanel / IconButton из code2graph). */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  flex-shrink: 0;
+  line-height: 0;
+  overflow: visible;
+  text-overflow: clip;
+}
+.btn-icon[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ui-accent) 14%, var(--ui-surface));
+  border-color: color-mix(in srgb, var(--ui-accent) 40%, var(--ui-border));
+}
 .btn-block {
   flex: 1;
   width: 100%;
@@ -456,7 +475,8 @@ body.pm-library-modal .library-tree {
   background: var(--pm-bg, var(--ui-surface));
 }
 .stage.is-presenting .selection-bar,
-.stage.is-presenting .confirm-bar {
+.stage.is-presenting .confirm-bar,
+.stage.is-presenting .notice {
   display: none;
 }
 

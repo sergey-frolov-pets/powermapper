@@ -1295,7 +1295,7 @@ function arrowHeadLabel(head: PresentationArrowHead): LocaleKey {
   position: absolute;
   left: 50%;
   bottom: 8px;
-  z-index: 4;
+  z-index: v-bind(PRESENTATION_DOCK_Z_INDEX);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1303,11 +1303,14 @@ function arrowHeadLabel(head: PresentationArrowHead): LocaleKey {
   max-width: calc(100% - 16px);
   max-height: 70%;
   padding: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border, var(--ui-border));
   border-radius: 16px;
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--text) 16%, transparent);
+  /* Непрозрачный фон: подсказка холста и tools не должны просвечивать. */
+  background: var(--surface, var(--ui-surface));
+  box-shadow: var(--ui-shadow-2, 0 8px 24px rgba(27, 31, 36, 0.16));
+  color: var(--text, var(--ui-ink));
   transform: translateX(-50%);
+  isolation: isolate;
 }
 
 .presentation-dock.is-editing {
@@ -1395,8 +1398,19 @@ function arrowHeadLabel(head: PresentationArrowHead): LocaleKey {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--text-muted);
+  align-self: flex-start;
+  max-width: 100%;
+  color: var(--text-muted, var(--ui-ink-2));
   font-size: 0.8rem;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.presentation-check input {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
 }
 
 .presentation-dock__body {
@@ -1516,15 +1530,28 @@ function arrowHeadLabel(head: PresentationArrowHead): LocaleKey {
 }
 
 .presentation-dock .btn {
+  box-sizing: border-box;
   min-height: 36px;
   padding: 6px 10px;
 }
 
-.presentation-dock :deep(.btn-icon) {
+.presentation-dock :deep(.btn-icon),
+.presentation-dock :deep(.icon-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 36px;
   min-width: 36px;
   height: 36px;
   min-height: 36px;
   padding: 0;
+  line-height: 0;
+  overflow: visible;
+}
+
+.presentation-dock :deep(.btn-icon svg),
+.presentation-dock :deep(.icon-btn svg) {
+  display: block;
+  margin: 0;
 }
 </style>
