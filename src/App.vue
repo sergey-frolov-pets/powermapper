@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchEffect } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
 import { parseMermaid } from "@/core/parse/adapter";
 import type { ExtParseError } from "@/vendor/code2graph/types";
@@ -36,115 +36,76 @@ import {
 import type { ImportGroupOption, PanelAction, PanelSpec } from "@/core/edit/panel";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout, withPinned, withUnpinned } from "@/core/layout/layout";
-import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout/card";
+import { CARD_VIEWS, CARD_VIEW_LABELS } from "@/core/layout/card";
 import { processPhoto } from "@/core/photo/process";
 import { autoRelayout, pinnedCount } from "@/core/layout/relayout";
 import { renderSvg } from "@/core/render/svg";
-import { listDocs, loadDoc, putAsset, saveDoc } from "@/data/idb/store";
-import { DocHistory } from "@/core/history";
+import { putAsset } from "@/data/idb/store";
 import { ShortcutRegistry } from "@/core/shortcuts";
-import { applyTheme, resolveTheme, THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
+import { THEMES, THEME_NAMES } from "@/core/theme";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import { SAMPLE_TEAMS } from "@/samples";
 import {
+  commonTeam,
   describeSelection,
   emptySelection,
   isSelectionEmpty,
-  commonTeam,
-  filterCardsByTeam,
-  mergeSelection,
-  setSingle,
-  toggleTarget,
-  type Selection,
   type Target,
 } from "@/core/selection";
+import { useDocumentSession } from "@/composables/useDocumentSession";
+import { useEditorChrome } from "@/composables/useEditorChrome";
+import { useEditorSelection } from "@/composables/useEditorSelection";
 
-const doc = shallowRef<PowerMapDoc | null>(null);
 /** Версия сборки — подставляется Vite (define): `v0.1.0·48`, меняется на каждой заливке. */
 const appVersion = __APP_VERSION__;
 /** Расшифровка для подсказки: номер сборки, коммит, дата по Москве. */
 const appVersionTitle = `сборка ${__APP_BUILD__.build} · коммит ${__APP_BUILD__.sha} · ${__APP_BUILD__.date} МСК`;
 
+const session = useDocumentSession();
+const {
+  doc,
+  docs,
+  saveState,
+  canUndo,
+  canRedo,
+  undoLabel,
+  redoLabel,
+  applyDoc,
+  replaceDoc,
+  openDoc,
+} = session;
+
+const chrome = useEditorChrome();
+const { theme, themeTokens, cardView, drawerOpen, coarsePointer, notice, say, onSidebarAct } = chrome;
+
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
-const selection = ref<Selection>(emptySelection());
-/** Выделенный узел связи: связь остаётся выбранной, узел подсвечен в панели. */
-const pickedWaypoint = ref<{ edge: string; index: number } | null>(null);
-/**
- * Панель свойств. На мыши открывается сама при выборе (привычно), на тач-экране —
- * только вторым тапом, кнопкой «Свойства» или после долгого нажатия-меню.
- * Иначе нижний лист накрывает холст и перетаскивать нечем.
- */
-const panelOpen = ref(false);
-const coarsePointer = ref(false);
-const coarseMq = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(pointer: coarse)") : null;
-function syncCoarse(): void {
-  coarsePointer.value = Boolean(coarseMq?.matches);
-}
-const issues = ref<ExtParseError[]>([]);
-const importOpen = ref(false);
-/** Мобильный режим: сайдбар выезжает поверх холста (≤900 px). */
-const drawerOpen = ref(false);
-const importText = ref(SAMPLE_TEAMS);
-const docs = ref<{ id: string; title: string; updatedAt: number }[]>([]);
-const saveState = ref<"idle" | "saving" | "saved">("idle");
-
-/** Стек отмены: 100 шагов, снапшоты документа (BL-97). */
-const history = new DocHistory<PowerMapDoc>(100);
-// Класс не реактивен сам по себе — тик заставляет пересчитать доступность кнопок.
-const historyTick = ref(0);
-const canUndo = computed(() => (historyTick.value, history.canUndo));
-const canRedo = computed(() => (historyTick.value, history.canRedo));
-const undoLabel = computed(() => (historyTick.value, history.undoLabel));
-const redoLabel = computed(() => (historyTick.value, history.redoLabel));
-
-const THEME_KEY = "powermapper.theme";
-
-function loadThemeName(): ThemeName {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved && saved in THEMES) return saved as ThemeName;
-  } catch {
-    // приватный режим — тема не сохраняется, работаем на светлой
-  }
-  return "light";
-}
-
-const CARD_VIEW_KEY = "powermapper.cardView";
-
-function loadCardView(): CardView {
-  try {
-    const saved = localStorage.getItem(CARD_VIEW_KEY);
-    if (saved && (CARD_VIEWS as readonly string[]).includes(saved)) return saved as CardView;
-  } catch {
-    // приватный режим — вид не сохраняется
-  }
-  return "full";
-}
-
-/** Вид карточки: полный как в code2graph или прежняя компактная строка. */
-const cardView = ref<CardView>(loadCardView());
-watch(cardView, (next) => {
-  try {
-    localStorage.setItem(CARD_VIEW_KEY, next);
-  } catch {
-    // нет хранилища — не критично
-  }
-});
-
-const theme = ref<ThemeName>(loadThemeName());
-const themeTokens = computed(() => resolveTheme(theme.value));
-watchEffect(() => applyTheme(themeTokens.value));
-watch(theme, (name) => {
-  try {
-    localStorage.setItem(THEME_KEY, name);
-  } catch {
-    // нет хранилища — не критично
-  }
-});
-
 const layout = computed(() =>
   doc.value ? computeLayout(doc.value, themeTokens.value, cardView.value) : null,
 );
+
+const editor = useEditorSelection({ doc, layout, coarsePointer, say });
+const {
+  selection,
+  pickedWaypoint,
+  panelOpen,
+  inspectorPeople,
+  inspectorRelation,
+  inspectorWaypoint,
+  inspectorAt,
+  clearSelection,
+  onPick,
+  onMarquee,
+  onWaypointPick,
+  inspectTarget,
+  openInspector,
+  openInspectorFor,
+  closeInspector,
+  setSelection,
+} = editor;
+
+const issues = ref<ExtParseError[]>([]);
+const importOpen = ref(false);
+const importText = ref(SAMPLE_TEAMS);
 
 // Новая карта открывается вписанной в окно; перетаскивание и смена темы вид не сбрасывают.
 watch(doc, async (next) => {
@@ -153,7 +114,6 @@ watch(doc, async (next) => {
   canvasRef.value?.fit();
 });
 
-/** Ошибки пересчитываются по ходу набора — подсветка всегда про текущий текст. */
 let validateTimer: ReturnType<typeof setTimeout> | undefined;
 
 function validateNow(): void {
@@ -181,14 +141,11 @@ function loadSource(text: string): void {
     return;
   }
   issues.value = [];
-  doc.value = res.doc;
-  history.reset();
-  historyTick.value += 1;
-  selection.value = emptySelection();
+  replaceDoc(res.doc);
+  clearSelection();
   importOpen.value = false;
 }
 
-/** Конструктор полосы свойств: состав секций хранится на документе (BL-167). */
 function onStripUpdate(strip: PowerMapDoc["strip"]): void {
   if (!doc.value) return;
   applyDoc({ ...doc.value, strip }, "полоса свойств");
@@ -216,64 +173,22 @@ function onMoveMany(moves: { id: string; x: number; y: number }[]): void {
   applyDoc(next, `перемещение команды (${moves.length})`);
 }
 
-/** Ручные изгибы связи: пустой массив убирает поле из документа и возвращает авто-роутинг. */
 function onRoute(id: string, via: { x: number; y: number }[]): void {
   const relation = doc.value?.relations.find((r) => r.id === id);
   patchRelation(id, relation ? routePatch(relation, via) : { via: via.length ? via : undefined });
 }
 
-/** Правка документа с записью шага в историю. */
-function applyDoc(next: PowerMapDoc, label: string): void {
-  if (!doc.value) return;
-  history.commit(doc.value, label);
-  doc.value = next;
-  historyTick.value += 1;
-}
-
 function undo(): void {
-  if (!doc.value || canvasRef.value?.isDragging()) return;
-  const entry = history.undo(doc.value);
-  if (!entry) return;
-  doc.value = entry.doc;
-  historyTick.value += 1;
+  if (canvasRef.value?.isDragging()) return;
+  session.undo();
 }
 
 function redo(): void {
-  if (!doc.value || canvasRef.value?.isDragging()) return;
-  const entry = history.redo(doc.value);
-  if (!entry) return;
-  doc.value = entry.doc;
-  historyTick.value += 1;
+  if (canvasRef.value?.isDragging()) return;
+  session.redo();
 }
 
 const inspectorRef = ref<InstanceType<typeof InspectorPanel> | null>(null);
-
-const inspectorPeople = computed(() => {
-  if (!doc.value) return [] as Person[];
-  return doc.value.people.filter((p) => selection.value.cards.includes(p.id));
-});
-
-const inspectorRelation = computed<Relation | null>(() => {
-  if (!doc.value) return null;
-  if (inspectorPeople.value.length) return null;
-  if (selection.value.edges.length !== 1) return null;
-  return doc.value.relations.find((r) => r.id === selection.value.edges[0]) ?? null;
-});
-
-/** Индекс выбранного узла у открытой связи; null — узел не выбран. */
-const inspectorWaypoint = computed<number | null>(() => {
-  const picked = pickedWaypoint.value;
-  const relation = inspectorRelation.value;
-  if (!picked || !relation || picked.edge !== relation.id) return null;
-  return picked.index < (relation.via?.length ?? 0) ? picked.index : null;
-});
-
-/** Положение единственной выбранной карточки — для блока «Положение». */
-const inspectorAt = computed(() => {
-  if (inspectorPeople.value.length !== 1 || !layout.value) return null;
-  const card = layout.value.cards.find((c) => c.id === inspectorPeople.value[0].id);
-  return card ? { x: card.x, y: card.y } : null;
-});
 
 function patchPerson(id: string, patch: Partial<Person>): void {
   if (!doc.value) return;
@@ -293,7 +208,6 @@ function patchRelation(id: string, patch: Partial<Relation>): void {
   if (next !== doc.value) applyDoc(next, "правка связи");
 }
 
-/** Что уйдёт при удалении: связанные рёбра убираем вместе с карточками. */
 function deleteTargets(): { cards: string[]; edges: string[] } {
   const cards = [...selection.value.cards];
   const edges = new Set(selection.value.edges);
@@ -329,13 +243,12 @@ function doDelete(): void {
   clearSelection();
 }
 
-/** Убрать связи, не трогая выделение: панель карточки остаётся открытой. */
 function deleteRelationsOnly(ids: string[]): void {
   if (!doc.value || !ids.length) return;
   const next = removeRelations(doc.value, ids);
   if (next === doc.value) return;
   applyDoc(next, ids.length > 1 ? `удаление связей (${ids.length})` : "удаление связи");
-  selection.value = { ...selection.value, edges: [] };
+  setSelection({ ...selection.value, edges: [] });
 }
 
 function duplicateSelection(): void {
@@ -345,14 +258,14 @@ function duplicateSelection(): void {
   const res = duplicatePeople(doc.value, selection.value.cards, { positions });
   if (res.doc === doc.value) return;
   applyDoc(res.doc, `дублирование (${res.ids.length})`);
-  selection.value = { cards: res.ids, edges: [], teams: [] };
+  setSelection({ cards: res.ids, edges: [], teams: [] });
 }
 
 async function createAt(point: { x: number; y: number }, team?: string): Promise<void> {
   if (!doc.value) return;
   const res = addPerson(doc.value, { name: "Новая карточка", at: point, team });
   applyDoc(res.doc, "новая карточка");
-  selection.value = { cards: [res.id], edges: [], teams: [] };
+  setSelection({ cards: [res.id], edges: [], teams: [] });
   await nextTick();
   inspectorRef.value?.focusId();
 }
@@ -362,12 +275,11 @@ function addLink(from: string, to: string, kind: Relation["kind"]): void {
   const res = addRelation(doc.value, { from, to, kind });
   if (!res) return;
   applyDoc(res.doc, "новая связь");
-  selection.value = { cards: [], edges: [res.id], teams: [] };
+  setSelection({ cards: [], edges: [res.id], teams: [] });
 }
 
 const pinnedNow = computed(() => (doc.value ? pinnedCount(doc.value) : 0));
 
-/** Авто-раскладка: закреплённые карточки остаются, остальные раздвигаются вокруг них. */
 async function relayoutAll(keepPins = true): Promise<void> {
   if (!doc.value) return;
   const next = autoRelayout(doc.value, themeTokens.value, { keepPins, view: cardView.value });
@@ -383,94 +295,15 @@ function unpin(id: string): void {
   if (next !== doc.value) applyDoc(next, "возврат в раскладку");
 }
 
-function onPick(target: Target | null, additive: boolean): void {
-  pickedWaypoint.value = null;
-  const d = doc.value;
-  if (!d || !additive || !target) {
-    selection.value = setSingle(target);
-    return;
-  }
-  if (target.kind === "card") {
-    const current = selection.value;
-    if (current.cards.includes(target.id)) {
-      selection.value = { ...current, cards: current.cards.filter((id) => id !== target.id) };
-      return;
-    }
-    // Правило: в одном выделении — карточки одной группы (или вложенных друг в друга).
-    const res = filterCardsByTeam(d, current.cards, [target.id]);
-    if (res.dropped) say("нельзя выделять карточки из разных групп");
-    selection.value = { ...current, cards: res.cards };
-    return;
-  }
-  selection.value = toggleTarget(selection.value, target);
-}
-
-/** Клик по узлу связи: выделяем связь и сам узел — в панели появляется его блок. */
-function onWaypointPick(edge: string, index: number): void {
-  selection.value = setSingle({ kind: "edge", id: edge });
-  pickedWaypoint.value = { edge, index };
-  panelOpen.value = true;
-}
-
-/** Удаление узла из панели свойств (и двойным кликом по холсту). */
 function onWaypointDelete(edge: string, index: number): void {
   const relation = doc.value?.relations.find((r) => r.id === edge);
   if (!relation?.via?.length) return;
   const via = relation.via.filter((_, i) => i !== index);
   patchRelation(edge, routePatch(relation, via));
   const left = pickedWaypoint.value;
-  pickedWaypoint.value = left && left.edge === edge ? (via.length ? { edge, index: Math.min(index, via.length - 1) } : null) : left;
+  pickedWaypoint.value =
+    left && left.edge === edge ? (via.length ? { edge, index: Math.min(index, via.length - 1) } : null) : left;
 }
-
-/** Мышь — панель по выбору; тач — только по явному запросу (иначе лист закрывает холст). */
-watch([selection, coarsePointer], () => {
-  if (isSelectionEmpty(selection.value)) panelOpen.value = false;
-  else if (!coarsePointer.value) panelOpen.value = true;
-});
-
-/** Единственный выделенный объект, у которого есть свойства. */
-const inspectTarget = computed<Target | null>(() => {
-  const s = selection.value;
-  if (s.teams.length || s.cards.length + s.edges.length !== 1) return null;
-  if (s.cards.length === 1) return { kind: "card", id: s.cards[0] };
-  return { kind: "edge", id: s.edges[0] };
-});
-
-function openInspector(): void {
-  if (inspectTarget.value) panelOpen.value = true;
-}
-
-/** Второй тап по выбранному элементу и кнопка «Свойства» приходят сюда. */
-function openInspectorFor(target: Target | null): void {
-  if (!target) return;
-  onPick(target, false);
-  panelOpen.value = true;
-}
-
-function closeInspector(): void {
-  panelOpen.value = false;
-  clearSelection();
-}
-
-function onMarquee(found: Selection, additive: boolean): void {
-  const d = doc.value;
-  if (!d) return;
-  const base = additive ? selection.value : emptySelection();
-  const res = filterCardsByTeam(d, base.cards, found.cards);
-  const allowed = new Set(res.cards);
-  // Связь в выделении — только если оба конца тоже выделены.
-  const edges = found.cards.length
-    ? found.edges.filter((id) => {
-        const rel = d.relations.find((r) => r.id === id);
-        return Boolean(rel && allowed.has(rel.from) && allowed.has(rel.to));
-      })
-    : found.edges;
-  const teams = additive ? [...new Set([...base.teams, ...found.teams])] : found.teams;
-  selection.value = { cards: res.cards, edges, teams };
-  if (res.dropped) say("в рамку попали карточки из разных групп — оставлены карточки одной группы");
-}
-
-// ─── Панель действий у карточки и группы (BL-166) ───────────────────────────
 
 const clipboard = ref<ClipboardPayload | null>(null);
 const teamDialog = ref<{ mode: "create" | "edit"; teamId?: string; parent?: string } | null>(null);
@@ -485,7 +318,6 @@ const panel = computed<PanelSpec | null>(() => {
   if (!d || !l) return null;
   const s = selection.value;
 
-  // Группа: свойства, вложенная группа, дубль и роспуск.
   if (s.teams.length === 1 && !s.cards.length && !s.edges.length) {
     const frame = l.frames.find((f) => f.id === s.teams[0]);
     if (!frame) return null;
@@ -560,7 +392,7 @@ function addRelativeCard(kind: RelativeKind): void {
   });
   if (!res) return;
   applyDoc(res.doc, `новый ${RELATIVE_TITLES[kind]}`);
-  selection.value = { cards: [res.id], edges: [], teams: [] };
+  setSelection({ cards: [res.id], edges: [], teams: [] });
 }
 
 function copySelected(): void {
@@ -577,10 +409,9 @@ function pasteHere(): void {
   const res = pasteClipboard(d, payload, at);
   if (!res.ids.length) return;
   applyDoc(res.doc, `вставка (${res.ids.length})`);
-  selection.value = { cards: res.ids, edges: [], teams: [] };
+  setSelection({ cards: res.ids, edges: [], teams: [] });
 }
 
-/** Группа из выделенных карточек: вложенная в их общую группу. */
 function createGroupFromSelection(): void {
   const d = doc.value;
   const ids = [...selection.value.cards];
@@ -589,18 +420,17 @@ function createGroupFromSelection(): void {
   const res = groupCards(d, ids, { parent });
   if (!res.id) return;
   applyDoc(res.doc, `группа из выделенных (${ids.length})`);
-  selection.value = { cards: [], edges: [], teams: [res.id] };
+  setSelection({ cards: [], edges: [], teams: [res.id] });
   teamDialog.value = { mode: "edit", teamId: res.id };
 }
 
-/** Пустая точка холста: группа с одной карточкой, чтобы рамка была видна сразу. */
 async function createGroupAt(at: { x: number; y: number }): Promise<void> {
   const d = doc.value;
   if (!d) return;
   const team = createTeam(d, {});
   const card = addPerson(team.doc, { name: "Новая карточка", at, team: team.id });
   applyDoc(card.doc, "новая группа");
-  selection.value = { cards: [], edges: [], teams: [team.id] };
+  setSelection({ cards: [], edges: [], teams: [team.id] });
   await nextTick();
   teamDialog.value = { mode: "edit", teamId: team.id };
 }
@@ -622,7 +452,7 @@ function saveTeam(value: { label: string; parent?: string; levels?: number }): v
   } else {
     const res = createTeam(d, { ...value, parent: value.parent ?? dialog.parent });
     applyDoc(res.doc, "новая группа");
-    selection.value = { cards: [], edges: [], teams: [res.id] };
+    setSelection({ cards: [], edges: [], teams: [res.id] });
   }
   teamDialog.value = null;
 }
@@ -635,7 +465,7 @@ function duplicateGroup(teamId: string): void {
   const res = duplicateTeam(d, teamId, { positions });
   if (!res.teamId) return;
   applyDoc(res.doc, `дублирование группы (${res.ids.length})`);
-  selection.value = { cards: [], edges: [], teams: [res.teamId] };
+  setSelection({ cards: [], edges: [], teams: [res.teamId] });
 }
 
 function deleteGroup(mode: "keep" | "people"): void {
@@ -649,7 +479,6 @@ function deleteGroup(mode: "keep" | "people"): void {
   clearSelection();
 }
 
-/** Выбор .mmd для вставки групп: разбираем и показываем список команд. */
 async function onGroupFile(e: Event): Promise<void> {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -689,13 +518,8 @@ function insertGroups(ids: string[]): void {
     return;
   }
   applyDoc(res.doc, `импорт групп (${res.teams})`);
-  selection.value = { cards: [], edges: [], teams: res.teamId ? [res.teamId] : [] };
+  setSelection({ cards: [], edges: [], teams: res.teamId ? [res.teamId] : [] });
   say(`вставлено групп: ${res.teams}, карточек: ${res.ids.length}`);
-}
-
-function clearSelection(): void {
-  selection.value = emptySelection();
-  pickedWaypoint.value = null;
 }
 
 const ctxMenu = ref<{
@@ -703,7 +527,6 @@ const ctxMenu = ref<{
   y: number;
   target: Target | null;
   point: { x: number; y: number };
-  /** Меню открыто тапом по пустому месту: пункты про создание. */
   spot?: boolean;
 } | null>(null);
 
@@ -712,16 +535,6 @@ function onContext(target: Target | null, point: { x: number; y: number }, scree
   ctxMenu.value = { x: screen.x, y: screen.y, target, point };
 }
 
-/** Короткая строка статуса под холстом: почему действие не сработало. */
-const notice = ref("");
-let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-function say(text: string): void {
-  notice.value = text;
-  if (noticeTimer) clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => (notice.value = ""), 4000);
-}
-
-/** Тап по пустому месту: меню создания в этой точке. */
 function onSpotMenu(point: { x: number; y: number }, screen: { x: number; y: number }): void {
   clearSelection();
   ctxMenu.value = { x: screen.x, y: screen.y, target: null, point, spot: true };
@@ -744,7 +557,6 @@ const ctxItems = computed<MenuItem[]>(() => {
     items.push({ id: "line-straight", label: `${mark("straight")}Прямая линия` });
     items.push({ id: "line-elbow", label: `${mark("elbow")}Ломаная (обход карточек)` });
     items.push({ id: "line-curve", label: `${mark("curve")}Кривая линия` });
-    // Пункт только когда изгибы действительно есть — пустое меню не показываем.
     if (relation?.via?.length) items.push({ id: "straighten", label: "Убрать изгибы", before: true });
     items.push({ id: "delete-edge", label: "Удалить связь", before: !relation?.via?.length });
     items.push({ id: "new", label: "Новая карточка здесь", before: true });
@@ -777,18 +589,15 @@ function onCtxPick(id: string): void {
   else if (id.startsWith("line-") && target?.kind === "edge") {
     const line = id.replace("line-", "") as Relation["line"];
     patchRelation(target.id, { line });
-  }
-  else if (id === "new" && at) void createAt(at);
+  } else if (id === "new" && at) void createAt(at);
   else if (id === "new-group" && at) void createGroupAt(at);
   else if (id === "group-import" && at) {
     importAt.value = at;
     groupFile.value?.click();
-  }
-  else if (id === "relayout") void relayoutAll(true);
+  } else if (id === "relayout") void relayoutAll(true);
   else if (id === "fit") canvasRef.value?.fit();
 }
 
-/** Горячие клавиши: одно место регистрации, дубли и сочетания браузера реестр отсекает. */
 const shortcuts = new ShortcutRegistry();
 shortcuts.register({ id: "undo", label: "Отменить", combo: "Ctrl+Z", run: () => undo() });
 shortcuts.register({ id: "redo", label: "Повторить", combo: "Ctrl+Shift+Z", run: () => redo() });
@@ -820,7 +629,7 @@ shortcuts.register({
       pendingDelete.value = null;
       return;
     }
-    selection.value = emptySelection();
+    setSelection(emptySelection());
   },
 });
 
@@ -830,61 +639,31 @@ function onKeyDown(e: KeyboardEvent): void {
 
 onMounted(() => {
   window.addEventListener("keydown", onKeyDown);
-  syncCoarse();
-  coarseMq?.addEventListener("change", syncCoarse);
 });
-
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-
-watch(
-  doc,
-  (next) => {
-    if (!next) return;
-    saveState.value = "saving";
-    if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(async () => {
-      await saveDoc(next);
-      saveState.value = "saved";
-      void refreshDocs();
-    }, 600);
-  },
-  { flush: "post" },
-);
-
 onBeforeUnmount(() => {
-  if (saveTimer) clearTimeout(saveTimer);
+  if (validateTimer) clearTimeout(validateTimer);
+  if (deleteTimer) clearTimeout(deleteTimer);
   window.removeEventListener("keydown", onKeyDown);
-  coarseMq?.removeEventListener("change", syncCoarse);
 });
 
-async function refreshDocs(): Promise<void> {
-  try {
-    docs.value = await listDocs();
-  } catch {
-    docs.value = [];
-  }
-}
-
-async function openDoc(id: string): Promise<void> {
-  const record = await loadDoc(id);
-  if (record) {
-    doc.value = record.doc;
-    history.reset();
-    historyTick.value += 1;
+async function openSavedDoc(id: string): Promise<void> {
+  const ok = await openDoc(id);
+  if (ok) {
+    clearSelection();
     issues.value = [];
   }
 }
 
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
-/** На телефоне меню закрывается после действия: кнопки внутри drawer ведут на холст. */
-function onSidebarAct(e: MouseEvent): void {
-  if (!drawerOpen.value) return;
-  const el = e.target as HTMLElement | null;
-  if (el?.closest("button:not(.drawer-close)")) drawerOpen.value = false;
+const photoError = ref<string | null>(null);
+
+function newAssetId(): string {
+  const c = globalThis.crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** Загрузка фото в панели свойств: мини-снимок в IndexedDB и dataUrl в документ. */
 async function uploadPhoto(file: File): Promise<void> {
   if (!doc.value) return;
   const id = inspectorPeople.value[0]?.id;
@@ -901,7 +680,6 @@ async function uploadPhoto(file: File): Promise<void> {
     });
     const person = doc.value.people.find((p) => p.id === id);
     const assets = { ...doc.value.assets };
-    // Старый снимок из документа убираем: blob останется в IndexedDB для undo.
     if (person?.photo) delete assets[person.photo.assetId];
     assets[assetId] = { kind: "photo", width: shot.width, height: shot.height, dataUrl: shot.dataUrl };
     applyDoc(
@@ -917,11 +695,6 @@ async function uploadPhoto(file: File): Promise<void> {
   }
 }
 
-/**
- * Сброс фото: карточка возвращается к силуэту. Запись ассета из документа убираем,
- * а Blob в IndexedDB оставляем — иначе undo вернул бы ссылку на удалённый файл.
- * Сироту подберёт gcAssets при удалении карты.
- */
 function resetPhoto(): void {
   if (!doc.value) return;
   const id = inspectorPeople.value[0]?.id;
@@ -934,14 +707,6 @@ function resetPhoto(): void {
     updatePerson({ ...doc.value, assets }, id, { photo: undefined, photoUrl: undefined }),
     "сброс фото",
   );
-}
-
-const photoError = ref<string | null>(null);
-
-function newAssetId(): string {
-  const c = globalThis.crypto;
-  if (c?.randomUUID) return c.randomUUID();
-  return `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function downloadSvg(): void {
@@ -962,8 +727,6 @@ function downloadSvg(): void {
   link.click();
   URL.revokeObjectURL(url);
 }
-
-void refreshDocs();
 </script>
 
 <template>
@@ -1051,7 +814,7 @@ void refreshDocs();
       <section v-if="docs.length" class="panel">
         <h2 class="panel-title">Сохранённые</h2>
         <div class="doc-list">
-          <button v-for="d in docs" :key="d.id" type="button" class="doc" @click="openDoc(d.id)">
+          <button v-for="d in docs" :key="d.id" type="button" class="doc" @click="openSavedDoc(d.id)">
             {{ d.title }}
           </button>
         </div>
