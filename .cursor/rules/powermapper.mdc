@@ -14,3 +14,4 @@ alwaysApply: true
 - Перед «готово»: `npm run typecheck && npm test`. Менял раскладку — обнови `tests/golden/*`.
 - `src/vendor/code2graph/` не править, соседний code2graph не трогать.
 - Беклог — `docs/backlog.md`: секции Сделано / В работе / Предстоит, `— BL-<id>` в конце строки.
+- Рефакторинг UI (разбор App/PowerCanvas/Inspector) — `docs/refactor.md`, не раздувать эти SFC.

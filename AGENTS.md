@@ -7,7 +7,8 @@ PowerMap Studio: веб-приложение для редактируемых �
 
 Этот файл — точка входа для Codex, Cursor, Claude Code и других агентов.
 Дальше: `docs/context.md` (устройство, стек, границы, решения), `docs/summary.md` (состояние
-и открытые вопросы), `docs/backlog.md` (беклог, `BL-<id>`), `docs/plan.md` (этапы M0–M7).
+и открытые вопросы), `docs/backlog.md` (беклог, `BL-<id>`), `docs/plan.md` (этапы M0–M6 + R),
+`docs/refactor.md` (полный рефакторинг UI, BL-169…174).
 
 ## Команды
 
@@ -26,10 +27,11 @@ npm run build                # vue-tsc -b && vite build
 ## Структура
 
 - `src/core/` — чистая логика без DOM и Vue: `model/` (zod-схема, миграции), `layout/`
-  (дерево, ранги, команды, `link.ts` / `ortho.ts` — трассы связей), `render/` (метрики текста,
-  таблица коммуникаций), `selection.ts`, `theme.ts`, `history/` (undo/redo).
-- `src/components/` — Vue 3 SFC: `canvas/` (слои холста), панели, модалки.
-- `src/composables/` — жесты, драг, горячие клавиши, автосохранение.
+  (дерево, ранги, команды, `link.ts` / `ortho.ts` — трассы связей), `render/` (SVG, comms),
+  `edit/` (ops, panel, gestures), `selection.ts`, `theme.ts`, `history.ts` (undo/redo).
+- `src/components/` — Vue 3 SFC: `canvas/` (слои холста), панели, модалки. Крупные
+  `App.vue` / `PowerCanvas.vue` / `InspectorPanel.vue` разбираются по `docs/refactor.md`.
+- `src/composables/` — пан/зум; дальше — сессия документа, драг, chrome (этап R).
 - `src/vendor/code2graph/` — форк, **не править** (см. «Границы»).
 - `tests/fixtures/*.powermap`, `tests/golden/*.json` — фикстуры и эталоны раскладки.
 - `scripts/`, `docs/previews/` — генерация SVG-превью.
@@ -63,5 +65,6 @@ npm run build                # vue-tsc -b && vite build
 ## Беклог
 
 `docs/backlog.md`: три секции — `Сделано`, `В работе`, `Предстоит`; пункт — чекбокс,
-в конце строки `— BL-<id>`; префикс этапа (`M0`…`M7`, `v1.1`), пометки `(идея)`, `(отложено)`.
-Закрыл работу — переноси строку в «Сделано» и ставь `[x]`.
+в конце строки `— BL-<id>`; префикс этапа (`M0`…`M6`, `R`, `v1.1`), пометки `(идея)`,
+`(отложено)`. Закрыл работу — переноси строку в «Сделано» и ставь `[x]`.
+Рефакторинг UI — отдельный план `docs/refactor.md`, задачи BL-169…174.
