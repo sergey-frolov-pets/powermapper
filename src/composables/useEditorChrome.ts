@@ -92,7 +92,11 @@ export function useEditorChrome(): EditorChrome {
   function onSidebarAct(e: MouseEvent): void {
     if (!drawerOpen.value) return;
     const el = e.target as HTMLElement | null;
-    if (el?.closest("button:not(.drawer-close)")) drawerOpen.value = false;
+    if (!el) return;
+    // Библиотека: свернуть папку / выбрать карту — drawer остаётся.
+    // Явное открытие карты помечают data-close-drawer.
+    if (el.closest("[data-keep-drawer]") && !el.closest("[data-close-drawer]")) return;
+    if (el.closest("button:not(.drawer-close)")) drawerOpen.value = false;
   }
 
   return {
