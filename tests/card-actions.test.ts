@@ -124,12 +124,58 @@ describe("буфер обмена", () => {
     const doc = base();
     const payload = copySelection(doc, ["s1", "s2"]);
     expect(payload.relations.map((r) => r.id)).toEqual(["r3"]);
+    // Внешняя cfo→s1 не попала в буфер.
+    expect(payload.relations.some((r) => r.from === "cfo" || r.to === "ceo")).toBe(false);
     const res = pasteClipboard(doc, payload, { x: 500, y: 300 });
     expect(res.ids.length).toBe(2);
     expect(res.doc.relations.length).toBe(doc.relations.length + 1);
-    const [first] = res.ids;
+    const [first, second] = res.ids;
     expect(res.doc.positions[first]).toMatchObject({ x: 500, y: 300, pinned: true });
-    expect(res.doc.people.find((p) => p.id === res.ids[1])?.team).toBe("sales");
+    expect(res.doc.people.find((p) => p.id === second)?.team).toBe("sales");
+    // Новая связь только между копиями, не к оригиналам.
+    const added = res.doc.relations.filter((r) => !doc.relations.some((o) => o.id === r.id));
+    expect(added).toHaveLength(1);
+    expect(added[0]?.from).toBe(first);
+    expect(added[0]?.to).toBe(second);
+    expect(res.doc.relations.some((r) => r.from === first && r.to === "s2")).toBe(false);
+  });
+
+  it("сдвигает via и labelAt вместе с карточками", () => {
+    const doc = base();
+    doc.relations = [
+      {
+        id: "bent",
+        from: "s1",
+        to: "s2",
+        kind: "influence",
+        via: [{ x: 200, y: 160 }],
+        labelAt: { x: 200, y: 140 },
+      },
+    ];
+    const payload = copySelection(doc, ["s1", "s2"]);
+    const res = pasteClipboard(doc, payload, { x: 500, y: 300 });
+    const added = res.doc.relations.find((r) => r.id !== "bent");
+    // min карточек (100,100) → at (500,300), dx=400, dy=200.
+    expect(added?.via).toEqual([{ x: 600, y: 360 }]);
+    expect(added?.labelAt).toEqual({ x: 600, y: 340 });
+    expect(added?.from).toBe(res.ids[0]);
+    expect(added?.to).toBe(res.ids[1]);
+  });
+
+  it("берёт позиции из раскладки, если в документе нет пинов", () => {
+    const doc = base();
+    doc.positions = {};
+    const payload = copySelection(doc, ["s1", "s2"], {
+      s1: { x: 10, y: 20 },
+      s2: { x: 210, y: 20 },
+    });
+    expect(payload.positions).toEqual({
+      s1: { x: 10, y: 20 },
+      s2: { x: 210, y: 20 },
+    });
+    const res = pasteClipboard(doc, payload, { x: 100, y: 100 });
+    expect(res.doc.positions[res.ids[0]]).toMatchObject({ x: 100, y: 100, pinned: true });
+    expect(res.doc.positions[res.ids[1]]).toMatchObject({ x: 300, y: 100, pinned: true });
   });
 });
 

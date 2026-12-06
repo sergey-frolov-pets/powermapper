@@ -13,6 +13,7 @@ export type PanelIcon =
   | "link"
   | "duplicate"
   | "copy"
+  | "paste"
   | "trash"
   | "props"
   | "group"

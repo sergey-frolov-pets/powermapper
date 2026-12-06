@@ -1,7 +1,7 @@
 /**
  * CRUD, панели действий, контекстное меню и команды раскладки (R1d / BL-170).
  */
-import { computed, nextTick, onScopeDispose, ref, type ComputedRef, type Ref } from "vue";
+import { computed, nextTick, onScopeDispose, ref, watch, type ComputedRef, type Ref } from "vue";
 import type { MenuItem } from "@/components/context-menu";
 import {
   addLinkStyle,
@@ -82,6 +82,8 @@ export function useContextActions(deps: ContextActionsDeps) {
   const pendingDelete = ref<{ cards: string[]; edges: string[] } | null>(null);
   let deleteTimer: ReturnType<typeof setTimeout> | undefined;
   const clipboard = ref<ClipboardPayload | null>(null);
+  /** Точка тапа по пустому месту после копирования — панель с кнопкой «Вставить». */
+  const pasteSpot = ref<{ x: number; y: number } | null>(null);
   const teamDialog = ref<{ mode: "create" | "edit"; teamId?: string; parent?: string } | null>(null);
   const teamDelete = ref<string | null>(null);
   const importAt = ref<{ x: number; y: number } | null>(null);
@@ -105,13 +107,36 @@ export function useContextActions(deps: ContextActionsDeps) {
     if (deleteTimer) clearTimeout(deleteTimer);
   });
 
+  // Выделение объекта снимает режим «вставить сюда».
+  watch(
+    () => deps.selection.value,
+    (s) => {
+      if (s.cards.length || s.edges.length || s.teams.length) pasteSpot.value = null;
+    },
+  );
+
   const pinnedNow = computed(() => (deps.doc.value ? pinnedCount(deps.doc.value) : 0));
+  const clipboardReady = computed(() => Boolean(clipboard.value?.people.length));
 
   const panel = computed<PanelSpec | null>(() => {
     const d = deps.doc.value;
     const l = deps.layout.value;
     if (!d || !l) return null;
     const s = deps.selection.value;
+
+    // После копирования: тап по пустому месту показывает кнопку «Вставить».
+    if (
+      pasteSpot.value &&
+      clipboardReady.value &&
+      !s.cards.length &&
+      !s.edges.length &&
+      !s.teams.length
+    ) {
+      return {
+        at: pasteSpot.value,
+        actions: [{ id: "paste", title: "Вставить", icon: "paste" }],
+      };
+    }
 
     if (s.teams.length === 1 && !s.cards.length && !s.edges.length) {
       const frame = l.frames.find((f) => f.id === s.teams[0]);
@@ -430,19 +455,42 @@ export function useContextActions(deps: ContextActionsDeps) {
 
   function copySelected(): void {
     if (!deps.doc.value || !deps.selection.value.cards.length) return;
-    clipboard.value = copySelection(deps.doc.value, deps.selection.value.cards);
-    deps.say(`скопировано карточек: ${clipboard.value.people.length}`);
+    const positions: Record<string, { x: number; y: number }> = {};
+    const selected = new Set(deps.selection.value.cards);
+    for (const card of deps.layout.value?.cards ?? []) {
+      if (selected.has(card.id)) positions[card.id] = { x: card.x, y: card.y };
+    }
+    clipboard.value = copySelection(deps.doc.value, deps.selection.value.cards, positions);
+    pasteSpot.value = null;
+    const n = clipboard.value.people.length;
+    const links = clipboard.value.relations.length;
+    deps.say(
+      links
+        ? `скопировано карточек: ${n}, связей внутри: ${links} — тапните свободное место`
+        : `скопировано карточек: ${n} — тапните свободное место`,
+    );
   }
 
-  function pasteHere(): void {
+  function pasteHere(at?: { x: number; y: number }): void {
     const d = deps.doc.value;
     const payload = clipboard.value;
     if (!d || !payload) return;
-    const at = deps.getCanvas()?.pointerWorld() ?? deps.layout.value?.origin ?? { x: 40, y: 40 };
-    const res = pasteClipboard(d, payload, at);
+    const point =
+      at ??
+      pasteSpot.value ??
+      deps.getCanvas()?.pointerWorld() ??
+      deps.layout.value?.origin ??
+      { x: 40, y: 40 };
+    pasteSpot.value = null;
+    const res = pasteClipboard(d, payload, point);
     if (!res.ids.length) return;
     deps.applyDoc(res.doc, `вставка (${res.ids.length})`);
     deps.setSelection({ cards: res.ids, edges: [], teams: [] });
+    deps.say(
+      payload.relations.length
+        ? `вставлено карточек: ${res.ids.length}, связей: ${payload.relations.length}`
+        : `вставлено карточек: ${res.ids.length}`,
+    );
   }
 
   function createGroupFromSelection(): void {
@@ -603,6 +651,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     else if (id === "add-link") beginAddLink();
     else if (id === "duplicate") duplicateSelection();
     else if (id === "copy") copySelected();
+    else if (id === "paste") pasteHere();
     else if (id === "group") createGroupFromSelection();
     else if (id === "delete") askDelete();
     else if (id === "props") deps.openInspector();
@@ -660,12 +709,32 @@ export function useContextActions(deps: ContextActionsDeps) {
     point: { x: number; y: number },
     screen: { x: number; y: number },
   ): void {
-    if (target) deps.onPick(target, false);
-    ctxMenu.value = { x: screen.x, y: screen.y, target, point };
+    if (target) {
+      deps.onPick(target, false);
+      pasteSpot.value = null;
+      ctxMenu.value = { x: screen.x, y: screen.y, target, point };
+      return;
+    }
+    deps.clearSelection();
+    // ПКМ по пустому месту при непустом буфере — та же панель «Вставить».
+    if (clipboardReady.value) {
+      pasteSpot.value = point;
+      ctxMenu.value = null;
+      return;
+    }
+    pasteSpot.value = null;
+    ctxMenu.value = { x: screen.x, y: screen.y, target: null, point };
   }
 
   function onSpotMenu(point: { x: number; y: number }, screen: { x: number; y: number }): void {
     deps.clearSelection();
+    // Тап по свободному месту после копирования → кнопка «Вставить» на панели.
+    if (clipboardReady.value) {
+      pasteSpot.value = point;
+      ctxMenu.value = null;
+      return;
+    }
+    pasteSpot.value = null;
     ctxMenu.value = { x: screen.x, y: screen.y, target: null, point, spot: true };
   }
 
@@ -692,11 +761,14 @@ export function useContextActions(deps: ContextActionsDeps) {
       return items;
     }
     if (ctxMenu.value?.spot) {
-      return [
+      const items: MenuItem[] = [];
+      if (clipboardReady.value) items.push({ id: "paste", label: "Вставить" });
+      items.push(
         { id: "new", label: "Новая карточка" },
         { id: "new-group", label: "Новая группа" },
         { id: "group-import", label: "Группа из .mmd…" },
-      ];
+      );
+      return items;
     }
     return [
       { id: "new", label: "Новая карточка здесь" },
@@ -709,7 +781,8 @@ export function useContextActions(deps: ContextActionsDeps) {
     const at = ctxMenu.value?.point;
     const target = ctxMenu.value?.target;
     ctxMenu.value = null;
-    if (id === "duplicate") duplicateSelection();
+    if (id === "paste") pasteHere(at);
+    else if (id === "duplicate") duplicateSelection();
     else if (id === "delete") askDelete();
     else if (id === "delete-edge") {
       pendingDelete.value = { cards: [], edges: [...deps.selection.value.edges] };
