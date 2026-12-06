@@ -182,6 +182,21 @@ export function allowedSidesForStraight(box: Box, peer: Box, peerSide: Side): Si
   return SIDES.filter((side) => inVisibilitySector(box, side, peerPort.point));
 }
 
+/** Расстояние до линии грани (для гистерезиса смены стороны). */
+function distToSideLine(box: Box, side: Side, point: Pt): number {
+  const l = box.x;
+  const r = box.x + box.width;
+  const t = box.y;
+  const b = box.y + box.height;
+  if (side === "top") return Math.hypot(point.x - clamp(point.x, l, r), point.y - t);
+  if (side === "bottom") return Math.hypot(point.x - clamp(point.x, l, r), point.y - b);
+  if (side === "left") return Math.hypot(point.x - l, point.y - clamp(point.y, t, b));
+  return Math.hypot(point.x - r, point.y - clamp(point.y, t, b));
+}
+
+/** Не прыгать на соседнюю грань у угла от дрожания пальца. */
+const SIDE_HYSTERESIS = 14;
+
 /**
  * Выбрать грань и along по указателю: периметр + правила видимости для прямой.
  */
@@ -195,6 +210,17 @@ export function pickAnchorOnPerimeter(
 ): { side: Side; along: number } {
   const hit = projectToPerimeter(box, pointer);
   let side = hit.side;
+  // Гистерезис у угла: тач иначе щёлкает низ↔бок. Явный уход на бок
+  // (dNew заметно меньше и не «оба у угла») — переключаем сразу.
+  if (side !== current) {
+    const dNew = distToSideLine(box, side, pointer);
+    const dCur = distToSideLine(box, current, pointer);
+    if (dCur + 4 < dNew) {
+      side = current;
+    } else if (Math.abs(dCur - dNew) < SIDE_HYSTERESIS && dCur < SIDE_HYSTERESIS) {
+      side = current;
+    }
+  }
   if (straight) {
     const allowed = allowedSidesForStraight(box, peer, peerSide);
     if (!allowed.includes(side)) {

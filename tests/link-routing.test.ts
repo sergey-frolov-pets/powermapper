@@ -5,7 +5,7 @@ import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout, type LayoutResult, type LinkPath } from "@/core/layout/layout";
 import { cornerInset } from "@/core/layout/link";
 import { routePatch } from "@/core/edit/ops";
-import type { Rect } from "@/core/layout/ortho";
+import { bendCount, type Rect } from "@/core/layout/ortho";
 
 const DIR = join(__dirname, "fixtures");
 const FILES = readdirSync(DIR).filter((f) => f.endsWith(".powermap")).sort();
@@ -58,12 +58,18 @@ describe("трассировка связей", () => {
       const layout = computeLayout(loadDoc(file));
       const problems: string[] = [];
       for (const link of layout.links) {
-        problems.push(...badSegments(link, layout));
+        // Кривые — сэмплы Безье: ortho-cross даёт ложные срабатывания на дуге.
+        if (link.shape === "elbow" || link.shape === "straight") {
+          problems.push(...badSegments(link, layout));
+        }
         if (link.shape === "elbow") {
           for (let i = 0; i < link.points.length - 1; i += 1) {
             const dx = Math.abs(link.points[i + 1].x - link.points[i].x);
             const dy = Math.abs(link.points[i + 1].y - link.points[i].y);
             if (dx > 0.6 && dy > 0.6) problems.push(`${link.id}: наклонная секция ${i}`);
+          }
+          if (bendCount(link.points) > 4 && !(link.relation.via?.length)) {
+            problems.push(`${link.id}: слишком много изгибов (${link.points.length})`);
           }
         }
       }

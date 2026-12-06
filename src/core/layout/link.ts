@@ -441,6 +441,27 @@ function finishElbow(points: Pt[], from: Pt, to: Pt): Geometry {
   };
 }
 
+/**
+ * Простой L/Z через пятачки без проверки препятствий — когда A* дал змея.
+ * Лучше одна полка сбоку, чем петля с горбом.
+ */
+function forcedStubElbow(fromPort: Port, toPort: Port, gap: number): Pt[] {
+  const stubLen = Math.max(gap, 18);
+  const a = fromPort.point;
+  const b = toPort.point;
+  const stubA = {
+    x: a.x + fromPort.normal.x * stubLen,
+    y: a.y + fromPort.normal.y * stubLen,
+  };
+  const stubB = {
+    x: b.x + toPort.normal.x * stubLen,
+    y: b.y + toPort.normal.y * stubLen,
+  };
+  const z1 = join([a, stubA, { x: stubB.x, y: stubA.y }, stubB, b]);
+  const z2 = join([a, stubA, { x: stubA.x, y: stubB.y }, stubB, b]);
+  return routeCost(z1) <= routeCost(z2) ? z1 : z2;
+}
+
 function elbowGeometry(input: GeometryInput): Geometry {
   const via = input.via;
   if (!via.length) {
@@ -452,12 +473,12 @@ function elbowGeometry(input: GeometryInput): Geometry {
       input.fromPort,
       input.toPort,
     );
-    if (quick) {
+    if (quick && bendCount(quick.points) <= 3) {
       return finishElbow(quick.points, quick.points[0], quick.points[quick.points.length - 1]);
     }
   }
 
-  // Фиксированные якоря: трассируем только от них — не перебираем стороны заново.
+  // Фиксированные якоря: обход препятствий от пятачков (A*), с via — через опоры.
   if (input.fromPort && input.toPort) {
     const portA = input.fromPort;
     const portB = input.toPort;
@@ -470,6 +491,13 @@ function elbowGeometry(input: GeometryInput): Geometry {
     );
     const joined = join([portA.point], [stubA], core.slice(1, -1), [stubB], [portB.point]);
     const points = via.length ? ensurePoints(joined, via) : joined;
+    // Змей без via (>4 изгиба) — простой L/Z, даже если чуть ближе к препятствию.
+    if (!via.length && bendCount(points) > 4) {
+      const simple = forcedStubElbow(portA, portB, input.gap);
+      if (bendCount(simple) < bendCount(points)) {
+        return finishElbow(simple, simple[0], simple[simple.length - 1]);
+      }
+    }
     return finishElbow(points, portA.point, portB.point);
   }
 
@@ -622,6 +650,11 @@ function bezierSamples(start: Pt, c1: Pt, c2: Pt, end: Pt, steps = 24): Pt[] {
   return out;
 }
 
+/**
+ * Мягкая ортогональ для кривой — только L/Z (≤2 изгиба).
+ * Зигзаги с 3+ изломами для influence запрещены: они лезут в полки
+ * подчинения и «скачут» при драге.
+ */
 function softOrthoCurve(input: GeometryInput, start: Pt, end: Pt): Geometry | null {
   const quick = quickElbow(
     input.from,
@@ -633,14 +666,27 @@ function softOrthoCurve(input: GeometryInput, start: Pt, end: Pt): Geometry | nu
   );
   const poly = quick ? quick.points : orthogonalPath(start, end, input.obstacles);
   if (poly.length < 2) return null;
-  // Слишком изломанный обход хуже короткой дуги — оставляем Безье.
-  if (bendCount(poly) > 4) return null;
+  // L/Z/один обход (≤3) допустим как запас; «змей» с горбом — нет.
+  if (bendCount(poly) > 3) return null;
   return {
     points: poly.map((p) => ({ x: round(p.x), y: round(p.y) })),
     from: { x: round(poly[0].x), y: round(poly[0].y) },
     to: { x: round(poly[poly.length - 1].x), y: round(poly[poly.length - 1].y) },
     path: roundedPath(poly, LINK_CORNER),
   };
+}
+
+/** Запасной Безье: лучше плавная дуга через карточку, чем ломаный змей. */
+function fallbackBezier(start: Pt, end: Pt, lane: number): Geometry {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const amp = (Math.max(28, Math.min(72, len * 0.28)) + Math.abs(lane) * 10) * (lane === 0 ? 1 : Math.sign(lane) || 1);
+  const c1 = { x: start.x + dx * 0.25 + nx * amp, y: start.y + dy * 0.25 + ny * amp };
+  const c2 = { x: start.x + dx * 0.75 + nx * amp, y: start.y + dy * 0.75 + ny * amp };
+  return { points: bezierSamples(start, c1, c2, end), from: start, to: end };
 }
 
 function curveGeometry(input: GeometryInput): Geometry {
@@ -659,15 +705,64 @@ function curveGeometry(input: GeometryInput): Geometry {
   const dy = end.y - start.y;
   const len = Math.hypot(dx, dy) || 1;
   const lane = input.lane ?? 0;
-  // Короткая вертикаль (релиз рядом с подчинением): лёгкая дуга вбок, не вторая прямая.
-  // Obstacles раздуты gap'ом и покрывают сами порты — curveHits тут бесполезен.
-  // Почти вертикаль (после even-slots/clamp dx может быть пару пикселей).
-  if (Math.abs(dx) < 8 && len >= 24 && len <= 140) {
-    const bow = Math.max(22, Math.min(40, len * 0.45)) + Math.abs(lane) * 10;
-    const side = lane === 0 ? 1 : Math.sign(lane);
-    const c1 = { x: start.x + side * bow, y: start.y + dy * 0.25 };
-    const c2 = { x: end.x + side * bow, y: end.y - dy * 0.25 };
+  const ownObstacles = (list: readonly Rect[]): Rect[] =>
+    list.filter((r) => {
+      const sameFrom =
+        Math.abs(r.x - input.from.x) < 0.6 &&
+        Math.abs(r.y - input.from.y) < 0.6 &&
+        Math.abs(r.width - input.from.width) < 0.6;
+      const sameTo =
+        Math.abs(r.x - input.to.x) < 0.6 &&
+        Math.abs(r.y - input.to.y) < 0.6 &&
+        Math.abs(r.width - input.to.width) < 0.6;
+      return !sameFrom && !sameTo;
+    });
+  // Иерархический зазор (бюджет/релиз): дуга вбок, даже если even-slots развёл x.
+  // Obstacles раздуты gap'ом и покрывают порты — curveHits на короткой дуге бесполезен.
+  // Раньше softOrtho делал Z-полку — отсюда «ломаные» кривые на скринах.
+  const mostlyVertical = Math.abs(dy) >= Math.abs(dx) * 0.75;
+  if (mostlyVertical && len >= 24 && len <= 160) {
+    const bow = Math.max(22, Math.min(48, len * 0.4)) + Math.abs(lane) * 10;
+    const side = lane === 0 ? 1 : Math.sign(lane) || 1;
+    const c1 = { x: start.x + side * bow, y: start.y + dy * 0.28 };
+    const c2 = { x: end.x + side * bow, y: end.y - dy * 0.28 };
     return { points: bezierSamples(start, c1, c2, end), from: start, to: end };
+  }
+  // Длинная вертикаль: дуга с проверкой чужих карточек (свои obstacle-клоны отфильтруем).
+  if (mostlyVertical && len > 160) {
+    const baseBow = Math.max(28, Math.min(64, len * 0.28)) + Math.abs(lane) * 10;
+    const prefer = lane === 0 ? 1 : Math.sign(lane) || 1;
+    const sides = prefer >= 0 ? [1, -1] : [-1, 1];
+    const gapObstacles = ownObstacles(input.obstacles).filter((r) => {
+      // Отбрасываем раздутые клоны from/to (gap раздувает x/y).
+      const nearFrom =
+        r.x <= input.from.x + 2 &&
+        r.y <= input.from.y + 2 &&
+        r.x + r.width >= input.from.x + input.from.width - 2 &&
+        r.y + r.height >= input.from.y + input.from.height - 2;
+      const nearTo =
+        r.x <= input.to.x + 2 &&
+        r.y <= input.to.y + 2 &&
+        r.x + r.width >= input.to.x + input.to.width - 2 &&
+        r.y + r.height >= input.to.y + input.to.height - 2;
+      return !nearFrom && !nearTo;
+    });
+    let lastBow: Pt[] | null = null;
+    for (const side of sides) {
+      for (const scale of [1, 1.6, 2.4, 3.4]) {
+        const bow = baseBow * scale;
+        const c1 = { x: start.x + side * bow, y: start.y + dy * 0.28 };
+        const c2 = { x: end.x + side * bow, y: end.y - dy * 0.28 };
+        const samples = bezierSamples(start, c1, c2, end);
+        lastBow = samples;
+        if (!curveHits(samples, gapObstacles)) {
+          return { points: samples, from: start, to: end };
+        }
+      }
+    }
+    const soft = softOrthoCurve(input, start, end);
+    if (soft) return soft;
+    if (lastBow) return { points: lastBow, from: start, to: end };
   }
 
   // Карточки на одной строке: дуга снизу, иначе получилась бы петля.
@@ -723,7 +818,8 @@ function curveGeometry(input: GeometryInput): Geometry {
         Math.abs(r.width - input.to.width) < 0.6;
       return !same && !sameTo;
     });
-    for (const scale of [1, 1.4, 1.9, 2.5]) {
+    let lastSamples: Pt[] | null = null;
+    for (const scale of [1, 1.4, 1.9, 2.5, 3.2]) {
       const amp = bow * scale;
       const a1 = {
         x: start.x + input.fromPort.normal.x * amp,
@@ -734,16 +830,13 @@ function curveGeometry(input: GeometryInput): Geometry {
         y: c2.y,
       };
       const samples = bezierSamples(start, a1, a2, end);
+      lastSamples = samples;
       if (!curveHits(samples, sideObstacles)) {
         return { points: samples, from: start, to: end };
       }
     }
-  }
-
-  // Иерархический зазор без боковых портов — мягкая ортогональ.
-  if (!sidePorts) {
-    const soft = softOrthoCurve(input, start, end);
-    if (soft) return soft;
+    // Чистого места нет — всё равно дуга, не softOrtho-змей.
+    if (lastSamples) return { points: lastSamples, from: start, to: end };
   }
 
   // Плавная дуга: пробуем обе стороны и несколько амплитуд, чтобы не лечь на карточку.
@@ -765,20 +858,22 @@ function curveGeometry(input: GeometryInput): Geometry {
       r.y + r.height > lo.y,
   );
   const sides = prefer >= 0 ? [1, -1] : [-1, 1];
+  let lastBezier: Pt[] | null = null;
   for (const side of sides) {
     for (const scale of [1, 1.8, 2.6, 3.4]) {
       const amp = base * scale * side;
       const c1 = { x: start.x + dx * 0.25 + nx * amp, y: start.y + dy * 0.25 + ny * amp };
       const c2 = { x: start.x + dx * 0.75 + nx * amp, y: start.y + dy * 0.75 + ny * amp };
       const samples = bezierSamples(start, c1, c2, end);
+      lastBezier = samples;
       if (!curveHits(samples, sideObstacles)) return { points: samples, from: start, to: end };
     }
   }
-  // Дуга не нашла чистого места: ведём трассу в обход и скругляем углы.
+  // Только простой L/Z; иначе — Безье. Ломаный обход для curve запрещён.
   const soft = softOrthoCurve(input, start, end);
   if (soft) return soft;
-  const poly = orthogonalPath(start, end, input.obstacles);
-  return finishElbow(poly, start, end);
+  if (lastBezier) return { points: lastBezier, from: start, to: end };
+  return fallbackBezier(start, end, lane);
 }
 
 /** Скругление углов ломаной: кривая без «сплайновых» выбросов за карточку. */

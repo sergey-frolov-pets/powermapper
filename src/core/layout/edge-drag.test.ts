@@ -266,4 +266,24 @@ describe("edge-drag: якорь до via", () => {
     expect(projectToPerimeter(box, { x: 120, y: -10 }).side).toBe("right");
     expect(projectToPerimeter(box, { x: 50, y: -10 }).side).toBe("top");
   });
+
+  it("у угла гистерезис не щёлкает грань от микродрожания", () => {
+    const box = { id: "a", x: 0, y: 0, width: 120, height: 80 };
+    const peer = { id: "b", x: 200, y: 0, width: 120, height: 80 };
+    const start = startEdgeDrag({
+      pointer: { x: 110, y: 80 },
+      from: { x: 110, y: 80 },
+      to: { x: 200, y: 40 },
+      via: [],
+      fromSide: "bottom",
+      toSide: "left",
+      straight: false,
+    });
+    // Чуть за углом — остаёмся на низу, не прыгаем на right.
+    const jitter = stepEdgeDrag(start, { from: box, to: peer }, { x: 122, y: 78 });
+    expect(jitter.fromSide).toBe("bottom");
+    // Явный уход вправо — переключаемся.
+    const clear = stepEdgeDrag(jitter, { from: box, to: peer }, { x: 150, y: 40 });
+    expect(clear.fromSide).toBe("right");
+  });
 });
