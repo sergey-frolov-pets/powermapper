@@ -30,6 +30,7 @@ const props = defineProps<{
   mono: boolean;
   selection: Selection;
   panel: PanelSpec | null;
+  labelMoveEdge?: string | null;
   notice: string;
   coarsePointer: boolean;
   inspectTarget: Target | null;
@@ -56,6 +57,7 @@ const emit = defineEmits<{
   context: [target: Target | null, point: { x: number; y: number }, screen: { x: number; y: number }];
   link: [from: string, to: string];
   route: [id: string, via: { x: number; y: number }[]];
+  labelMove: [id: string, at: { x: number; y: number }];
   waypoint: [id: string, index: number];
   waypointRemove: [id: string, index: number];
   openInspector: [];
@@ -165,6 +167,7 @@ defineExpose({
         :mono="mono"
         :selection="selection"
         :panel="panel"
+        :label-move-edge="labelMoveEdge"
         @panel-action="emit('panelAction', $event)"
         @spot-menu="(p, s) => emit('spotMenu', p, s)"
         @move="(id, x, y) => emit('move', id, x, y)"
@@ -176,6 +179,7 @@ defineExpose({
         @context="(t, p, s) => emit('context', t, p, s)"
         @link="(from, to) => emit('link', from, to)"
         @route="(id, via) => emit('route', id, via)"
+        @label-move="(id, at) => emit('labelMove', id, at)"
         @waypoint="(id, i) => emit('waypoint', id, i)"
         @waypoint-remove="(id, i) => emit('waypointRemove', id, i)"
       />

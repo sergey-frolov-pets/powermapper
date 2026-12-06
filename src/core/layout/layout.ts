@@ -237,6 +237,9 @@ export function buildLinkPath(
     relation.kind === "reports"
       ? relation.style !== undefined && relation.style !== "solid"
       : linkDashed(doc, relation.linkType);
+  const mid = relation.labelAt
+    ? { x: round(relation.labelAt.x), y: round(relation.labelAt.y) }
+    : { x: round(anchor.x), y: round(anchor.y - 12) };
   return {
     id: relation.id,
     relation,
@@ -244,7 +247,7 @@ export function buildLinkPath(
     d: geometryPath(geometry, shape),
     from: geometry.from,
     to: geometry.to,
-    mid: { x: round(anchor.x), y: round(anchor.y - 12) },
+    mid,
     color,
     dashed,
     both: relation.both === true,
@@ -292,6 +295,10 @@ function beautifyLinks(links: LinkPath[], cards: PlacedCard[], frames: TeamFrame
   );
   for (const link of links) {
     refreshRouteDrawing(link, (pts, radius) => roundedPath(pts, radius ?? LINK_CORNER));
+    // Ручная подпись не должна уезжать после разноса полок.
+    if (link.relation.labelAt) {
+      link.mid = { x: round(link.relation.labelAt.x), y: round(link.relation.labelAt.y) };
+    }
   }
 }
 /** Ломаная ортогонального ребра подчинения — та же геометрия, что в SVG-пути. */

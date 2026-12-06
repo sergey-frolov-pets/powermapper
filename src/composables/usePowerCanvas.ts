@@ -44,6 +44,8 @@ export type PowerCanvasProps = {
   selection?: Selection;
   picked?: { edge: string; index: number } | null;
   panel?: PanelSpec | null;
+  /** Id связи, у которой сейчас можно тащить подпись (режим кнопки). */
+  labelMoveEdge?: string | null;
 };
 
 export type PowerCanvasEmit = {
@@ -65,6 +67,7 @@ export type PowerCanvasEmit = {
   (e: "panelAction", id: string): void;
   (e: "spotMenu", point: Point, screen: { x: number; y: number }): void;
   (e: "expandTeam", teamId: string): void;
+  (e: "labelMove", id: string, at: Point): void;
 };
 
 export function usePowerCanvas(
@@ -88,6 +91,19 @@ interface EdgeDragState {
 }
 
 const edgeDrag = ref<EdgeDragState | null>(null);
+
+/** Драг подписи связи: предпросмотр mid, на отпускании — emit labelMove. */
+interface LabelDragState {
+  id: string;
+  start: Point;
+  /** Смещение курсора от текущей mid при захвате. */
+  dx: number;
+  dy: number;
+  at: Point;
+  moved: boolean;
+}
+
+const labelDrag = ref<LabelDragState | null>(null);
 
 const host = ref<HTMLElement | null>(null);
 const svg = ref<SVGSVGElement | null>(null);
@@ -183,6 +199,7 @@ function toggleLock(): void {
   clearTap();
   dragging.value = null;
   edgeDrag.value = null;
+  labelDrag.value = null;
   marquee.value = null;
   linking.value = null;
   linkTarget.value = null;
@@ -212,6 +229,7 @@ function setPresentationLock(on: boolean): void {
     clearTap();
     dragging.value = null;
     edgeDrag.value = null;
+    labelDrag.value = null;
     marquee.value = null;
     linking.value = null;
     linkTarget.value = null;
@@ -287,8 +305,10 @@ function cancelDrag(): void {
 
 function onKeyDown(e: KeyboardEvent): void {
   if (e.key === "Escape") {
-    if (dragging.value) {
+    if (dragging.value || labelDrag.value || edgeDrag.value) {
       cancelDrag();
+      labelDrag.value = null;
+      edgeDrag.value = null;
       e.stopPropagation();
       return;
     }
@@ -377,23 +397,32 @@ const routeDoc = computed(() => {
  */
 const linkEdges = computed<LinkPath[]>(() => {
   const drag = edgeDrag.value;
+  let links: LinkPath[];
   if (drag) {
     const relation = routeDoc.value.relations.find((r) => r.id === drag.id);
-    if (!relation) return props.layout.links;
-    const next = computeLink(routeDoc.value, props.layout, relation);
-    return next ? props.layout.links.map((l) => (l.id === drag.id ? next : l)) : props.layout.links;
+    if (!relation) links = props.layout.links;
+    else {
+      const next = computeLink(routeDoc.value, props.layout, relation);
+      links = next ? props.layout.links.map((l) => (l.id === drag.id ? next : l)) : props.layout.links;
+    }
+  } else {
+    const moved = previewCards.value;
+    if (moved.size === 0) links = props.layout.links;
+    else {
+      links = props.layout.links.map((link) => {
+        const movedFrom = moved.get(link.relation.from);
+        const movedTo = moved.get(link.relation.to);
+        if ((!movedFrom && !movedTo) || (movedFrom && movedTo)) return link;
+        const fromCard = props.layout.cards.find((c) => c.id === link.relation.from);
+        const toCard = props.layout.cards.find((c) => c.id === link.relation.to);
+        if (!fromCard || !toCard) return link;
+        return previewLink(link, movedFrom ?? fromCard, movedTo ?? toCard);
+      });
+    }
   }
-  const moved = previewCards.value;
-  if (moved.size === 0) return props.layout.links;
-  return props.layout.links.map((link) => {
-    const movedFrom = moved.get(link.relation.from);
-    const movedTo = moved.get(link.relation.to);
-    if ((!movedFrom && !movedTo) || (movedFrom && movedTo)) return link;
-    const fromCard = props.layout.cards.find((c) => c.id === link.relation.from);
-    const toCard = props.layout.cards.find((c) => c.id === link.relation.to);
-    if (!fromCard || !toCard) return link;
-    return previewLink(link, movedFrom ?? fromCard, movedTo ?? toCard);
-  });
+  const label = labelDrag.value;
+  if (!label) return links;
+  return links.map((link) => (link.id === label.id ? { ...link, mid: { ...label.at } } : link));
 });
 const comms = computed(() => buildComms(props.doc, props.layout));
 const commsY = computed(
@@ -665,6 +694,28 @@ function beginEdgeDrag(e: PointerEvent, id: string, index?: number): void {
   svg.value?.setPointerCapture(e.pointerId);
 }
 
+/** Захват подписи связи (режим «Передвинуть подпись»). */
+function onLabelGrab(e: PointerEvent, id: string): void {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  if (locked.value || spaceDown.value) return;
+  if (props.labelMoveEdge !== id) return;
+  const link = linkEdges.value.find((p) => p.id === id);
+  if (!link) return;
+  const pointer = clientToWorld(e);
+  clearTap();
+  edgeDrag.value = null;
+  labelDrag.value = {
+    id,
+    start: { x: e.clientX, y: e.clientY },
+    dx: pointer.x - link.mid.x,
+    dy: pointer.y - link.mid.y,
+    at: { ...link.mid },
+    moved: false,
+  };
+  svg.value?.setPointerCapture(e.pointerId);
+}
+
 function onWaypointGrab(e: PointerEvent, id: string, index: number): void {
   if (e.button !== 0) return;
   e.stopPropagation();
@@ -759,6 +810,16 @@ function onPointerMove(e: PointerEvent): void {
       if (moved > 4) touchTap.active = false;
     }
   }
+  if (labelDrag.value) {
+    const drag = labelDrag.value;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.start.x, e.clientY - drag.start.y) < DRAG_THRESHOLD) return;
+      drag.moved = true;
+    }
+    const w = clientToWorld(e);
+    drag.at = { x: w.x - drag.dx, y: w.y - drag.dy };
+    return;
+  }
   if (edgeDrag.value) {
     const drag = edgeDrag.value;
     if (!drag.moved) {
@@ -831,6 +892,16 @@ function onPointerUp(e?: PointerEvent): void {
     }
     touchTap = null;
   }
+  const labelRoute = labelDrag.value;
+  if (labelRoute) {
+    labelDrag.value = null;
+    if (labelRoute.moved) {
+      emit("labelMove", labelRoute.id, {
+        x: Math.round(labelRoute.at.x),
+        y: Math.round(labelRoute.at.y),
+      });
+    }
+  }
   const edgeRoute = edgeDrag.value;
   if (edgeRoute) {
     edgeDrag.value = null;
@@ -882,6 +953,7 @@ function onPointerCancel(e: PointerEvent): void {
   }
   marquee.value = null;
   edgeDrag.value = null;
+  labelDrag.value = null;
   cancelDrag();
   pan.endPan();
 }
@@ -916,7 +988,7 @@ const panelPos = computed(() => {
 
 /** Идёт ли перетаскивание: родитель по Esc не сбрасывает выделение, пока тянем карточку. */
 function isDragging(): boolean {
-  return Boolean(dragging.value?.moved || edgeDrag.value?.moved);
+  return Boolean(dragging.value?.moved || edgeDrag.value?.moved || labelDrag.value?.moved);
 }
   return {
     host,
@@ -959,6 +1031,7 @@ function isDragging(): boolean {
     onCardDown,
     onEdgeDown,
     onFrameDown,
+    onLabelGrab,
     onWaypointGrab,
     onWaypointRemove,
     onPointerMove,

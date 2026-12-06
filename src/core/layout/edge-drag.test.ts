@@ -91,7 +91,7 @@ describe("edge-drag: якорь до via", () => {
     expect(next.via).toEqual([]);
   });
 
-  it("далеко от хорды — вставляет via", () => {
+  it("далеко от хорды — via не вставляет (только кнопкой)", () => {
     const start = startEdgeDrag({
       pointer: { x: 210, y: 40 },
       from: { x: 120, y: 40 },
@@ -102,9 +102,24 @@ describe("edge-drag: якорь до via", () => {
       straight: false,
     });
     const next = stepEdgeDrag(start, { from, to }, { x: 210, y: 160 });
+    expect(next.phase).toBe("anchor");
+    expect(next.via).toEqual([]);
+  });
+
+  it("существующий via двигается в фазе via", () => {
+    const start = startEdgeDrag({
+      pointer: { x: 200, y: 100 },
+      from: { x: 120, y: 40 },
+      to: { x: 300, y: 40 },
+      via: [{ x: 200, y: 80 }],
+      fromSide: "right",
+      toSide: "left",
+      straight: false,
+      existingViaIndex: 0,
+    });
+    const next = stepEdgeDrag(start, { from, to }, { x: 210, y: 160 });
     expect(next.phase).toBe("via");
-    expect(next.via.length).toBe(1);
-    expect(next.via[0].y).toBe(160);
+    expect(next.via).toEqual([{ x: 210, y: 160 }]);
   });
 
   it("прямая не добавляет via и не меняет грань вне сектора", () => {

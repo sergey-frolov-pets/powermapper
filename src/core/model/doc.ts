@@ -47,6 +47,8 @@ export const relationSchema = z
     /** Явно выбранные грани якорей (после драга). Пусто — авто по потоку. */
     fromSide: z.enum(["top", "bottom", "left", "right"]).optional(),
     toSide: z.enum(["top", "bottom", "left", "right"]).optional(),
+    /** Ручная позиция подписи связи. Пусто — середина трассы. */
+    labelAt: z.object({ x: z.number(), y: z.number() }).optional(),
   })
   .passthrough();
 
