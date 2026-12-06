@@ -5,6 +5,7 @@
  */
 
 import { cornerInset, geometryPath, splinePath, type LinkShape } from "./link";
+import { evenEdgeSlots } from "./ports";
 import type { Pt } from "./ortho";
 
 export interface LaneCard {
@@ -26,13 +27,14 @@ export interface LaneRoute {
 }
 
 const EPS = 0.6;
-/** Шаг разноса якорей на одной кромке — согласован с PORT_GAP. */
-const CONTACT_GAP = 24;
-const LANE_GAP = 16;
+/** Минимальный зазор между якорями (even slots обычно шире). */
+const CONTACT_GAP = 16;
+/** Разнос параллельных полок (channel distribution). */
+const LANE_GAP = 18;
 const SHELF_BORDER = 10;
 const MIN_SPAN = 8;
 /** Если якорь ближе к углу — считаем его «угловым» и отодвигаем. */
-const CORNER_NEAR = 40;
+const CORNER_NEAR = 14;
 
 function rangesOverlap(a0: number, a1: number, b0: number, b1: number, pad = 2): boolean {
   return a1 > b0 + pad && a0 < b1 - pad;
@@ -139,8 +141,9 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 /**
- * Точки входа на одной грани карточки разносим по кромке —
- * иначе стрелки сливаются в одну.
+ * Якоря на одной грани — равномерно i/(n+1)
+ * (Simple Pipeline for Orthogonal Graph Drawing, arXiv:2309.01671).
+ * Если уже even и с зазором — не трогаем (порты зафиксированы до роутинга).
  */
 export function spreadContacts(routes: readonly LaneRoute[], cards: readonly LaneCard[]): void {
   const ends = collectEnds(routes, cards);
@@ -164,36 +167,23 @@ export function spreadContacts(routes: readonly LaneRoute[], cards: readonly Lan
       const pb = b.route.points[b.index];
       return horizontal ? pa.x - pb.x : pa.y - pb.y;
     });
-    // Уже разведены и внутри inset — не трогаем (иначе расталкиваем к углам).
+    const expected = evenEdgeSlots(sorted.length, lo, hi);
     let spaced = true;
     for (let i = 0; i < sorted.length; i += 1) {
       const p = sorted[i].route.points[sorted[i].index];
       const v = horizontal ? p.x : p.y;
-      if (v < lo - 0.6 || v > hi + 0.6) {
+      if (Math.abs(v - expected[i]) > 1.5) {
         spaced = false;
         break;
       }
-      if (i > 0) {
-        const prev = sorted[i - 1].route.points[sorted[i - 1].index];
-        const pv = horizontal ? prev.x : prev.y;
-        if (Math.abs(v - pv) < CONTACT_GAP - 0.6) {
-          spaced = false;
-          break;
-        }
+      if (i > 0 && Math.abs(v - (horizontal ? sorted[i - 1].route.points[sorted[i - 1].index].x : sorted[i - 1].route.points[sorted[i - 1].index].y)) < CONTACT_GAP - 0.6) {
+        spaced = false;
+        break;
       }
     }
     if (spaced) continue;
-    const step = Math.max(14, Math.min(CONTACT_GAP, (hi - lo) / Math.max(1, sorted.length - 1)));
-    const span = step * (sorted.length - 1);
-    const average =
-      sorted.reduce((sum, end) => {
-        const p = end.route.points[end.index];
-        return sum + (horizontal ? p.x : p.y);
-      }, 0) / sorted.length;
-    let cursor = Math.min(hi - span, Math.max(lo, average - span / 2));
-    for (const end of sorted) {
-      writePort(end, Math.min(hi, Math.max(lo, cursor)), horizontal);
-      cursor += step;
+    for (let i = 0; i < sorted.length; i += 1) {
+      writePort(sorted[i], expected[i], horizontal);
     }
   }
 }
