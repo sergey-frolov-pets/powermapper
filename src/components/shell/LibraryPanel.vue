@@ -1,15 +1,19 @@
 <script setup lang="ts">
 /**
- * Дерево библиотеки: папки, выделение карт, удаление и перенос.
+ * Дерево библиотеки: папки (модалка + пароль), выделение карт, удаление/перенос.
  */
 import { computed, ref } from "vue";
+import FolderDialog from "@/components/FolderDialog.vue";
+import FolderUnlockDialog from "@/components/FolderUnlockDialog.vue";
 import LibraryFolderNode from "@/components/shell/LibraryFolderNode.vue";
+import { folderHasPassword } from "@/core/library/folder-password";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import {
   clearSelection as emptySelection,
   collectDocIds,
   toggleId,
 } from "@/core/library/selection";
+import type { FolderSavePayload } from "@/composables/useLibraryTree";
 import type { DocListItem } from "@/data/idb/store";
 
 const props = defineProps<{
@@ -17,12 +21,13 @@ const props = defineProps<{
   rootMaps: DocListItem[];
   folders: LibraryFolder[];
   activeDocId: string | null;
+  unlockedFolderIds: readonly string[];
+  unlockFolder: (id: string, password: string) => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
   openDoc: [id: string];
-  addFolder: [parentId: string | null];
-  renameFolder: [id: string, name: string];
+  saveFolder: [payload: FolderSavePayload];
   deleteFolder: [id: string];
   moveFolder: [id: string, parentId: string | null];
   moveDoc: [docId: string, folderId: string | null];
@@ -34,6 +39,16 @@ const emit = defineEmits<{
 const openFolders = ref<Record<string, boolean>>({});
 const selectedIds = ref<string[]>([]);
 
+const folderDialog = ref<{
+  mode: "create" | "edit";
+  parentId: string | null;
+  folder: LibraryFolder | null;
+} | null>(null);
+
+const unlockDialog = ref<{ folder: LibraryFolder } | null>(null);
+const unlockError = ref("");
+const unlockBusy = ref(false);
+
 const selectedCount = computed(() => selectedIds.value.length);
 const allDocIds = computed(() => collectDocIds(props.rootMaps, props.tree));
 const allSelected = computed(
@@ -41,11 +56,57 @@ const allSelected = computed(
 );
 
 function isOpen(id: string): boolean {
-  return openFolders.value[id] !== false;
+  return openFolders.value[id] === true;
 }
 
-function toggleFolder(id: string): void {
-  openFolders.value = { ...openFolders.value, [id]: !isOpen(id) };
+function isUnlocked(folder: LibraryFolder): boolean {
+  return !folderHasPassword(folder) || props.unlockedFolderIds.includes(folder.id);
+}
+
+function requestToggle(id: string): void {
+  const folder = props.folders.find((f) => f.id === id);
+  if (!folder) return;
+  if (isOpen(id)) {
+    openFolders.value = { ...openFolders.value, [id]: false };
+    return;
+  }
+  if (!isUnlocked(folder)) {
+    unlockError.value = "";
+    unlockDialog.value = { folder };
+    return;
+  }
+  openFolders.value = { ...openFolders.value, [id]: true };
+}
+
+function openCreate(parentId: string | null): void {
+  folderDialog.value = { mode: "create", parentId, folder: null };
+}
+
+function openEdit(folder: LibraryFolder): void {
+  folderDialog.value = { mode: "edit", parentId: folder.parentId, folder };
+}
+
+function onFolderSave(payload: FolderSavePayload): void {
+  emit("saveFolder", payload);
+  folderDialog.value = null;
+}
+
+async function onUnlock(password: string): Promise<void> {
+  const folder = unlockDialog.value?.folder;
+  if (!folder) return;
+  unlockBusy.value = true;
+  unlockError.value = "";
+  try {
+    const ok = await props.unlockFolder(folder.id, password);
+    if (ok) {
+      unlockDialog.value = null;
+      openFolders.value = { ...openFolders.value, [folder.id]: true };
+    } else {
+      unlockError.value = "Неверный пароль";
+    }
+  } finally {
+    unlockBusy.value = false;
+  }
 }
 
 function toggleDoc(id: string): void {
@@ -77,11 +138,6 @@ function pickFolder(promptTitle: string): string | null | undefined {
   const n = Number.parseInt(raw.trim(), 10);
   if (!Number.isFinite(n) || n < 0 || n > props.folders.length) return undefined;
   return n === 0 ? null : props.folders[n - 1]!.id;
-}
-
-function onRenameFolder(folder: LibraryFolder): void {
-  const name = askName("Имя папки", folder.name);
-  if (name) emit("renameFolder", folder.id, name);
 }
 
 function onRenameDoc(doc: DocListItem): void {
@@ -151,7 +207,7 @@ function onDeleteFolder(id: string): void {
         class="btn btn-quiet btn-tiny"
         data-testid="library-add-folder"
         title="Новая папка в корне"
-        @click="emit('addFolder', null)"
+        @click="openCreate(null)"
       >
         + папка
       </button>
@@ -209,13 +265,14 @@ function onDeleteFolder(id: string): void {
         :node="node"
         :active-doc-id="activeDocId"
         :selected-ids="selectedIds"
+        :unlocked-folder-ids="unlockedFolderIds"
         :depth="0"
         :is-open="isOpen"
-        @toggle="toggleFolder"
+        @toggle="requestToggle"
         @open-doc="emit('openDoc', $event)"
         @toggle-doc="toggleDoc"
-        @add-folder="emit('addFolder', $event)"
-        @rename-folder="onRenameFolder"
+        @add-folder="openCreate"
+        @edit-folder="openEdit"
         @delete-folder="onDeleteFolder"
         @move-folder="onMoveFolder"
         @rename-doc="onRenameDoc"
@@ -277,7 +334,24 @@ function onDeleteFolder(id: string): void {
         </div>
       </div>
     </div>
-    <p class="hint">Чекбокс — выделить; клик по имени — открыть; ✎ двойной клик — переименовать.</p>
+    <p class="hint">Чекбокс — выделить; 🔒 — пароль на папку; ✎ — свойства папки.</p>
+
+    <FolderDialog
+      :open="Boolean(folderDialog)"
+      :mode="folderDialog?.mode ?? 'create'"
+      :folder="folderDialog?.folder ?? null"
+      :parent-id="folderDialog?.parentId ?? null"
+      @save="onFolderSave"
+      @close="folderDialog = null"
+    />
+    <FolderUnlockDialog
+      :open="Boolean(unlockDialog)"
+      :folder="unlockDialog?.folder ?? null"
+      :busy="unlockBusy"
+      :error="unlockError"
+      @unlock="onUnlock"
+      @close="unlockDialog = null; unlockError = ''"
+    />
   </section>
 </template>
 
