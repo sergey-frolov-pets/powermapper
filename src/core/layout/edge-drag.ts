@@ -33,8 +33,11 @@ export interface EdgeDragModel {
 
 /** Порог увода от хорды / поперечный сдвиг → via (как drag section в draw.io). */
 const VIA_INSERT_GAP = 20;
-/** Пока указатель у периметра схваченной карточки — обход углов, не via. */
-const ANCHOR_BAND = 22;
+/**
+ * Обход углов якорем: снаружи карточки до этой дистанции двигаем грань,
+ * не via (иначе «бюджет» с верха на бок перехватывается изгибом).
+ */
+const ANCHOR_WALK = 64;
 /** Доля длины хорды: хват «тела» связи, не конца. */
 const MID_GRAB_FRAC = 0.28;
 const MID_GRAB_MIN = 12;
@@ -382,11 +385,10 @@ export function stepEdgeDrag(
     return next;
   }
 
-  // У периметра схваченной карточки — якорь (обход углов).
-  // Поперечный увод на теле связи — via даже в узком зазоре между карточками.
+  // Обход углов: пока указатель у схваченной карточки — только якорь.
+  // Via из фазы anchor — лишь далеко от неё (середину берёт mid-grab при старте).
   const active = next.end === "from" ? cards.from : cards.to;
-  const nearPerimeter = distToBox(active, pointer) <= ANCHOR_BAND;
-  if (!nearPerimeter) {
+  if (distToBox(active, pointer) > ANCHOR_WALK) {
     const inserted = tryInsertVia(next, cards, pointer);
     if (inserted) return inserted;
   }
