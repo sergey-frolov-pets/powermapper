@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import {
+  allowedSidesForStraight,
+  inVisibilitySector,
+  nearestSide,
+  startEdgeDrag,
+  stepEdgeDrag,
+} from "./edge-drag";
+import { evenEdgeSlots } from "./ports";
+
+describe("evenEdgeSlots", () => {
+  it("1 связь — середина грани", () => {
+    expect(evenEdgeSlots(1, 0, 100)).toEqual([50]);
+  });
+
+  it("2 связи — концы центральной трети", () => {
+    expect(evenEdgeSlots(2, 0, 90)).toEqual([30, 60]);
+  });
+
+  it("3 связи — четверти", () => {
+    expect(evenEdgeSlots(3, 10, 50)).toEqual([20, 30, 40]);
+  });
+});
+
+describe("сектор видимости прямой", () => {
+  const box = { x: 0, y: 0, width: 100, height: 80 };
+
+  it("точка справа от правой грани — в секторе", () => {
+    expect(inVisibilitySector(box, "right", { x: 160, y: 40 })).toBe(true);
+  });
+
+  it("точка слева от правой грани — вне сектора", () => {
+    expect(inVisibilitySector(box, "right", { x: -20, y: 40 })).toBe(false);
+  });
+
+  it("allowedSidesForStraight не отдаёт тыл", () => {
+    const peer = { x: 200, y: 0, width: 100, height: 80 };
+    const allowed = allowedSidesForStraight(box, peer, "left");
+    expect(allowed).toContain("right");
+    expect(allowed).not.toContain("left");
+  });
+});
+
+describe("edge-drag: якорь до via", () => {
+  const from = { id: "a", x: 0, y: 0, width: 120, height: 80 };
+  const to = { id: "b", x: 300, y: 0, width: 120, height: 80 };
+
+  it("старт без via — фаза anchor", () => {
+    const model = startEdgeDrag({
+      pointer: { x: 60, y: 40 },
+      from: { x: 120, y: 40 },
+      to: { x: 300, y: 40 },
+      via: [],
+      fromSide: "right",
+      toSide: "left",
+      straight: false,
+    });
+    expect(model.phase).toBe("anchor");
+    expect(model.end).toBe("from");
+    expect(model.via).toEqual([]);
+  });
+
+  it("существующий via — сразу фаза via", () => {
+    const model = startEdgeDrag({
+      pointer: { x: 200, y: 100 },
+      from: { x: 120, y: 40 },
+      to: { x: 300, y: 40 },
+      via: [{ x: 200, y: 80 }],
+      fromSide: "right",
+      toSide: "left",
+      straight: false,
+      existingViaIndex: 0,
+    });
+    expect(model.phase).toBe("via");
+    expect(model.viaIndex).toBe(0);
+  });
+
+  it("в фазе anchor меняет грань, via не вставляет рядом с карточкой", () => {
+    const start = startEdgeDrag({
+      pointer: { x: 60, y: 40 },
+      from: { x: 120, y: 40 },
+      to: { x: 300, y: 40 },
+      via: [],
+      fromSide: "right",
+      toSide: "left",
+      straight: false,
+    });
+    const next = stepEdgeDrag(start, { from, to }, { x: 60, y: -10 });
+    expect(next.phase).toBe("anchor");
+    expect(next.fromSide).toBe("top");
+    expect(next.via).toEqual([]);
+  });
+
+  it("далеко от хорды — вставляет via", () => {
+    const start = startEdgeDrag({
+      pointer: { x: 210, y: 40 },
+      from: { x: 120, y: 40 },
+      to: { x: 300, y: 40 },
+      via: [],
+      fromSide: "right",
+      toSide: "left",
+      straight: false,
+    });
+    const next = stepEdgeDrag(start, { from, to }, { x: 210, y: 160 });
+    expect(next.phase).toBe("via");
+    expect(next.via.length).toBe(1);
+    expect(next.via[0].y).toBe(160);
+  });
+
+  it("прямая не добавляет via и не меняет грань вне сектора", () => {
+    const start = startEdgeDrag({
+      pointer: { x: 60, y: 40 },
+      from: { x: 120, y: 40 },
+      to: { x: 300, y: 40 },
+      via: [],
+      fromSide: "right",
+      toSide: "left",
+      straight: true,
+    });
+    const next = stepEdgeDrag(start, { from, to }, { x: 60, y: -40 });
+    expect(next.phase).toBe("anchor");
+    expect(next.via).toEqual([]);
+    // Ближайшая «верх», но peer справа — сектор правой грани; остаёмся на right.
+    expect(next.fromSide).toBe("right");
+  });
+
+  it("nearestSide выбирает ближайшую кромку", () => {
+    expect(nearestSide(from, { x: 60, y: -5 })).toBe("top");
+    expect(nearestSide(from, { x: 130, y: 40 })).toBe("right");
+  });
+});

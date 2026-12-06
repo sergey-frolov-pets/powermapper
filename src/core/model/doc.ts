@@ -44,6 +44,9 @@ export const relationSchema = z
     line: z.enum(["straight", "elbow", "curve"]).optional(),
     /** Ручные изгибы связи: мировые координаты опорных точек. Пусто — авто-роутинг. */
     via: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
+    /** Явно выбранные грани якорей (после драга). Пусто — авто по потоку. */
+    fromSide: z.enum(["top", "bottom", "left", "right"]).optional(),
+    toSide: z.enum(["top", "bottom", "left", "right"]).optional(),
   })
   .passthrough();
 

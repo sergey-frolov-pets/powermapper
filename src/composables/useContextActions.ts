@@ -177,9 +177,22 @@ export function useContextActions(deps: ContextActionsDeps) {
     deps.applyDoc(next, `перемещение команды (${moves.length})`);
   }
 
-  function onRoute(id: string, via: { x: number; y: number }[]): void {
+  function onRoute(
+    id: string,
+    via: { x: number; y: number }[],
+    sides?: { fromSide?: "top" | "bottom" | "left" | "right"; toSide?: "top" | "bottom" | "left" | "right" },
+  ): void {
     const relation = deps.doc.value?.relations.find((r) => r.id === id);
-    patchRelation(id, relation ? routePatch(relation, via) : { via: via.length ? via : undefined });
+    patchRelation(
+      id,
+      relation
+        ? routePatch(relation, via, sides)
+        : {
+            via: via.length ? via : undefined,
+            ...(sides?.fromSide !== undefined ? { fromSide: sides.fromSide } : {}),
+            ...(sides?.toSide !== undefined ? { toSide: sides.toSide } : {}),
+          },
+    );
   }
 
   function onWaypointDelete(edge: string, index: number): void {

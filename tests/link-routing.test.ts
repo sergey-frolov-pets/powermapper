@@ -96,10 +96,14 @@ describe("трассировка связей", () => {
     if (reports) expect(reports.shape).toBe("elbow");
   });
 
-  it("порт скользит по кромке: сдвиг цели меняет точку прикрепления", () => {
+  it("одиночный якорь на грани — середина, не следует за сдвигом цели", () => {
     const doc = loadDoc(FILES[0]);
     const relation = doc.relations.find((r) => r.kind === "reports")!;
     const base = computeLayout(doc);
+    const fromCard = base.cards.find((c) => c.id === relation.from)!;
+    const before = base.links.find((l) => l.id === relation.id)!;
+    // Одна связь на грани → якорь в середине usable-диапазона.
+    expect(Math.abs(before.from.x - (fromCard.x + fromCard.width / 2))).toBeLessThan(2);
     const shifted = computeLayout({
       ...doc,
       positions: {
@@ -111,9 +115,9 @@ describe("трассировка связей", () => {
         },
       },
     });
-    const before = base.links.find((l) => l.id === relation.id)!;
     const after = shifted.links.find((l) => l.id === relation.id)!;
-    expect(after.from.x === before.from.x && after.from.y === before.from.y).toBe(false);
+    const afterCard = shifted.cards.find((c) => c.id === relation.from)!;
+    expect(Math.abs(after.from.x - (afterCard.x + afterCard.width / 2))).toBeLessThan(2);
   });
 
   it("ломаные не ползут по кромке своей карточки", () => {
@@ -206,24 +210,33 @@ describe("трассировка связей", () => {
 });
 
 describe("изгиб прямой связи", () => {
-  it("первый изгиб делает из прямой ортогональную ломаную через узел", () => {
+  it("изгиб ломаной проходит через узел; прямая тип не меняет", () => {
     const doc = loadDoc(FILES[0]);
     const relation = doc.relations.find((r) => r.kind === "influence") ?? doc.relations[0];
     const base = computeLayout(doc);
     const a = base.cards.find((c) => c.id === relation.from)!;
     const b = base.cards.find((c) => c.id === relation.to)!;
     const via = [{ x: Math.round(a.x + a.width + 80), y: Math.round((a.y + b.y) / 2) }];
-    const source = {
+    const straight = {
       ...doc,
       relations: doc.relations.map((r) => (r.id === relation.id ? { ...r, line: "straight" as const } : r)),
     };
-    expect(computeLayout(source).links.find((l) => l.id === relation.id)!.shape).toBe("straight");
+    const straightPatch = routePatch(straight.relations.find((r) => r.id === relation.id)!, via);
+    expect(straightPatch.line).toBeUndefined();
+    expect(straightPatch.via).toBeUndefined();
+    expect(computeLayout(straight).links.find((l) => l.id === relation.id)!.shape).toBe("straight");
 
-    const patch = routePatch(source.relations.find((r) => r.id === relation.id)!, via);
-    expect(patch.line).toBe("elbow");
+    const elbowSource = {
+      ...doc,
+      relations: doc.relations.map((r) =>
+        r.id === relation.id ? { ...r, line: "elbow" as const } : r,
+      ),
+    };
+    const patch = routePatch(elbowSource.relations.find((r) => r.id === relation.id)!, via);
+    expect(patch.via).toEqual(via);
     const bumped = {
-      ...source,
-      relations: source.relations.map((r) => (r.id === relation.id ? { ...r, ...patch } : r)),
+      ...elbowSource,
+      relations: elbowSource.relations.map((r) => (r.id === relation.id ? { ...r, ...patch } : r)),
     };
     const link = computeLayout(bumped).links.find((l) => l.id === relation.id)!;
     expect(link.shape).toBe("elbow");

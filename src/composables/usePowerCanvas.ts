@@ -7,16 +7,20 @@ import { usePanZoom } from "@/composables/usePanZoom";
 import { buildComms, COMMS_GAP } from "@/core/render/comms";
 import {
   computeLink,
-  projectOnPolyline,
+  preferredSidePair,
+  startEdgeDrag,
+  stepEdgeDrag,
   subtreeIds,
   snapCard,
   previewLink,
   personChips,
+  type EdgeDragModel,
   type LayoutResult,
   type LinkPath,
   type Point,
   type Guide,
   type CardView,
+  type Side,
 } from "@/core/layout";
 import { backgroundIntent, elementIntent, loadLock, saveLock } from "@/core/edit/gestures";
 import type { PowerMapDoc, Relation } from "@/core/model/doc";
@@ -50,7 +54,12 @@ export type PowerCanvasEmit = {
   (e: "context", target: Target | null, point: Point, screen: { x: number; y: number }): void;
   (e: "link", from: string, to: string): void;
   (e: "inspect", target: Target): void;
-  (e: "route", id: string, via: Point[]): void;
+  (
+    e: "route",
+    id: string,
+    via: Point[],
+    sides?: { fromSide?: Side; toSide?: Side },
+  ): void;
   (e: "waypoint", id: string, index: number): void;
   (e: "waypointRemove", id: string, index: number): void;
   (e: "panelAction", id: string): void;
@@ -70,13 +79,10 @@ const legendVisible = computed(() => {
 });
 
 
-/** Драг изгиба связи: тянем линию или уже существующую опорную точку. */
+/** Драг связи: сначала якорь/грань, потом via (прямая — только якорь). */
 interface EdgeDragState {
   id: string;
-  /** Рабочая копия изгибов — в документ уходит только на отпускании. */
-  via: Point[];
-  /** Какой изгиб двигаем. */
-  index: number;
+  model: EdgeDragModel;
   start: Point;
   moved: boolean;
 }
@@ -231,9 +237,11 @@ const waypointEdges = computed(() => {
   const list: { id: string; points: Point[] }[] = [];
   for (const r of props.doc.relations) {
     if (!r.via?.length || !selectedEdges.value.has(r.id)) continue;
-    list.push({ id: r.id, points: drag?.id === r.id ? drag.via : r.via });
+    list.push({ id: r.id, points: drag?.id === r.id ? drag.model.via : r.via });
   }
-  if (drag && !list.some((e) => e.id === drag.id)) list.push({ id: drag.id, points: drag.via });
+  if (drag?.model.via.length && !list.some((e) => e.id === drag.id)) {
+    list.push({ id: drag.id, points: drag.model.via });
+  }
   return list;
 });
 const selectedTeams = computed(() => new Set(selection.value.teams));
@@ -338,18 +346,23 @@ const previewCards = computed(() => {
   return map;
 });
 
-/** Документ с изгибами, которые сейчас тянут: путь пересчитываем на каждый сдвиг. */
+/** Документ с изгибами/гранями, которые сейчас тянут: путь пересчитываем на каждый сдвиг. */
 const routeDoc = computed(() => {
   const drag = edgeDrag.value;
   if (!drag) return props.doc;
-  // Предпросмотр повторяет правило сохранения: прямая с изгибом сразу считается
-  // ломаной, иначе во время перетаскивания линия режет карточки насквозь.
-  const line = (r: Relation): Relation["line"] =>
-    r.line === "straight" && drag.via.length ? "elbow" : r.line;
+  const m = drag.model;
   return {
     ...props.doc,
     relations: props.doc.relations.map((r) =>
-      r.id === drag.id ? { ...r, via: drag.via, line: line(r) } : r,
+      r.id === drag.id
+        ? {
+            ...r,
+            // Прямая тип не меняет; via только если уже в фазе via.
+            via: r.line === "straight" ? undefined : m.via.length ? m.via : undefined,
+            fromSide: m.fromSide,
+            toSide: m.toSide,
+          }
+        : r,
     ),
   };
 });
@@ -622,27 +635,30 @@ function onEdgeDown(e: PointerEvent, id: string): void {
   beginEdgeDrag(e, id);
 }
 
-/** Начать драг изгиба: index задан — двигаем существующую точку, нет — создаём новую. */
+/** Начать драг связи: сначала якорь, via — только после ухода от хорды (не для прямой). */
 function beginEdgeDrag(e: PointerEvent, id: string, index?: number): void {
   const relation = props.doc.relations.find((r) => r.id === id);
   if (!relation) return;
-  const via = (relation.via ?? []).map((p) => ({ x: p.x, y: p.y }));
-  let slot = index;
-  if (slot === undefined) {
-    const geom = linkEdges.value.find((p) => p.id === id);
-    if (!geom) return;
-    const from = geom.from ?? geom.points[0];
-    const to = geom.to ?? geom.points[geom.points.length - 1];
-    // Проекция на «простой» путь без ортогональных углов: так номер сегмента
-    // совпадает с номером вставки в массив изгибов.
-    const proj = projectOnPolyline([from, ...via, to], clientToWorld(e));
-    slot = proj.index;
-    via.splice(slot, 0, { x: Math.round(proj.point.x), y: Math.round(proj.point.y) });
-  }
+  const geom = linkEdges.value.find((p) => p.id === id);
+  if (!geom) return;
+  const fromCard = props.layout.cards.find((c) => c.id === relation.from);
+  const toCard = props.layout.cards.find((c) => c.id === relation.to);
+  if (!fromCard || !toCard) return;
+  const pointer = clientToWorld(e);
+  const auto = preferredSidePair(fromCard, toCard, relation.kind, relation.via);
+  const model = startEdgeDrag({
+    pointer,
+    from: geom.from ?? geom.points[0],
+    to: geom.to ?? geom.points[geom.points.length - 1],
+    via: relation.via ?? [],
+    fromSide: relation.fromSide ?? auto[0],
+    toSide: relation.toSide ?? auto[1],
+    straight: relation.line === "straight",
+    existingViaIndex: index,
+  });
   edgeDrag.value = {
     id,
-    via,
-    index: slot,
+    model,
     start: { x: e.clientX, y: e.clientY },
     moved: false,
   };
@@ -749,10 +765,15 @@ function onPointerMove(e: PointerEvent): void {
       if (Math.hypot(e.clientX - drag.start.x, e.clientY - drag.start.y) < DRAG_THRESHOLD) return;
       drag.moved = true;
     }
-    const w = clientToWorld(e);
-    const via = drag.via.slice();
-    via[drag.index] = { x: Math.round(w.x), y: Math.round(w.y) };
-    drag.via = via;
+    const relation = props.doc.relations.find((r) => r.id === drag.id);
+    const fromCard = relation && props.layout.cards.find((c) => c.id === relation.from);
+    const toCard = relation && props.layout.cards.find((c) => c.id === relation.to);
+    if (!fromCard || !toCard) return;
+    drag.model = stepEdgeDrag(
+      drag.model,
+      { from: fromCard, to: toCard },
+      clientToWorld(e),
+    );
     return;
   }
   if (dragging.value) {
@@ -813,7 +834,12 @@ function onPointerUp(e?: PointerEvent): void {
   const edgeRoute = edgeDrag.value;
   if (edgeRoute) {
     edgeDrag.value = null;
-    if (edgeRoute.moved) emit("route", edgeRoute.id, edgeRoute.via);
+    if (edgeRoute.moved) {
+      emit("route", edgeRoute.id, edgeRoute.model.via, {
+        fromSide: edgeRoute.model.fromSide,
+        toSide: edgeRoute.model.toSide,
+      });
+    }
   }
   if (marquee.value) {
     const rect = normalizeRect(marquee.value.from, marquee.value.current);

@@ -1,15 +1,35 @@
 /**
  * Глобальное назначение якорей.
  *
- * Ключевое правило: у одной связи оба конца лежат на одном «коридоре»
- * (одна x для вертикального потока / одна y для горизонтального) —
- * иначе появляется микро-Z на 2–4 px. Несколько связей на одной паре
- * карточек разносятся по соседним коридорам ≥ PORT_GAP.
+ * На каждой грани карточки якоря равномерно: n связей → позиции i/(n+1)
+ * (1 — середина, 2 — концы центральной трети и т.д.). У одной связи оба конца
+ * по возможности на одном коридоре (без микро-Z).
  */
 
 import { cornerInset, type Box, type Port } from "./link";
 
 export type Side = "top" | "bottom" | "left" | "right";
+
+/** Равномерные слоты на грани: 1 → середина, n → i/(n+1). */
+export function evenEdgeSlots(n: number, lo: number, hi: number): number[] {
+  if (n <= 0 || hi <= lo) return [];
+  if (n === 1) return [(lo + hi) / 2];
+  const out: number[] = [];
+  for (let i = 1; i <= n; i += 1) {
+    out.push(lo + (i / (n + 1)) * (hi - lo));
+  }
+  return out;
+}
+
+/** Диапазон usable вдоль грани. */
+export function edgeUsableRange(box: Box, side: Side): { lo: number; hi: number } {
+  const horizontal = side === "top" || side === "bottom";
+  const size = horizontal ? box.width : box.height;
+  const inset = cornerInset(size);
+  const lo = (horizontal ? box.x : box.y) + inset;
+  const hi = (horizontal ? box.x + box.width : box.y + box.height) - inset;
+  return { lo, hi };
+}
 
 export interface PortCard extends Box {
   id: string;
@@ -21,6 +41,9 @@ export interface PortLink {
   toId: string;
   kind: string;
   via?: readonly { x: number; y: number }[];
+  /** Явно заданные грани (после драга якоря). */
+  fromSide?: Side;
+  toSide?: Side;
 }
 
 export interface PortEnds {
@@ -30,7 +53,7 @@ export interface PortEnds {
   toSide: Side;
 }
 
-/** Минимальный шаг между коридорами. */
+/** Минимальный шаг между коридорами одной пары. */
 export const PORT_GAP = 28;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -44,11 +67,7 @@ function isHorizontal(side: Side): boolean {
 }
 
 function usableRange(box: Box, side: Side): { lo: number; hi: number; mid: number } {
-  const horizontal = isHorizontal(side);
-  const size = horizontal ? box.width : box.height;
-  const inset = cornerInset(size);
-  const lo = (horizontal ? box.x : box.y) + inset;
-  const hi = (horizontal ? box.x + box.width : box.y + box.height) - inset;
+  const { lo, hi } = edgeUsableRange(box, side);
   return { lo, hi, mid: (lo + hi) / 2 };
 }
 
@@ -99,8 +118,7 @@ function facingSide(box: Box, toward: { x: number; y: number }): Side {
 /**
  * Стороны потока.
  * Подчинение — всегда низ→верх / верх→низ.
- * Влияние между «соседями по иерархии» (сильный вертикальный разнос) —
- * боковые грани, чтобы не дублировать шину подчинения.
+ * Влияние между «соседями по иерархии» — боковые грани.
  */
 export function preferredSidePair(
   from: Box,
@@ -122,7 +140,6 @@ export function preferredSidePair(
   if (kind === "reports") {
     return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
   }
-  // Влияние вверх/вниз по рангу — сбоку, дугой, не поверх шины.
   if (rankGap) {
     return dx >= 0 ? ["right", "left"] : ["left", "right"];
   }
@@ -138,9 +155,12 @@ export function preferredSidePair(
       : ["top", "bottom"];
 }
 
-/** Коридор: общая координата вдоль нормалей сторон (x для top/bottom). */
+function alongKey(side: Side, peer: Box): number {
+  const c = centerOf(peer);
+  return isHorizontal(side) ? c.x : c.y;
+}
+
 function corridorBase(from: Box, to: Box, fromSide: Side, toSide: Side): number {
-  const horizontal = isHorizontal(fromSide);
   if (isHorizontal(fromSide) === isHorizontal(toSide)) {
     const a = usableRange(from, fromSide);
     const b = usableRange(to, toSide);
@@ -148,8 +168,7 @@ function corridorBase(from: Box, to: Box, fromSide: Side, toSide: Side): number 
     const hi = Math.min(a.hi, b.hi);
     if (hi - lo >= 8) return (lo + hi) / 2;
   }
-  // Нет перекрытия — середины своих диапазонов, ближе к пиру.
-  const peer = horizontal ? centerOf(to).x : centerOf(to).y;
+  const peer = isHorizontal(fromSide) ? centerOf(to).x : centerOf(to).y;
   const range = usableRange(from, fromSide);
   return clamp(peer, range.lo, range.hi);
 }
@@ -159,7 +178,7 @@ function pairKey(a: string, b: string): string {
 }
 
 /**
- * Назначить якоря: один коридор на связь, разнос коридоров на паре карточек.
+ * Назначить якоря: равномерно по граням, без совпадений.
  */
 export function assignPorts(
   links: readonly PortLink[],
@@ -173,13 +192,15 @@ export function assignPorts(
     const from = cards.get(link.fromId);
     const to = cards.get(link.toId);
     if (!from || !to) continue;
-    const [fromSide, toSide] = preferredSidePair(from, to, link.kind, link.via);
+    const auto = preferredSidePair(from, to, link.kind, link.via);
+    const fromSide = link.fromSide ?? auto[0];
+    const toSide = link.toSide ?? auto[1];
     sides.set(link.id, { fromSide, toSide });
     base.set(link.id, corridorBase(from, to, fromSide, toSide));
     axis.set(link.id, isHorizontal(fromSide) ? "x" : "y");
   }
 
-  // Группы связей между одной парой карточек на одной оси — разносим коридоры.
+  // Пары на одной оси — слегка развести базовые коридоры.
   const pairGroups = new Map<string, string[]>();
   for (const link of links) {
     if (!sides.has(link.id)) continue;
@@ -200,8 +221,7 @@ export function assignPorts(
       corridor.set(sorted[0], base.get(sorted[0])!);
       continue;
     }
-    const mid =
-      sorted.reduce((sum, id) => sum + (base.get(id) ?? 0), 0) / sorted.length;
+    const mid = sorted.reduce((sum, id) => sum + (base.get(id) ?? 0), 0) / sorted.length;
     const span = PORT_GAP * (sorted.length - 1);
     let cursor = mid - span / 2;
     for (const id of sorted) {
@@ -210,23 +230,26 @@ export function assignPorts(
     }
   }
 
-  // На одной кромке карточки коридоры разных пар тоже не должны слипаться.
-  type EdgeSlot = { linkId: string; end: "from" | "to"; along: number };
+  type EdgeSlot = { linkId: string; end: "from" | "to"; prefer: number };
   const edgeSlots = new Map<string, EdgeSlot[]>();
   for (const link of links) {
     const side = sides.get(link.id);
     const along = corridor.get(link.id);
     if (!side || along === undefined) continue;
-    for (const end of ["from", "to"] as const) {
-      const cardId = end === "from" ? link.fromId : link.toId;
-      const s = end === "from" ? side.fromSide : side.toSide;
-      const key = `${cardId}|${s}`;
-      const list = edgeSlots.get(key) ?? [];
-      list.push({ linkId: link.id, end, along });
-      edgeSlots.set(key, list);
-    }
+    const from = cards.get(link.fromId);
+    const to = cards.get(link.toId);
+    if (!from || !to) continue;
+    edgeSlots.set(`${link.fromId}|${side.fromSide}`, [
+      ...(edgeSlots.get(`${link.fromId}|${side.fromSide}`) ?? []),
+      { linkId: link.id, end: "from", prefer: alongKey(side.fromSide, to) || along },
+    ]);
+    edgeSlots.set(`${link.toId}|${side.toSide}`, [
+      ...(edgeSlots.get(`${link.toId}|${side.toSide}`) ?? []),
+      { linkId: link.id, end: "to", prefer: alongKey(side.toSide, from) || along },
+    ]);
   }
 
+  // Слоты на грани: сортируем по prefer, ставим равномерно i/(n+1).
   const adjusted = new Map<string, { fromAlong?: number; toAlong?: number }>();
   for (const [key, slots] of edgeSlots) {
     const [cardId, side] = key.split("|") as [string, Side];
@@ -235,46 +258,28 @@ export function assignPorts(
     const { lo, hi } = usableRange(card, side);
     if (hi <= lo) continue;
     const sorted = [...slots].sort(
-      (a, b) => a.along - b.along || a.linkId.localeCompare(b.linkId),
+      (a, b) => a.prefer - b.prefer || a.linkId.localeCompare(b.linkId),
     );
-    // Жёстко clamp + раздвинуть, если после clamp слиплись.
-    const values = sorted.map((s) => clamp(s.along, lo, hi));
-    for (let i = 1; i < values.length; i += 1) {
-      if (values[i] - values[i - 1] < PORT_GAP) {
-        values[i] = Math.min(hi, values[i - 1] + PORT_GAP);
-      }
+    // Уникальные linkId на грани (from и to одной связи на одной грани — редко).
+    const unique: EdgeSlot[] = [];
+    const seen = new Set<string>();
+    for (const s of sorted) {
+      const id = `${s.linkId}|${s.end}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      unique.push(s);
     }
-    for (let i = values.length - 2; i >= 0; i -= 1) {
-      if (values[i + 1] - values[i] < PORT_GAP) {
-        values[i] = Math.max(lo, values[i + 1] - PORT_GAP);
-      }
-    }
-    // Если всё ещё тесно — равномерно в [lo, hi].
-    let tight = false;
-    for (let i = 1; i < values.length; i += 1) {
-      if (values[i] - values[i - 1] < PORT_GAP - 0.5) tight = true;
-    }
-    if (tight) {
-      const n = values.length;
-      const fit = n === 1 ? 0 : Math.max(12, Math.min(PORT_GAP, (hi - lo) / (n - 1)));
-      const span = fit * (n - 1);
-      let cursor = Math.min(hi - span, Math.max(lo, (lo + hi) / 2 - span / 2));
-      for (let i = 0; i < n; i += 1) {
-        values[i] = cursor;
-        cursor += fit;
-      }
-    }
-    for (let i = 0; i < sorted.length; i += 1) {
-      const slot = sorted[i];
+    const positions = evenEdgeSlots(unique.length, lo, hi);
+    for (let i = 0; i < unique.length; i += 1) {
+      const slot = unique[i];
       const bucket = adjusted.get(slot.linkId) ?? {};
-      if (slot.end === "from") bucket.fromAlong = values[i];
-      else bucket.toAlong = values[i];
+      if (slot.end === "from") bucket.fromAlong = positions[i];
+      else bucket.toAlong = positions[i];
       adjusted.set(slot.linkId, bucket);
     }
   }
 
-  // Выровнять концы одной связи: если оба на вертикальном/горизонтальном потоке
-  // и коридоры разъехались из‑за clamp — взять среднее в пересечении usable.
+  // Выровнять концы одной связи при общем коридоре.
   for (const link of links) {
     const side = sides.get(link.id);
     const bucket = adjusted.get(link.id);
@@ -289,7 +294,6 @@ export function assignPorts(
     const lo = Math.max(a.lo, b.lo);
     const hi = Math.min(a.hi, b.hi);
     if (hi - lo < 4) continue;
-    // Небольшой разъезд (< PORT_GAP) — схлопываем в общий коридор.
     if (Math.abs(bucket.fromAlong - bucket.toAlong) < PORT_GAP) {
       const mid = clamp((bucket.fromAlong + bucket.toAlong) / 2, lo, hi);
       bucket.fromAlong = mid;

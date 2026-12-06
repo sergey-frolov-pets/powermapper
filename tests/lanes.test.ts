@@ -314,4 +314,51 @@ describe("разведение дорожек связей", () => {
     }
     expect(Math.abs(routes[0].points[1].y - routes[1].points[1].y)).toBeGreaterThanOrEqual(10);
   });
+
+  it("полки не лежат на границах рамки команды", () => {
+    const cards: LaneCard[] = [
+      { id: "a", x: 40, y: 40, width: 80, height: 60 },
+      { id: "b", x: 240, y: 200, width: 80, height: 60 },
+    ];
+    const frames: LaneCard[] = [{ id: "t", x: 20, y: 20, width: 320, height: 260 }];
+    const routes: LaneRoute[] = [
+      {
+        points: [
+          { x: 80, y: 100 },
+          { x: 80, y: 20 },
+          { x: 280, y: 20 },
+          { x: 280, y: 200 },
+        ],
+        shape: "elbow",
+        kind: "influence",
+        fromId: "a",
+        toId: "b",
+      },
+      {
+        points: [
+          { x: 100, y: 100 },
+          { x: 100, y: 30 },
+          { x: 260, y: 30 },
+          { x: 260, y: 200 },
+        ],
+        shape: "elbow",
+        kind: "influence",
+        fromId: "a",
+        toId: "b",
+      },
+    ];
+    separateLinkLanes(routes, cards, frames);
+    for (const route of routes) {
+      for (let i = 1; i < route.points.length - 2; i += 1) {
+        const a = route.points[i];
+        const b = route.points[i + 1];
+        if (Math.abs(a.y - b.y) > 0.6) continue;
+        const x0 = Math.min(a.x, b.x);
+        const x1 = Math.max(a.x, b.x);
+        if (!(x1 > frames[0].x && x0 < frames[0].x + frames[0].width)) continue;
+        expect(Math.abs(a.y - frames[0].y)).toBeGreaterThanOrEqual(10);
+        expect(Math.abs(a.y - (frames[0].y + frames[0].height))).toBeGreaterThanOrEqual(10);
+      }
+    }
+  });
 });

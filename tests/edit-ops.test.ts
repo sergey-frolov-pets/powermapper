@@ -252,16 +252,24 @@ describe("routePatch: изгибы связи", () => {
     { x: 30, y: 40 },
   ];
 
-  it("первый изгиб переводит прямую в ломаную", () => {
+  it("прямая не меняет тип и не принимает via", () => {
     const patch = routePatch(rel, via);
-    expect(patch.line).toBe("elbow");
-    expect(patch.via).toEqual(via);
+    expect(patch.line).toBeUndefined();
+    expect(patch.via).toBeUndefined();
+  });
+
+  it("прямая принимает грани якорей", () => {
+    const patch = routePatch(rel, [], { fromSide: "right", toSide: "left" });
+    expect(patch.fromSide).toBe("right");
+    expect(patch.toSide).toBe("left");
+    expect(patch.via).toBeUndefined();
   });
 
   it("кривую и ломаную не переключает", () => {
     expect(routePatch({ ...rel, line: "curve" }, via).line).toBeUndefined();
     expect(routePatch({ ...rel, line: "elbow" }, via).line).toBeUndefined();
     expect(routePatch({ ...rel, line: undefined }, via).line).toBeUndefined();
+    expect(routePatch({ ...rel, line: "elbow" }, via).via).toEqual(via);
   });
 
   it("пустой список изгибов снимает via и не трогает тип", () => {

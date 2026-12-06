@@ -227,6 +227,42 @@ function hitsCard(y: number, x0: number, x1: number, cards: readonly LaneCard[])
   );
 }
 
+/** Полка не должна лежать на верхней/нижней границе рамки команды. */
+function hitsFrameHBorder(
+  y: number,
+  x0: number,
+  x1: number,
+  frames: readonly LaneCard[],
+): boolean {
+  return frames.some((f) => {
+    if (!rangesOverlap(x0, x1, f.x, f.x + f.width)) return false;
+    return Math.abs(y - f.y) < SHELF_BORDER || Math.abs(y - (f.y + f.height)) < SHELF_BORDER;
+  });
+}
+
+/** Вертикаль не должна лежать на левой/правой границе рамки команды. */
+function hitsFrameVBorder(
+  x: number,
+  y0: number,
+  y1: number,
+  frames: readonly LaneCard[],
+): boolean {
+  return frames.some((f) => {
+    if (!(y1 > f.y + 0.5 && y0 < f.y + f.height - 0.5)) return false;
+    return Math.abs(x - f.x) < SHELF_BORDER || Math.abs(x - (f.x + f.width)) < SHELF_BORDER;
+  });
+}
+
+function shelfBlocked(
+  y: number,
+  x0: number,
+  x1: number,
+  cards: readonly LaneCard[],
+  frames: readonly LaneCard[],
+): boolean {
+  return hitsCard(y, x0, x1, cards) || hitsFrameHBorder(y, x0, x1, frames);
+}
+
 function stubBlocked(
   x: number,
   y0: number,
@@ -243,8 +279,13 @@ function stubBlocked(
 /**
  * Горизонтальные полки: шина подчинения одного родителя остаётся общей,
  * остальные полки (влияния, чужие отчёты) уходим с занятых уровней.
+ * Полки не кладём на тело карточки и на границы рамок команд.
  */
-export function separateHorizontals(routes: readonly LaneRoute[], cards: readonly LaneCard[]): void {
+export function separateHorizontals(
+  routes: readonly LaneRoute[],
+  cards: readonly LaneCard[],
+  frames: readonly LaneCard[] = [],
+): void {
   const shelves = collectShelves(routes);
   if (shelves.length === 0) return;
 
@@ -299,18 +340,33 @@ export function separateHorizontals(routes: readonly LaneRoute[], cards: readonl
     const span = LANE_GAP * (sorted.length - 1);
     let y = base - span / 2;
     for (const shelf of sorted) {
-      const a = shelf.route.points[shelf.index];
-      const b = shelf.route.points[shelf.index + 1];
+      const points = shelf.route.points;
+      const a = points[shelf.index];
+      const b = points[shelf.index + 1];
       const x0 = Math.min(a.x, b.x);
       const x1 = Math.max(a.x, b.x);
-      // Не уводим полку в карточку.
+      const prev = shelf.index > 0 ? points[shelf.index - 1] : undefined;
+      // Пятачок должен остаться снаружи карточки: полка — в сторону исходного stub.
+      const outward = prev ? Math.sign(a.y - prev.y) || 1 : 1;
+      const free = (cand: number): boolean => {
+        if (shelfBlocked(cand, x0, x1, cards, frames)) return false;
+        if (taken.some((t) => Math.abs(t.y - cand) < LANE_GAP && rangesOverlap(x0, x1, t.x0, t.x1))) {
+          return false;
+        }
+        if (prev && stubBlocked(prev.x, prev.y, cand, cards)) return false;
+        // Не разворачиваем пятачок внутрь карточки.
+        if (prev && outward !== 0 && Math.sign(cand - prev.y) === -outward) return false;
+        return true;
+      };
+      // Не уводим полку в карточку, на границу команды и на уже занятый уровень.
       let place = y;
-      if (hitsCard(place, x0, x1, cards)) {
-        for (const dir of [1, -1]) {
-          let ok = false;
-          for (let step = LANE_GAP; step <= 120; step += LANE_GAP) {
+      if (!free(place)) {
+        let ok = false;
+        // Сначала в сторону stub, потом в противоположную.
+        for (const dir of [outward, -outward]) {
+          for (let step = LANE_GAP; step <= 240; step += LANE_GAP) {
             const cand = y + dir * step;
-            if (!hitsCard(cand, x0, x1, cards)) {
+            if (free(cand)) {
               place = cand;
               ok = true;
               break;
@@ -318,6 +374,7 @@ export function separateHorizontals(routes: readonly LaneRoute[], cards: readonl
           }
           if (ok) break;
         }
+        if (!ok) place = y;
       }
       a.y = place;
       b.y = place;
@@ -326,6 +383,15 @@ export function separateHorizontals(routes: readonly LaneRoute[], cards: readonl
       taken.push({ y: place, x0, x1 });
       y += LANE_GAP;
     }
+  }
+
+  // Одиночные полки подчинения тоже занимают уровень — влияния не должны лечь рядом.
+  for (const shelf of shelves) {
+    if (shelf.locked || shelf.route.kind !== "reports") continue;
+    const a = shelf.route.points[shelf.index];
+    const b = shelf.route.points[shelf.index + 1];
+    shelf.locked = true;
+    taken.push({ y: a.y, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x) });
   }
 
   const movable = shelves
@@ -346,7 +412,7 @@ export function separateHorizontals(routes: readonly LaneRoute[], cards: readonl
     const x0 = Math.min(a.x, b.x);
     const x1 = Math.max(a.x, b.x);
     const crowded = (y: number): boolean => {
-      if (hitsCard(y, x0, x1, cards)) return true;
+      if (shelfBlocked(y, x0, x1, cards, frames)) return true;
       if (taken.some((t) => Math.abs(t.y - y) < LANE_GAP && rangesOverlap(x0, x1, t.x0, t.x1))) {
         return true;
       }
@@ -394,8 +460,13 @@ interface Vert {
 /**
  * Вертикальные секции, лежащие друг на друге, разводим по X —
  * кроме коротких «пятачков» у кромки карточки.
+ * Не кладём вертикали на тело карточки и на боковые границы команд.
  */
-export function separateVerticals(routes: readonly LaneRoute[], cards: readonly LaneCard[]): void {
+export function separateVerticals(
+  routes: readonly LaneRoute[],
+  cards: readonly LaneCard[],
+  frames: readonly LaneCard[] = [],
+): void {
   const segments: Vert[] = [];
   for (const route of routes) {
     if (!isOrthogonal(route.points)) continue;
@@ -444,20 +515,23 @@ export function separateVerticals(routes: readonly LaneRoute[], cards: readonly 
       return spans.some(
         (span) =>
           span !== undefined &&
-          cards.some(
+          (cards.some(
             (box) =>
               span.y > box.y + 0.5 &&
               span.y < box.y + box.height - 0.5 &&
               span.x1 > box.x + 0.5 &&
               span.x0 < box.x + box.width - 0.5,
-          ),
+          ) ||
+            hitsFrameHBorder(span.y, span.x0, span.x1, frames)),
       );
     };
     const next = candidates.find((x) => {
       if (placed.some((item) => Math.abs(item.x - x) < LANE_GAP && y1 > item.y0 + 2 && y0 < item.y1 - 2)) {
         return false;
       }
-      if (crossesCard(x, y0, y1) || shelfCrosses(x)) return false;
+      if (crossesCard(x, y0, y1) || hitsFrameVBorder(x, y0, y1, frames) || shelfCrosses(x)) {
+        return false;
+      }
       return true;
     });
     if (next === undefined) {
@@ -535,15 +609,20 @@ function pinEndsToCards(routes: readonly LaneRoute[], cards: readonly LaneCard[]
 /**
  * Полный проход разведения: порты → горизонтали → вертикали.
  * Мутирует `points` у маршрутов; вызывающий обновляет SVG-путь.
+ * `frames` — рамки команд: секции не должны лежать на их границах.
  */
-export function separateLinkLanes(routes: LaneRoute[], cards: readonly LaneCard[]): void {
+export function separateLinkLanes(
+  routes: LaneRoute[],
+  cards: readonly LaneCard[],
+  frames: readonly LaneCard[] = [],
+): void {
   if (routes.length === 0) return;
   // Сначала отодвигаем от углов (в том числе одиночные), потом разводим соседей.
   nudgeOffCorners(routes, cards);
   if (routes.length >= 2) {
     spreadContacts(routes, cards);
-    separateHorizontals(routes, cards);
-    separateVerticals(routes, cards);
+    separateHorizontals(routes, cards, frames);
+    separateVerticals(routes, cards, frames);
     nudgeOffCorners(routes, cards);
     spreadContacts(routes, cards);
   }

@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { assignPorts, portAt, preferredSidePair, PORT_GAP } from "./ports";
+import { assignPorts, evenEdgeSlots, portAt, preferredSidePair, PORT_GAP } from "./ports";
 import { cornerInset } from "./link";
 import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout } from "./layout";
 import { SAMPLE_TEAMS } from "@/samples";
+
+describe("evenEdgeSlots", () => {
+  it("равномерно: 1 → середина, n → i/(n+1)", () => {
+    expect(evenEdgeSlots(1, 0, 100)).toEqual([50]);
+    const two = evenEdgeSlots(2, 0, 100);
+    expect(two).toHaveLength(2);
+    expect(two[0]).toBeCloseTo(100 / 3, 10);
+    expect(two[1]).toBeCloseTo(200 / 3, 10);
+    expect(evenEdgeSlots(0, 0, 100)).toEqual([]);
+  });
+});
 
 describe("preferredSidePair", () => {
   it("подчинение — низ → верх", () => {
@@ -63,6 +74,29 @@ describe("assignPorts", () => {
     expect(xs[2]).toBeLessThanOrEqual(a.x + a.width - inset + 0.1);
     expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(Math.min(PORT_GAP, 12) - 0.1);
     expect(xs[2] - xs[1]).toBeGreaterThanOrEqual(Math.min(PORT_GAP, 12) - 0.1);
+  });
+
+  it("явные fromSide/toSide соблюдаются и слоты равномерны", () => {
+    const cards = new Map([
+      ["a", { id: "a", x: 0, y: 0, width: 200, height: 80 }],
+      ["b", { id: "b", x: 0, y: 200, width: 90, height: 80 }],
+      ["c", { id: "c", x: 110, y: 200, width: 90, height: 80 }],
+    ]);
+    const ports = assignPorts(
+      [
+        { id: "r1", fromId: "a", toId: "b", kind: "influence", fromSide: "bottom", toSide: "top" },
+        { id: "r2", fromId: "a", toId: "c", kind: "influence", fromSide: "bottom", toSide: "top" },
+      ],
+      cards,
+    );
+    const a = cards.get("a")!;
+    const inset = cornerInset(a.width);
+    const xs = ["r1", "r2"].map((id) => ports.get(id)!.from.point.x).sort((p, q) => p - q);
+    const expected = evenEdgeSlots(2, a.x + inset, a.x + a.width - inset);
+    expect(xs[0]).toBeCloseTo(expected[0], 5);
+    expect(xs[1]).toBeCloseTo(expected[1], 5);
+    expect(ports.get("r1")!.fromSide).toBe("bottom");
+    expect(ports.get("r2")!.fromSide).toBe("bottom");
   });
 
   it("оба конца связи на одном коридоре — без микро-Z", () => {
