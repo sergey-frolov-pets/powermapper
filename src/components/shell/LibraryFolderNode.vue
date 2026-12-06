@@ -17,10 +17,11 @@ const emit = defineEmits<{
   openDoc: [id: string];
   addFolder: [parentId: string];
   renameFolder: [folder: LibraryFolder];
-  deleteFolder: [id: string];
+  deleteFolder: [folder: LibraryFolder];
   moveFolder: [folder: LibraryFolder];
   renameDoc: [doc: DocListItem];
   moveDoc: [doc: DocListItem];
+  deleteDoc: [doc: DocListItem];
 }>();
 </script>
 
@@ -48,7 +49,7 @@ const emit = defineEmits<{
         <button type="button" class="act" title="Подпапка" @click.stop="emit('addFolder', node.folder.id)">+</button>
         <button type="button" class="act" title="Переименовать" @click.stop="emit('renameFolder', node.folder)">✎</button>
         <button type="button" class="act" title="Перенести" @click.stop="emit('moveFolder', node.folder)">↕</button>
-        <button type="button" class="act danger" title="Удалить папку" @click.stop="emit('deleteFolder', node.folder.id)">×</button>
+        <button type="button" class="act danger" title="Удалить папку" @click.stop="emit('deleteFolder', node.folder)">×</button>
       </div>
     </div>
     <div v-if="isOpen(node.folder.id)" class="folder-body" role="group">
@@ -69,6 +70,7 @@ const emit = defineEmits<{
         @move-folder="emit('moveFolder', $event)"
         @rename-doc="emit('renameDoc', $event)"
         @move-doc="emit('moveDoc', $event)"
+        @delete-doc="emit('deleteDoc', $event)"
       />
       <div
         v-for="d in node.docs"
@@ -102,6 +104,15 @@ const emit = defineEmits<{
           </button>
           <button type="button" class="act" title="Переименовать" @click.stop="emit('renameDoc', d)">✎</button>
           <button type="button" class="act" title="Перенести" @click.stop="emit('moveDoc', d)">↕</button>
+          <button
+            type="button"
+            class="act danger"
+            title="Удалить"
+            data-testid="library-doc-delete"
+            @click.stop="emit('deleteDoc', d)"
+          >
+            ×
+          </button>
         </div>
       </div>
     </div>

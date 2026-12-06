@@ -69,12 +69,13 @@ const emit = defineEmits<{
   deleteLinkType: [name: string];
   relayout: [keepPins: boolean];
   openDoc: [id: string];
-  addFolder: [parentId: string | null];
+  addFolder: [parentId: string | null, name?: string];
   renameFolder: [id: string, name: string];
   deleteFolder: [id: string];
   moveFolder: [id: string, parentId: string | null];
   moveDoc: [docId: string, folderId: string | null];
   renameDoc: [docId: string, title: string];
+  deleteDoc: [docId: string];
   installPwa: [];
   dismissIosTip: [];
 }>();
@@ -163,12 +164,13 @@ function formatSnap(ts: number): string {
       :folders="libraryFolders"
       :active-doc-id="doc?.meta.id ?? null"
       @open-doc="emit('openDoc', $event)"
-      @add-folder="emit('addFolder', $event)"
+      @add-folder="(parentId, name) => emit('addFolder', parentId, name)"
       @rename-folder="(id, name) => emit('renameFolder', id, name)"
       @delete-folder="emit('deleteFolder', $event)"
       @move-folder="(id, parentId) => emit('moveFolder', id, parentId)"
       @move-doc="(docId, folderId) => emit('moveDoc', docId, folderId)"
       @rename-doc="(docId, title) => emit('renameDoc', docId, title)"
+      @delete-doc="emit('deleteDoc', $event)"
     />
 
     <!-- Presentation: own zone, not mixed with file export -->
