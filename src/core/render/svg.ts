@@ -7,6 +7,34 @@
  */
 
 import type { LayoutResult, PlacedCard } from "@/core/layout/layout";
+import {
+  CHIP_H,
+  CHIP_STROKE,
+  COUNTER_FILL,
+  COUNTER_H,
+  COUNTER_LINE,
+  COUNTER_PAD,
+  EMPTY_CHIP,
+  FULL_CHIP_FONT,
+  FULL_GAP,
+  FULL_LINE,
+  FULL_NAME_FONT,
+  FULL_PAD_X,
+  FULL_PAD_Y,
+  FULL_TITLE_FONT,
+  avatarSize,
+  contrastInk,
+  counterpartLines,
+  fullBaseHeight,
+  initials,
+  measureCard,
+  personChips,
+  type CardView,
+} from "@/core/layout/card";
+import { monoGray } from "@/vendor/code2graph/common";
+import { clipIdFor, photoHref, renderAvatarSvg } from "./avatar";
+import { escapeXml } from "./escape";
+
 import type { PowerMapDoc } from "@/core/model/doc";
 import { emptySelection, type Selection } from "@/core/selection";
 import { THEMES, type Theme } from "@/core/theme";
@@ -21,6 +49,8 @@ export interface RenderOptions {
   background?: boolean;
   /** Показывать рёбра-«невидимки» попадания — только для отладки. */
   includeHitAreas?: boolean;
+  /** Вид карточки; должен совпадать с видом раскладки. */
+  view?: CardView;
 }
 
 export interface SvgParts {
@@ -42,23 +72,8 @@ function n(value: number): string {
   return Object.is(rounded, -0) ? "0" : String(rounded);
 }
 
-export function escapeXml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
-
-export function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
-}
+export { escapeXml } from "./escape";
+export { initials } from "@/core/layout/card";
 
 function renderDefs(): string {
   return [
@@ -137,12 +152,101 @@ export function renderEdges(
   return `<g class="edges">${edges.join("")}</g>`;
 }
 
-export function renderCard(card: PlacedCard, theme: Theme, selected = false): string {
+export interface CardRenderOptions {
+  /** Вид карточки — должен совпадать с видом, по которому считалась раскладка. */
+  view?: CardView;
+  /** Готовая ссылка на фото карточки (photoUrl или dataUrl из doc.assets). */
+  photo?: string | null;
+}
+
+/** Полный вид: аватар, имя, должность, ряд чипов и полоса counterpart (как в code2graph). */
+function renderFullCard(
+  card: PlacedCard,
+  theme: Theme,
+  selected: boolean,
+  photo: string | null,
+): string {
+  const person = card.person;
+  const measured = measureCard(person, "full");
+  const slot = avatarSize(person);
+  const cx = card.width / 2;
+  const stroke = selected ? theme.selection : theme.cardStroke;
+  const parts = [
+    `<g class="card card-full${selected ? " selected" : ""}" data-id="${escapeXml(card.id)}" data-view="full" transform="translate(${n(card.x)} ${n(card.y)})">`,
+    `<rect class="body" width="${n(card.width)}" height="${n(card.height)}" rx="4" fill="${theme.cardFill}" stroke="${stroke}" stroke-width="${n(selected ? 2 : 1)}"/>`,
+  ];
+
+  let cursor = FULL_PAD_Y;
+  if (slot > 0) {
+    parts.push(renderAvatarSvg(cx - slot / 2, cursor, slot, person, photo));
+    cursor += slot + FULL_GAP;
+  }
+  parts.push(
+    `<text class="name" x="${n(cx)}" y="${n(cursor + 11)}" text-anchor="middle" font-size="${FULL_NAME_FONT}" font-weight="700" fill="${theme.ink}">${escapeXml(person.name)}</text>`,
+  );
+  cursor += FULL_LINE;
+  for (const line of measured.titleLines) {
+    parts.push(
+      `<text class="title" x="${n(cx)}" y="${n(cursor + 10)}" text-anchor="middle" font-size="${FULL_TITLE_FONT}" fill="${theme.inkMuted}">${escapeXml(line)}</text>`,
+    );
+    cursor += FULL_LINE;
+  }
+  cursor += FULL_GAP;
+
+  const chips = personChips(person);
+  const inner = card.width - FULL_PAD_X * 2;
+  const chipW = inner / chips.length;
+  const mono = theme.name === "mono";
+  chips.forEach((chip, index) => {
+    // mono — режим печати: цветная палитра движка заменяется серой шкалой.
+    const fill = mono ? monoGray(index, 6, false) : chip?.color ?? EMPTY_CHIP;
+    const chipX = FULL_PAD_X + index * chipW;
+    parts.push(
+      `<rect class="chip" x="${n(chipX)}" y="${n(cursor)}" width="${n(chipW)}" height="${CHIP_H}" fill="${fill}" stroke="${CHIP_STROKE}"/>`,
+    );
+    if (chip) {
+      parts.push(
+        `<text class="chip-code" x="${n(chipX + chipW / 2)}" y="${n(cursor + 12)}" text-anchor="middle" font-size="${FULL_CHIP_FONT}" font-weight="700" fill="${contrastInk(fill)}">${escapeXml(chip.code)}</text>`,
+      );
+    }
+  });
+
+  const band = Math.max(COUNTER_H, card.height - fullBaseHeight(person) - FULL_PAD_Y);
+  const bandTop = card.height - FULL_PAD_Y - band;
+  const counterFill = mono ? monoGray(4, 6, false) : COUNTER_FILL;
+  parts.push(
+    `<rect class="counterpart" x="${n(FULL_PAD_X)}" y="${n(bandTop)}" width="${n(inner)}" height="${n(band)}" fill="${counterFill}"/>`,
+  );
+  const lines = counterpartLines(person.counterpart, inner - COUNTER_PAD * 2);
+  const first = bandTop + (band - (lines.length - 1) * COUNTER_LINE) / 2 + 4;
+  lines.forEach((line, index) => {
+    parts.push(
+      `<text class="counterpart-text" x="${n(cx)}" y="${n(first + index * COUNTER_LINE)}" text-anchor="middle" font-size="${FULL_TITLE_FONT}" fill="${contrastInk(counterFill)}">${escapeXml(line)}</text>`,
+    );
+  });
+
+  if (card.pinned) {
+    parts.push(
+      `<circle class="pin" cx="${n(card.width - 10)}" cy="10" r="3" fill="${theme.selection}"/>`,
+    );
+  }
+  parts.push("</g>");
+  return parts.join("");
+}
+
+/** Компактный вид — прежняя строка: кружок с инициалами, имя и должность справа. */
+function renderCompactCard(
+  card: PlacedCard,
+  theme: Theme,
+  selected: boolean,
+  photo: string | null,
+): string {
   const accent = card.person.attitude ? theme.attitude[card.person.attitude] : undefined;
   const stroke = selected ? theme.selection : accent ?? theme.cardStroke;
   const strokeWidth = selected ? 2 : 1.2;
+  const clip = clipIdFor(card.id);
   const parts = [
-    `<g class="card${selected ? " selected" : ""}" data-id="${escapeXml(card.id)}" transform="translate(${n(card.x)} ${n(card.y)})">`,
+    `<g class="card card-compact${selected ? " selected" : ""}" data-id="${escapeXml(card.id)}" data-view="compact" transform="translate(${n(card.x)} ${n(card.y)})">`,
     `<rect class="body" width="${n(card.width)}" height="${n(card.height)}" rx="10" fill="${theme.cardFill}" stroke="${stroke}" stroke-width="${n(strokeWidth)}"/>`,
   ];
   if (accent) {
@@ -152,9 +256,19 @@ export function renderCard(card: PlacedCard, theme: Theme, selected = false): st
   }
   parts.push(
     `<rect class="avatar" x="12" y="${n((card.height - 28) / 2)}" width="28" height="28" rx="14" fill="${theme.avatarFill}"/>`,
-    `<text class="initials" x="26" y="${n(card.height / 2 + 4)}" text-anchor="middle">${escapeXml(initials(card.person.name))}</text>`,
-    `<text class="name" x="50" y="23">${escapeXml(card.person.name)}</text>`,
   );
+  if (photo) {
+    const href = escapeXml(photo);
+    parts.push(
+      `<defs><clipPath id="${escapeXml(clip)}"><circle cx="26" cy="${n(card.height / 2)}" r="14"/></clipPath></defs>`,
+      `<image href="${href}" xlink:href="${href}" x="12" y="${n((card.height - 28) / 2)}" width="28" height="28" preserveAspectRatio="xMidYMid slice" clip-path="url(#${escapeXml(clip)})"/>`,
+    );
+  } else {
+    parts.push(
+      `<text class="initials" x="26" y="${n(card.height / 2 + 4)}" text-anchor="middle">${escapeXml(initials(card.person.name))}</text>`,
+    );
+  }
+  parts.push(`<text class="name" x="50" y="23">${escapeXml(card.person.name)}</text>`);
   if (card.person.title) {
     parts.push(`<text class="title" x="50" y="40">${escapeXml(card.person.title)}</text>`);
   }
@@ -167,9 +281,33 @@ export function renderCard(card: PlacedCard, theme: Theme, selected = false): st
   return parts.join("");
 }
 
-export function renderCards(layout: LayoutResult, theme: Theme, selection?: Selection): string {
+export function renderCard(
+  card: PlacedCard,
+  theme: Theme,
+  selected = false,
+  options: CardRenderOptions = {},
+): string {
+  const view = options.view ?? "full";
+  const photo = options.photo ?? null;
+  return view === "compact"
+    ? renderCompactCard(card, theme, selected, photo)
+    : renderFullCard(card, theme, selected, photo);
+}
+
+export function renderCards(
+  doc: PowerMapDoc,
+  layout: LayoutResult,
+  theme: Theme,
+  selection?: Selection,
+  view: CardView = "full",
+): string {
   const chosen = selection ?? emptySelection();
-  const cards = layout.cards.map((c) => renderCard(c, theme, chosen.cards.includes(c.id)));
+  const cards = layout.cards.map((c) =>
+    renderCard(c, theme, chosen.cards.includes(c.id), {
+      view,
+      photo: photoHref(doc, c.person),
+    }),
+  );
   return `<g class="cards">${cards.join("")}</g>`;
 }
 
@@ -256,7 +394,7 @@ export function renderParts(
         : renderBackground(theme, origin.x - padding, origin.y - padding, width, height),
     frames: renderFrames(layout, theme, selection),
     edges: renderEdges(doc, layout, theme, selection),
-    cards: renderCards(layout, theme, selection),
+    cards: renderCards(doc, layout, theme, selection, options.view ?? "full"),
     comms: renderComms(comms, theme),
   };
 }

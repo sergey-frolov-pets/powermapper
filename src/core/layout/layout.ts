@@ -10,37 +10,31 @@ import type { Theme } from "@/core/theme";
 import { orthogonalRoute, polylineMidpoint, polylinePath } from "./route";
 import { borderPoint, geometryPath, linkGeometry, linkShape, type LinkShape } from "./link";
 import { inflate, type Rect as ObstacleRect } from "./ortho";
+import { textWidth } from "./text";
+import { measureCard, type CardMeasure, type CardView } from "./card";
 
-export const CARD_MIN_W = 184;
-export const CARD_MAX_W = 340;
-export const CARD_PAD_X = 14;
-export const CARD_PAD_Y = 10;
-export const NAME_FONT = 14;
-export const TITLE_FONT = 12;
+export { textWidth } from "./text";
+export { measureCard } from "./card";
+export type { CardMeasure, CardView } from "./card";
+export {
+  CARD_MIN_W,
+  CARD_MAX_W,
+  CARD_PAD_X,
+  CARD_PAD_Y,
+  NAME_FONT,
+  TITLE_FONT,
+  AVATAR,
+} from "./card";
+
 export const ROW_GAP = 64;
-export const AVATAR = 40;
 
-/** Оценка ширины строки без canvas: кириллица ~0.56em, латиница ~0.52em. */
-export function textWidth(text: string, fontSize: number): number {
-  let em = 0;
-  for (const ch of text) em += /[а-яёА-ЯЁ]/.test(ch) ? 0.56 : 0.52;
-  return Math.round(em * fontSize);
-}
-
-export interface CardMeasure {
+export interface LevelMarker {
+  teamId: string;
+  x: number;
+  y: number;
   width: number;
   height: number;
-  lines: string[];
-}
-
-export function measureCard(person: Person): CardMeasure {
-  const name = person.name || person.id;
-  const title = person.title ?? "";
-  const lines = title ? [name, title] : [name];
-  const textW = Math.max(textWidth(name, NAME_FONT), textWidth(title, TITLE_FONT));
-  const width = Math.min(CARD_MAX_W, Math.max(CARD_MIN_W, textW + AVATAR + CARD_PAD_X * 3));
-  const height = CARD_PAD_Y * 2 + (title ? NAME_FONT + 4 + TITLE_FONT : NAME_FONT);
-  return { width, height, lines };
+  hidden: number;
 }
 
 export interface PlacedCard {
@@ -107,16 +101,6 @@ export interface RenderedEdge {
   shape?: LinkShape;
 }
 
-/** Плашка «⋯ N» под свёрнутой частью структуры группы. */
-export interface LevelMarker {
-  teamId: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  hidden: number;
-}
-
 export interface LayoutResult {
   cards: PlacedCard[];
   width: number;
@@ -129,9 +113,8 @@ export interface LayoutResult {
   obstacles: ObstacleRect[];
   viaObstacles: ObstacleRect[];
   frames: TeamFrame[];
-  /** Плашки свёрнутых уровней групп. */
-  markers?: LevelMarker[];
   /** Левый верхний угол содержимого: рамка команды может уходить в минус, viewBox начинается с него. */
+  markers?: LevelMarker[];
   origin: { x: number; y: number };
 }
 
@@ -351,7 +334,7 @@ function levelMarkers(
   return out;
 }
 
-export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
+export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = "full"): LayoutResult {
   const { hidden, collapsed } = levelState(doc);
   if (hidden.size) {
     // Свёрнутые карточки не участвуют ни в раскладке, ни в связях: иначе под них
@@ -372,14 +355,39 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme): LayoutResult {
       | "solid"
       | "dotted" }));
 
-  const { placed } = layoutOrgTree(
-    people,
-    reportEdges,
-    true,
-    null,
-    (p) => measureCard(p),
-    ROW_GAP,
+  const measured = new Map<string, CardMeasure>(
+    people.map((p) => [p.id, measureCard(p, view)]),
   );
+  const layoutTree = () =>
+    layoutOrgTree(
+      people,
+      reportEdges,
+      true,
+      null,
+      (p) => measured.get(p.id) ?? measureCard(p, view),
+      ROW_GAP,
+    ).placed;
+
+  let placed = layoutTree();
+  // Второй проход полного вида: поле counterpart выравнивается по самому
+  // высокому в ряду, иначе карточки одного ряда выглядят рвано (как в code2graph).
+  if (view === "full" && placed.length > 0) {
+    const rowBand = new Map<string, number>();
+    for (const pl of placed) {
+      const key = String(Math.round(pl.y));
+      rowBand.set(key, Math.max(rowBand.get(key) ?? 0, measured.get(pl.node.id)?.band ?? 0));
+    }
+    let dirty = false;
+    for (const pl of placed) {
+      const own = measured.get(pl.node.id);
+      const target = rowBand.get(String(Math.round(pl.y))) ?? 0;
+      if (own && target > own.band) {
+        measured.set(pl.node.id, measureCard(pl.node, view, target));
+        dirty = true;
+      }
+    }
+    if (dirty) placed = layoutTree();
+  }
 
   const minDepth = placed.reduce((m, pl) => Math.min(m, pl.depth), Number.POSITIVE_INFINITY);
   const cards: PlacedCard[] = placed.map((pl: PlacedTreeNode<Person>) => {

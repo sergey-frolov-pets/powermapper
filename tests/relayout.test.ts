@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newDoc } from "@/core/model/doc";
 import type { Person, PowerMapDoc } from "@/core/model/doc";
 import { autoRelayout, pinnedCount, separateAroundPinned } from "@/core/layout/relayout";
+import { computeLayout } from "@/core/layout/layout";
 import type { PlacedCard } from "@/core/layout/layout";
 
 function doc(people: Person[], positions: PowerMapDoc["positions"] = {}): PowerMapDoc {
@@ -73,13 +74,16 @@ describe("autoRelayout", () => {
     for (const id of ["cfo", "ops"]) {
       expect(next.positions[id]?.pinned).toBe(false);
     }
-    const pinnedBox = { x: 0, y: 0, w: 200, h: 90 };
-    for (const id of ["ceo", "cfo", "ops"]) {
+    // Габариты берём из раскладки: полная карточка высотой ~130–150 px,
+    // прежняя рамка 200×90 больше не описывает карточку.
+    const boxes = new Map(computeLayout(src).cards.map((c) => [c.id, c]));
+    const pinnedBox = boxes.get("ceo")!;
+    for (const id of ["cfo", "ops"]) {
       const p = next.positions[id]!;
-      if (id === "ceo") continue;
+      const own = boxes.get(id)!;
       const clash =
-        p.x < pinnedBox.x + pinnedBox.w && pinnedBox.x < p.x + 200 &&
-        p.y < pinnedBox.y + pinnedBox.h && pinnedBox.y < p.y + 90;
+        p.x < pinnedBox.x + pinnedBox.width && pinnedBox.x < p.x + own.width &&
+        p.y < pinnedBox.y + pinnedBox.height && pinnedBox.y < p.y + own.height;
       expect(clash).toBe(false);
     }
   });

@@ -8,6 +8,8 @@
 import { computed, nextTick, ref, watch } from "vue";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import { relationsOf, validatePerson } from "@/core/edit/ops";
+import { initials } from "@/core/layout/card";
+import { photoHref } from "@/core/render/avatar";
 
 const props = defineProps<{
   doc: PowerMapDoc;
@@ -17,6 +19,8 @@ const props = defineProps<{
   at: { x: number; y: number } | null;
   /** Выделенный узел связи (индекс в relation.via); null — узел не выбран. */
   waypoint?: number | null;
+  /** Ошибка загрузки фото из App: файл не картинка, слишком большой и т.п. */
+  photoError?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -32,6 +36,9 @@ const emit = defineEmits<{
   (e: "unpin", id: string): void;
   (e: "new-relation"): void;
   (e: "add-relation", from: string, to: string, kind: Relation["kind"]): void;
+  /** Файл выбран в диалоге — уменьшение и хранение делает App. */
+  (e: "photo-upload", file: File): void;
+  (e: "photo-reset"): void;
   (e: "close"): void;
 }>();
 
@@ -146,6 +153,31 @@ function onField(key: keyof Person, event: Event): void {
 function onCheck(key: keyof Person, event: Event): void {
   const el = event.target as HTMLInputElement;
   set(key, (el.checked ? true : undefined) as Person[typeof key]);
+}
+
+/** Миниатюра в панели: ссылка из текста или уже уменьшенный снимок из документа. */
+const photoSrc = computed(() => (draft.value ? photoHref(props.doc, draft.value) : null));
+const photoInitials = computed(() => (draft.value ? initials(draft.value.name) : ""));
+const hasPhoto = computed(() => Boolean(draft.value?.photo || draft.value?.photoUrl));
+
+const fileInput = ref<HTMLInputElement | null>(null);
+
+function pickPhoto(): void {
+  fileInput.value?.click();
+}
+
+function onPhotoFile(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (file) emit("photo-upload", file);
+  // Один и тот же файл можно выбрать повторно — поле чистим.
+  input.value = "";
+}
+
+/** Аватар включён по умолчанию: `avatar=false` — единственное «выключено». */
+function onAvatarCheck(event: Event): void {
+  const on = (event.target as HTMLInputElement).checked;
+  set("avatar", on ? undefined : false);
 }
 
 function askDelete(): void {
@@ -334,6 +366,44 @@ defineExpose({ focusId });
       </section>
 
       <section>
+        <h3>Фото</h3>
+
+        <div class="photo-row">
+          <div class="photo-thumb" :class="{ empty: !photoSrc }">
+            <img v-if="photoSrc" :src="photoSrc" alt="" />
+            <span v-else>{{ photoInitials }}</span>
+          </div>
+          <div class="photo-actions">
+            <button type="button" class="mini" @click="pickPhoto">Загрузить фото…</button>
+            <button type="button" class="mini" :disabled="!hasPhoto" @click="emit('photo-reset')">
+              Сбросить
+            </button>
+            <small class="hint">JPG, PNG или WebP до 8 МБ — уменьшу до 160 px</small>
+            <small v-if="photoError" class="warn">{{ photoError }}</small>
+          </div>
+        </div>
+        <input
+          ref="fileInput"
+          class="file-hidden"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          @change="onPhotoFile"
+        />
+
+        <label class="check">
+          <input type="checkbox" :checked="draft.avatar !== false" @change="onAvatarCheck" />
+          <span>Показывать аватар</span>
+        </label>
+
+        <label class="f" :class="{ bad: issues.errors.photoUrl }">
+          <span>Фото (ссылка)</span>
+          <input :value="draft.photoUrl ?? ''" placeholder="https://…" @input="onField('photoUrl', $event)" />
+          <small v-if="issues.errors.photoUrl">{{ issues.errors.photoUrl }}</small>
+          <small v-else-if="draft.photo" class="hint">Загруженный файл: {{ draft.photo.assetId }}</small>
+        </label>
+      </section>
+
+      <section>
         <h3>Оформление</h3>
 
         <label class="f" :class="{ bad: issues.errors.color }">
@@ -349,12 +419,6 @@ defineExpose({ focusId });
           <small v-if="issues.errors.color">{{ issues.errors.color }}</small>
         </label>
 
-        <label class="f" :class="{ bad: issues.errors.photoUrl }">
-          <span>Фото (ссылка)</span>
-          <input :value="draft.photoUrl ?? ''" placeholder="https://…" @input="onField('photoUrl', $event)" />
-          <small v-if="issues.errors.photoUrl">{{ issues.errors.photoUrl }}</small>
-          <small v-else-if="draft.photo" class="warn">Загруженный файл: {{ draft.photo.assetId }}</small>
-        </label>
 
         <label class="f">
           <span>Заметки</span>
@@ -650,6 +714,54 @@ small {
 small.warn {
   color: var(--ui-warn);
 }
+.photo-row {
+  display: flex;
+  gap: var(--ui-s2);
+  align-items: flex-start;
+}
+.photo-thumb {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-border-strong);
+  background: var(--ui-surface-2);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font: 600 14px var(--ui-font);
+  color: var(--ui-ink-3);
+}
+.photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.photo-actions small {
+  font-size: var(--ui-text-xs);
+}
+.file-hidden {
+  display: none;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-ink-2);
+}
+.check input {
+  width: auto;
+  margin: 0;
+}
 .grid2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -917,7 +1029,55 @@ footer > * {
     border-radius: 50%;
     background: var(--ui-surface-2);
   }
-  .grid2 {
+  .photo-row {
+  display: flex;
+  gap: var(--ui-s2);
+  align-items: flex-start;
+}
+.photo-thumb {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-border-strong);
+  background: var(--ui-surface-2);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font: 600 14px var(--ui-font);
+  color: var(--ui-ink-3);
+}
+.photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.photo-actions small {
+  font-size: var(--ui-text-xs);
+}
+.file-hidden {
+  display: none;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-ink-2);
+}
+.check input {
+  width: auto;
+  margin: 0;
+}
+.grid2 {
     gap: var(--ui-s2);
   }
   .link {

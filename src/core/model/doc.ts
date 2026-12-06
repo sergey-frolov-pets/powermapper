@@ -20,6 +20,8 @@ export const personSchema = z
     notes: z.string().optional(),
     fields: z.record(z.string()).optional(),
     photoUrl: z.string().optional(),
+    /** Аватар на карточке: false — показывать только текст (avatar=off). */
+    avatar: z.boolean().optional(),
     photo: z
       .object({ assetId: z.string().min(1), mode: z.enum(["photo", "silhouette"]) })
       .optional(),
@@ -92,7 +94,15 @@ export const docSchema = z
       .default({}),
     presentation: z.unknown().optional(),
     assets: z
-      .record(z.object({ kind: z.literal("photo"), width: z.number(), height: z.number() }))
+      .record(
+        z.object({
+          kind: z.literal("photo"),
+          width: z.number(),
+          height: z.number(),
+          /** Уменьшенный снимок для рендера и экспорта: SVG и .mmd не читают IndexedDB. */
+          dataUrl: z.string().optional(),
+        }),
+      )
       .default({}),
   })
   .passthrough();

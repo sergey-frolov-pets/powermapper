@@ -117,23 +117,20 @@ describe("трассировка связей", () => {
 
   it("ломаная обходит карточку, стоящую на прямой между концами", () => {
     const doc = loadDoc(FILES[0]);
-    const base = computeLayout(doc);
-    const ceo = base.cards.find((c) => c.id === "ceo")!;
-    const cfo = base.cards.find((c) => c.id === "cfo")!;
+    // Полная карточка выше зазора между рядами, поэтому концы и препятствие
+    // расставляем закреплёнными позициями — так на линии точно есть преграда.
     const withBlock = {
       ...doc,
       people: [...doc.people, { id: "mid", name: "Между" }],
       positions: {
         ...doc.positions,
-        mid: {
-          x: ceo.x + ceo.width / 2 - 92,
-          y: ceo.y + ceo.height + 10,
-          pinned: true,
-        },
+        ceo: { x: 0, y: 0, pinned: true },
+        cfo: { x: 0, y: 420, pinned: true },
+        mid: { x: 40, y: 160, pinned: true },
       },
     };
     const res = computeLayout(withBlock);
-    const link = res.links.find((l) => l.relation.from === "ceo" && l.relation.to === cfo.id)!;
+    const link = res.links.find((l) => l.relation.from === "ceo" && l.relation.to === "cfo")!;
     expect(link.shape).toBe("elbow");
     expect(link.points.length).toBeGreaterThan(2);
     expect(badSegments(link, res)).toEqual([]);

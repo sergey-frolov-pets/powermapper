@@ -134,6 +134,7 @@ function toPerson(p: PowerPerson): Person {
   if (p.gender) person.gender = p.gender;
   if (p.team) person.team = p.team;
   if (p.photo) person.photoUrl = p.photo;
+  if (p.hideAvatar) person.avatar = false;
   return person;
 }
 
