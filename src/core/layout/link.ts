@@ -36,7 +36,12 @@ export interface Port {
 }
 
 const EPS = 0.5;
-const SIDE_MARGIN = 12;
+/** Минимальный отступ якоря от угла карточки — иначе стрелки слипаются в угол. */
+const CORNER_INSET_MIN = 24;
+/** Доля стороны, которую оставляем свободной у каждого угла. */
+const CORNER_INSET_RATIO = 0.22;
+/** Подтягивание к середине стороны: диагональные цели не прижимают к inset-краю. */
+const CENTER_BIAS = 0.35;
 
 const SIDES = ["top", "right", "bottom", "left"] as const;
 type Side = (typeof SIDES)[number];
@@ -50,44 +55,75 @@ const round = (n: number): number => Math.round(n * 10) / 10;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-/** Пересечение кромки карточки с лучом из центра в сторону target. */
+/** Отступ от углов по горизонтали/вертикали — не меньше 24 px и не больше ⅓ стороны. */
+export function cornerInset(size: number): number {
+  if (size <= 0) return 0;
+  return Math.min(Math.max(CORNER_INSET_MIN, size * CORNER_INSET_RATIO), size / 3);
+}
+
+/**
+ * Пересечение кромки с лучом из центра к цели.
+ * Никогда не садится на угол: при почти диагональном луче выбираем доминирующую
+ * сторону и ставим порт с отступом (как `portOn`).
+ */
 export function borderPoint(box: Box, toward: Pt): Pt {
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
   const dx = toward.x - cx;
   const dy = toward.y - cy;
   if (dx === 0 && dy === 0) return { x: cx, y: cy };
-  const scale = Math.min(
-    Math.abs(dx) < 1e-6 ? Infinity : box.width / 2 / Math.abs(dx),
-    Math.abs(dy) < 1e-6 ? Infinity : box.height / 2 / Math.abs(dy),
-  );
-  return { x: cx + dx * scale, y: cy + dy * scale };
+
+  const hx = Math.abs(dx) < 1e-6 ? Number.POSITIVE_INFINITY : box.width / 2 / Math.abs(dx);
+  const hy = Math.abs(dy) < 1e-6 ? Number.POSITIVE_INFINITY : box.height / 2 / Math.abs(dy);
+  const near = Math.min(hx, hy) / Math.max(hx, hy);
+  let side: Side;
+  if (near > 0.85) {
+    // Почти угол: берём сторону по доминирующей оси, не точку угла.
+    side =
+      Math.abs(dx) * box.height >= Math.abs(dy) * box.width
+        ? dx >= 0
+          ? "right"
+          : "left"
+        : dy >= 0
+          ? "bottom"
+          : "top";
+  } else if (hx < hy) {
+    side = dx >= 0 ? "right" : "left";
+  } else {
+    side = dy >= 0 ? "bottom" : "top";
+  }
+  return portOn(box, side, toward).point;
 }
 
 function portOn(box: Box, side: Side, toward: Pt): Port {
-  const mx = Math.min(SIDE_MARGIN, box.width / 4);
-  const my = Math.min(SIDE_MARGIN, box.height / 4);
+  const mx = cornerInset(box.width);
+  const my = cornerInset(box.height);
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const mix = (raw: number, mid: number): number => raw * (1 - CENTER_BIAS) + mid * CENTER_BIAS;
   switch (side) {
-    case "top":
+    case "top": {
+      const raw = clamp(toward.x, box.x + mx, box.x + box.width - mx);
+      return { point: { x: mix(raw, cx), y: box.y }, normal: { x: 0, y: -1 } };
+    }
+    case "bottom": {
+      const raw = clamp(toward.x, box.x + mx, box.x + box.width - mx);
       return {
-        point: { x: clamp(toward.x, box.x + mx, box.x + box.width - mx), y: box.y },
-        normal: { x: 0, y: -1 },
-      };
-    case "bottom":
-      return {
-        point: { x: clamp(toward.x, box.x + mx, box.x + box.width - mx), y: box.y + box.height },
+        point: { x: mix(raw, cx), y: box.y + box.height },
         normal: { x: 0, y: 1 },
       };
-    case "left":
+    }
+    case "left": {
+      const raw = clamp(toward.y, box.y + my, box.y + box.height - my);
+      return { point: { x: box.x, y: mix(raw, cy) }, normal: { x: -1, y: 0 } };
+    }
+    default: {
+      const raw = clamp(toward.y, box.y + my, box.y + box.height - my);
       return {
-        point: { x: box.x, y: clamp(toward.y, box.y + my, box.y + box.height - my) },
-        normal: { x: -1, y: 0 },
-      };
-    default:
-      return {
-        point: { x: box.x + box.width, y: clamp(toward.y, box.y + my, box.y + box.height - my) },
+        point: { x: box.x + box.width, y: mix(raw, cy) },
         normal: { x: 1, y: 0 },
       };
+    }
   }
 }
 
@@ -175,7 +211,7 @@ function join(...parts: readonly (readonly Pt[])[]): Pt[] {
       out.push({ x: p.x, y: p.y });
     }
   }
-  // убираем коллинеарные точки: их не должно быть после A*, но кромка может дать
+  // Коллинеарные — только если средняя строго между концами (разворот via не трогаем).
   let changed = true;
   while (changed && out.length > 2) {
     changed = false;
@@ -185,11 +221,14 @@ function join(...parts: readonly (readonly Pt[])[]): Pt[] {
       const c = out[i + 1];
       const sameX = Math.abs(a.x - b.x) < EPS && Math.abs(b.x - c.x) < EPS;
       const sameY = Math.abs(a.y - b.y) < EPS && Math.abs(b.y - c.y) < EPS;
-      if (sameX || sameY) {
-        out.splice(i, 1);
-        changed = true;
-        break;
-      }
+      if (!sameX && !sameY) continue;
+      const between = sameX
+        ? b.y > Math.min(a.y, c.y) + EPS && b.y < Math.max(a.y, c.y) - EPS
+        : b.x > Math.min(a.x, c.x) + EPS && b.x < Math.max(a.x, c.x) - EPS;
+      if (!between) continue;
+      out.splice(i, 1);
+      changed = true;
+      break;
     }
   }
   return out;

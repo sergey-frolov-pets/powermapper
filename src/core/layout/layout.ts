@@ -252,20 +252,14 @@ function curveLaneIndex(
 
 /** Развести порты и параллельные полки, обновить SVG-пути. */
 function beautifyLinks(links: LinkPath[], cards: PlacedCard[]): void {
-  if (links.length < 2) {
-    for (const link of links) {
-      if (link.shape === "elbow") {
-        refreshRouteDrawing(link, roundedPath);
-      }
-    }
-    return;
-  }
+  if (links.length === 0) return;
   const routes: LaneRoute[] = links.map((link) => ({
     points: link.points,
     shape: link.shape,
     kind: link.relation.kind,
     fromId: link.relation.from,
     toId: link.relation.to,
+    via: link.relation.via,
   }));
   separateLinkLanes(
     routes,

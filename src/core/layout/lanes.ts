@@ -4,7 +4,7 @@
  * сохраняется — это язык оргсхемы; сдвигаем чужие полки и влияния.
  */
 
-import { geometryPath, splinePath, type LinkShape } from "./link";
+import { cornerInset, geometryPath, splinePath, type LinkShape } from "./link";
 import type { Pt } from "./ortho";
 
 export interface LaneCard {
@@ -21,6 +21,8 @@ export interface LaneRoute {
   kind: string;
   fromId: string;
   toId: string;
+  /** Ручные изгибы: полки через них не сдвигаем. */
+  via?: readonly Pt[];
 }
 
 const EPS = 0.6;
@@ -28,6 +30,8 @@ const CONTACT_GAP = 14;
 const LANE_GAP = 10;
 const SHELF_BORDER = 10;
 const MIN_SPAN = 8;
+/** Если якорь ближе к углу — считаем его «угловым» и отодвигаем. */
+const CORNER_NEAR = 18;
 
 function rangesOverlap(a0: number, a1: number, b0: number, b1: number, pad = 2): boolean {
   return a1 > b0 + pad && a0 < b1 - pad;
@@ -45,14 +49,29 @@ function isOrthogonal(points: readonly Pt[]): boolean {
 
 type Side = "top" | "bottom" | "left" | "right";
 
-function sideOf(card: LaneCard, p: Pt): Side | null {
+/**
+ * Сторона кромки для точки. У угла смотрим на направление соседнего сегмента,
+ * чтобы не приписать «верх» точке, которая пришла слева.
+ */
+function sideOf(card: LaneCard, p: Pt, toward?: Pt): Side | null {
   const onX = p.x >= card.x - EPS && p.x <= card.x + card.width + EPS;
   const onY = p.y >= card.y - EPS && p.y <= card.y + card.height + EPS;
-  if (onX && Math.abs(p.y - card.y) < 1.2) return "top";
-  if (onX && Math.abs(p.y - (card.y + card.height)) < 1.2) return "bottom";
-  if (onY && Math.abs(p.x - card.x) < 1.2) return "left";
-  if (onY && Math.abs(p.x - (card.x + card.width)) < 1.2) return "right";
-  return null;
+  const top = onX && Math.abs(p.y - card.y) < 1.2;
+  const bottom = onX && Math.abs(p.y - (card.y + card.height)) < 1.2;
+  const left = onY && Math.abs(p.x - card.x) < 1.2;
+  const right = onY && Math.abs(p.x - (card.x + card.width)) < 1.2;
+  const hits = [
+    top ? ("top" as const) : null,
+    bottom ? ("bottom" as const) : null,
+    left ? ("left" as const) : null,
+    right ? ("right" as const) : null,
+  ].filter((s): s is Side => s !== null);
+  if (hits.length === 0) return null;
+  if (hits.length === 1 || !toward) return hits[0];
+  const dx = toward.x - p.x;
+  const dy = toward.y - p.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? (right ? "right" : hits[0]) : left ? "left" : hits[0];
+  return dy >= 0 ? (bottom ? "bottom" : hits[0]) : top ? "top" : hits[0];
 }
 
 interface EndRef {
@@ -62,24 +81,68 @@ interface EndRef {
   side: Side;
 }
 
-/**
- * Точки входа на одной грани карточки разносим по кромке —
- * иначе стрелки сливаются в одну.
- */
-export function spreadContacts(routes: readonly LaneRoute[], cards: readonly LaneCard[]): void {
+function collectEnds(routes: readonly LaneRoute[], cards: readonly LaneCard[]): EndRef[] {
   const ends: EndRef[] = [];
   for (const route of routes) {
     if (route.points.length < 2) continue;
     for (const index of [0, route.points.length - 1]) {
       const p = route.points[index];
+      const neighbor = index === 0 ? route.points[1] : route.points[route.points.length - 2];
       for (const card of cards) {
-        const side = sideOf(card, p);
+        const side = sideOf(card, p, neighbor);
         if (!side) continue;
         ends.push({ route, index, card, side });
         break;
       }
     }
   }
+  return ends;
+}
+
+function writePort(end: EndRef, next: number, horizontal: boolean): void {
+  const point = end.route.points[end.index];
+  const neighbour =
+    end.index === 0 ? end.route.points[1] : end.route.points[end.route.points.length - 2];
+  if (horizontal) {
+    if (neighbour && Math.abs(neighbour.x - point.x) < EPS) neighbour.x = next;
+    point.x = next;
+  } else {
+    if (neighbour && Math.abs(neighbour.y - point.y) < EPS) neighbour.y = next;
+    point.y = next;
+  }
+}
+
+/**
+ * Даже одиночный якорь не должен сидеть в углу: отодвигаем внутрь стороны.
+ */
+export function nudgeOffCorners(routes: readonly LaneRoute[], cards: readonly LaneCard[]): void {
+  for (const end of collectEnds(routes, cards)) {
+    const card = end.card;
+    const horizontal = end.side === "top" || end.side === "bottom";
+    const inset = cornerInset(horizontal ? card.width : card.height);
+    const lo = (horizontal ? card.x : card.y) + inset;
+    const hi = (horizontal ? card.x + card.width : card.y + card.height) - inset;
+    if (hi <= lo) continue;
+    const point = end.route.points[end.index];
+    const value = horizontal ? point.x : point.y;
+    const nearLo = Math.abs(value - (horizontal ? card.x : card.y)) < CORNER_NEAR;
+    const nearHi =
+      Math.abs(value - (horizontal ? card.x + card.width : card.y + card.height)) < CORNER_NEAR;
+    if (!nearLo && !nearHi && value >= lo && value <= hi) continue;
+    writePort(end, clamp(value, lo, hi), horizontal);
+  }
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+/**
+ * Точки входа на одной грани карточки разносим по кромке —
+ * иначе стрелки сливаются в одну.
+ */
+export function spreadContacts(routes: readonly LaneRoute[], cards: readonly LaneCard[]): void {
+  const ends = collectEnds(routes, cards);
   const groups = new Map<string, EndRef[]>();
   for (const end of ends) {
     const key = `${end.card.id}|${end.side}`;
@@ -91,9 +154,10 @@ export function spreadContacts(routes: readonly LaneRoute[], cards: readonly Lan
     if (group.length < 2) continue;
     const card = group[0].card;
     const horizontal = group[0].side === "top" || group[0].side === "bottom";
-    const inset = Math.min(12, Math.max(4, (horizontal ? card.width : card.height) * 0.16));
+    const inset = cornerInset(horizontal ? card.width : card.height);
     const lo = (horizontal ? card.x : card.y) + inset;
     const hi = (horizontal ? card.x + card.width : card.y + card.height) - inset;
+    if (hi <= lo) continue;
     const sorted = [...group].sort((a, b) => {
       const pa = a.route.points[a.index];
       const pb = b.route.points[b.index];
@@ -108,17 +172,7 @@ export function spreadContacts(routes: readonly LaneRoute[], cards: readonly Lan
       }, 0) / sorted.length;
     let cursor = Math.min(hi - span, Math.max(lo, average - span / 2));
     for (const end of sorted) {
-      const point = end.route.points[end.index];
-      const next = Math.min(hi, Math.max(lo, cursor));
-      const neighbour =
-        end.index === 0 ? end.route.points[1] : end.route.points[end.route.points.length - 2];
-      if (horizontal) {
-        if (neighbour && Math.abs(neighbour.x - point.x) < EPS) neighbour.x = next;
-        point.x = next;
-      } else {
-        if (neighbour && Math.abs(neighbour.y - point.y) < EPS) neighbour.y = next;
-        point.y = next;
-      }
+      writePort(end, Math.min(hi, Math.max(lo, cursor)), horizontal);
       cursor += step;
     }
   }
@@ -174,15 +228,42 @@ export function separateHorizontals(routes: readonly LaneRoute[], cards: readonl
   const shelves = collectShelves(routes);
   if (shelves.length === 0) return;
 
+  const taken: { y: number; x0: number; x1: number }[] = [];
+
+  // Полки с ручным via: y фиксируем, иначе изгиб «уедет» с опорной точки.
+  for (const shelf of shelves) {
+    const vias = shelf.route.via ?? [];
+    if (vias.length === 0) continue;
+    const a = shelf.route.points[shelf.index];
+    const b = shelf.route.points[shelf.index + 1];
+    const x0 = Math.min(a.x, b.x);
+    const x1 = Math.max(a.x, b.x);
+    const hit = vias.some((v) => {
+      if (Math.abs(v.y - a.y) < 1.5 && v.x >= x0 - 1 && v.x <= x1 + 1) return true;
+      return (
+        (Math.abs(v.x - a.x) < 1 && Math.abs(v.y - a.y) < 1) ||
+        (Math.abs(v.x - b.x) < 1 && Math.abs(v.y - b.y) < 1)
+      );
+    });
+    if (!hit) continue;
+    // Вернуть полку на y ближайшего via, если A* чуть сдвинул.
+    const viaY = vias.find((v) => Math.abs(v.x - a.x) < 1 || Math.abs(v.x - b.x) < 1 || (v.x >= x0 - 1 && v.x <= x1 + 1))?.y;
+    if (viaY !== undefined && Math.abs(viaY - a.y) < 80) {
+      a.y = viaY;
+      b.y = viaY;
+    }
+    shelf.locked = true;
+    taken.push({ y: a.y, x0, x1 });
+  }
+
   // Общая шина: все горизонтали reports от одного fromId → одна y.
   const byParent = new Map<string, Shelf[]>();
   for (const shelf of shelves) {
-    if (shelf.route.kind !== "reports") continue;
+    if (shelf.locked || shelf.route.kind !== "reports") continue;
     const list = byParent.get(shelf.route.fromId) ?? [];
     list.push(shelf);
     byParent.set(shelf.route.fromId, list);
   }
-  const taken: { y: number; x0: number; x1: number }[] = [];
   for (const group of byParent.values()) {
     const ys = group.map((s) => s.route.points[s.index].y);
     const mid = ys.slice().sort((a, b) => a - b)[Math.floor(ys.length / 2)];
@@ -359,11 +440,14 @@ export function compressLane(points: Pt[]): Pt[] {
       const c = out[i + 1];
       const sameX = Math.abs(a.x - b.x) < EPS && Math.abs(b.x - c.x) < EPS;
       const sameY = Math.abs(a.y - b.y) < EPS && Math.abs(b.y - c.y) < EPS;
-      if (sameX || sameY) {
-        out.splice(i, 1);
-        changed = true;
-        break;
-      }
+      if (!sameX && !sameY) continue;
+      const between = sameX
+        ? b.y > Math.min(a.y, c.y) + EPS && b.y < Math.max(a.y, c.y) - EPS
+        : b.x > Math.min(a.x, c.x) + EPS && b.x < Math.max(a.x, c.x) - EPS;
+      if (!between) continue;
+      out.splice(i, 1);
+      changed = true;
+      break;
     }
   }
   return out;
@@ -374,10 +458,15 @@ export function compressLane(points: Pt[]): Pt[] {
  * Мутирует `points` у маршрутов; вызывающий обновляет SVG-путь.
  */
 export function separateLinkLanes(routes: LaneRoute[], cards: readonly LaneCard[]): void {
-  if (routes.length < 2) return;
-  spreadContacts(routes, cards);
-  separateHorizontals(routes, cards);
-  separateVerticals(routes, cards);
+  if (routes.length === 0) return;
+  // Сначала отодвигаем от углов (в том числе одиночные), потом разводим соседей.
+  nudgeOffCorners(routes, cards);
+  if (routes.length >= 2) {
+    spreadContacts(routes, cards);
+    separateHorizontals(routes, cards);
+    separateVerticals(routes, cards);
+    nudgeOffCorners(routes, cards);
+  }
   for (const route of routes) {
     if (!isOrthogonal(route.points)) continue;
     const next = compressLane(route.points);

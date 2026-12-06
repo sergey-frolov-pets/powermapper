@@ -168,7 +168,8 @@ function compress(points: Pt[]): Pt[] {
     if (last && Math.abs(last.x - p.x) < EPS && Math.abs(last.y - p.y) < EPS) continue;
     out.push({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 });
   }
-  // схлопываем коллинеарные: три точки на одной прямой — средняя лишняя
+  // Схлопываем коллинеарные, но не точку разворота (via): B лишняя, только если
+  // лежит строго между A и C на одной оси.
   let changed = true;
   while (changed && out.length > 2) {
     changed = false;
@@ -178,11 +179,14 @@ function compress(points: Pt[]): Pt[] {
       const c = out[i + 1];
       const sameX = Math.abs(a.x - b.x) < EPS && Math.abs(b.x - c.x) < EPS;
       const sameY = Math.abs(a.y - b.y) < EPS && Math.abs(b.y - c.y) < EPS;
-      if (sameX || sameY) {
-        out.splice(i, 1);
-        changed = true;
-        break;
-      }
+      if (!sameX && !sameY) continue;
+      const between = sameX
+        ? b.y > Math.min(a.y, c.y) + EPS && b.y < Math.max(a.y, c.y) - EPS
+        : b.x > Math.min(a.x, c.x) + EPS && b.x < Math.max(a.x, c.x) - EPS;
+      if (!between) continue;
+      out.splice(i, 1);
+      changed = true;
+      break;
     }
   }
   return out;
