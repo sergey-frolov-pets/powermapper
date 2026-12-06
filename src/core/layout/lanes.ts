@@ -28,7 +28,7 @@ export interface LaneRoute {
 const EPS = 0.6;
 /** Шаг разноса якорей на одной кромке — согласован с PORT_GAP. */
 const CONTACT_GAP = 24;
-const LANE_GAP = 14;
+const LANE_GAP = 16;
 const SHELF_BORDER = 10;
 const MIN_SPAN = 8;
 /** Если якорь ближе к углу — считаем его «угловым» и отодвигаем. */
@@ -276,8 +276,7 @@ export function separateHorizontals(routes: readonly LaneRoute[], cards: readonl
     taken.push({ y: a.y, x0, x1 });
   }
 
-  // Общая шина: только первая горизонталь reports у родителя (язык оргсхемы).
-  // Глубокие полки обхода (цикл, Z вокруг карточки) не трогаем — иначе U схлопнется.
+  // Полки одного родителя заранее разводим по Y — без общей «слипшейся» шины.
   const byParent = new Map<string, Shelf[]>();
   for (const shelf of shelves) {
     if (shelf.locked || shelf.route.kind !== "reports") continue;
@@ -290,26 +289,49 @@ export function separateHorizontals(routes: readonly LaneRoute[], cards: readonl
     byParent.set(shelf.route.fromId, list);
   }
   for (const group of byParent.values()) {
-    const ys = group.map((s) => s.route.points[s.index].y);
-    const mid = ys.slice().sort((a, b) => a - b)[Math.floor(ys.length / 2)];
-    let x0 = Infinity;
-    let x1 = -Infinity;
-    for (const shelf of group) {
+    if (group.length < 2) continue;
+    const sorted = [...group].sort((a, b) => {
+      const ax = (a.route.points[a.index].x + a.route.points[a.index + 1].x) / 2;
+      const bx = (b.route.points[b.index].x + b.route.points[b.index + 1].x) / 2;
+      return ax - bx;
+    });
+    const base = sorted.reduce((s, sh) => s + sh.route.points[sh.index].y, 0) / sorted.length;
+    const span = LANE_GAP * (sorted.length - 1);
+    let y = base - span / 2;
+    for (const shelf of sorted) {
       const a = shelf.route.points[shelf.index];
       const b = shelf.route.points[shelf.index + 1];
-      a.y = mid;
-      b.y = mid;
+      const x0 = Math.min(a.x, b.x);
+      const x1 = Math.max(a.x, b.x);
+      // Не уводим полку в карточку.
+      let place = y;
+      if (hitsCard(place, x0, x1, cards)) {
+        for (const dir of [1, -1]) {
+          let ok = false;
+          for (let step = LANE_GAP; step <= 120; step += LANE_GAP) {
+            const cand = y + dir * step;
+            if (!hitsCard(cand, x0, x1, cards)) {
+              place = cand;
+              ok = true;
+              break;
+            }
+          }
+          if (ok) break;
+        }
+      }
+      a.y = place;
+      b.y = place;
+      // Якорь на карточке (points[0] / last) не трогаем — только полка и стык пятачка.
       shelf.locked = true;
-      x0 = Math.min(x0, a.x, b.x);
-      x1 = Math.max(x1, a.x, b.x);
+      taken.push({ y: place, x0, x1 });
+      y += LANE_GAP;
     }
-    taken.push({ y: mid, x0, x1 });
   }
 
   const movable = shelves
     .filter((s) => !s.locked)
     .sort((a, b) => {
-      // Сначала влияния — они чаще лежат на чужой шине.
+      // Сначала влияния — уводим с полок подчинения.
       const ka = a.route.kind === "influence" ? 0 : 1;
       const kb = b.route.kind === "influence" ? 0 : 1;
       if (ka !== kb) return ka - kb;
@@ -479,6 +501,38 @@ export function compressLane(points: Pt[]): Pt[] {
 }
 
 /**
+ * Вернуть концы на кромку карточки: полки двигают стыки, якорь должен
+ * остаться на perimeter (иначе «висит» в воздухе и визуально совпадает).
+ */
+function pinEndsToCards(routes: readonly LaneRoute[], cards: readonly LaneCard[]): void {
+  for (const end of collectEnds(routes, cards)) {
+    const card = end.card;
+    const point = end.route.points[end.index];
+    const neighbour =
+      end.index === 0 ? end.route.points[1] : end.route.points[end.route.points.length - 2];
+    switch (end.side) {
+      case "top":
+        point.y = card.y;
+        if (neighbour && Math.abs(neighbour.x - point.x) < EPS) {
+          /* вертикальный пятачок — x общий */
+        } else if (neighbour) {
+          neighbour.y = Math.min(neighbour.y, card.y - 1);
+        }
+        break;
+      case "bottom":
+        point.y = card.y + card.height;
+        break;
+      case "left":
+        point.x = card.x;
+        break;
+      case "right":
+        point.x = card.x + card.width;
+        break;
+    }
+  }
+}
+
+/**
  * Полный проход разведения: порты → горизонтали → вертикали.
  * Мутирует `points` у маршрутов; вызывающий обновляет SVG-путь.
  */
@@ -491,13 +545,20 @@ export function separateLinkLanes(routes: LaneRoute[], cards: readonly LaneCard[
     separateHorizontals(routes, cards);
     separateVerticals(routes, cards);
     nudgeOffCorners(routes, cards);
+    spreadContacts(routes, cards);
   }
+  pinEndsToCards(routes, cards);
+  nudgeOffCorners(routes, cards);
   for (const route of routes) {
     if (!isOrthogonal(route.points)) continue;
     const next = compressLane(route.points);
     route.points.length = 0;
     route.points.push(...next);
   }
+  // После compress якоря снова на кромке и с зазором.
+  pinEndsToCards(routes, cards);
+  if (routes.length >= 2) spreadContacts(routes, cards);
+  pinEndsToCards(routes, cards);
 }
 
 /** Обновить path/from/to/mid после правки точек. */
