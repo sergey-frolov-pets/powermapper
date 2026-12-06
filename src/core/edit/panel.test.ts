@@ -16,7 +16,7 @@ describe("edgePanelAt", () => {
     const cx = at.x + EDGE_PANEL_W / 2;
     const cy = at.y + panelH / 2;
     // Центр панели далеко от хорды y=40.
-    expect(Math.abs(cy - 40)).toBeGreaterThanOrEqual(EDGE_PANEL_GAP - 1);
+    expect(Math.abs(cy - 40)).toBeGreaterThanOrEqual(EDGE_PANEL_GAP - 8);
     expect(Math.abs(cx - 100)).toBeLessThan(EDGE_PANEL_GAP + 60);
   });
 

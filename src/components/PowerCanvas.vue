@@ -5,6 +5,7 @@ import TeamFrameLabel from "./canvas/TeamFrameLabel.vue";
 import LinkEdge from "./canvas/LinkEdge.vue";
 import EdgeHits from "./canvas/EdgeHits.vue";
 import EdgeWaypoints from "./canvas/EdgeWaypoints.vue";
+import EdgeAnchors from "./canvas/EdgeAnchors.vue";
 import CanvasLegend from "./canvas/CanvasLegend.vue";
 import MiniMap from "./canvas/MiniMap.vue";
 import CommsTable from "./canvas/CommsTable.vue";
@@ -65,12 +66,12 @@ const emit = defineEmits<{
 
 const {
   host, svg, size, pan, locked, toggleLock, scoreLegend, legendAt, selectedCards, selectedEdges, selectedTeams,
-  waypointEdges, linkEdges, comms, commsAt, marqueeRect, orderedFrames, orderedCards,
+  waypointEdges, anchorEdges, linkEdges, comms, commsAt, marqueeRect, orderedFrames, orderedCards,
   linking, linkTarget, spaceDown, dragging, panelPos, fit, applyCamera, getCamera, setPresentationLock,
   isDragging, gestureActive, pointerWorld, overlayDragOffset,
   onWheel, onMiniNavigate, onContextMenu, onCanvasTouchDown, onBackgroundDown, onLinkStart,
   onCardDown, onLegendDown, onCommsDown, onEdgeDown, onFrameDown, onLabelGrab, onWaypointGrab,
-  onWaypointRemove, onPointerMove, onPointerUp, onPointerCancel,
+  onWaypointRemove, onAnchorGrab, onPointerMove, onPointerUp, onPointerCancel,
 } = usePowerCanvas(props, emit);
 
 defineExpose({
@@ -161,7 +162,13 @@ defineExpose({
           :edges="labelMoveEdge ? linkEdges.filter((e) => e.id !== labelMoveEdge) : linkEdges"
           @press="onEdgeDown"
         />
+        <EdgeAnchors
+          v-if="!locked && !gestureActive && anchorEdges.length"
+          :edges="anchorEdges"
+          @grab="onAnchorGrab"
+        />
         <EdgeWaypoints
+          v-if="!gestureActive"
           :edges="waypointEdges"
           :picked="picked ?? null"
           @grab="onWaypointGrab"

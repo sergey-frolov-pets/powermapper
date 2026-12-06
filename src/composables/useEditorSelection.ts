@@ -53,7 +53,15 @@ export function useEditorSelection(options: {
   }
 
   function onPick(target: Target | null, additive: boolean): void {
-    pickedWaypoint.value = null;
+    // Снимаем узел, только если ушли с этой связи (иначе tap по via сбрасывал pick).
+    if (
+      !target ||
+      target.kind !== "edge" ||
+      !pickedWaypoint.value ||
+      pickedWaypoint.value.edge !== target.id
+    ) {
+      pickedWaypoint.value = null;
+    }
     const d = options.doc.value;
     if (!d || !additive || !target) {
       selection.value = setSingle(target);
@@ -76,7 +84,7 @@ export function useEditorSelection(options: {
   function onWaypointPick(edge: string, index: number): void {
     selection.value = setSingle({ kind: "edge", id: edge });
     pickedWaypoint.value = { edge, index };
-    panelOpen.value = true;
+    // Инспектор только по кнопке «Свойства» на ActionPanel — не открываем сами.
   }
 
   function onMarquee(found: Selection, additive: boolean): void {
@@ -114,13 +122,13 @@ export function useEditorSelection(options: {
   }
 
   function closeInspector(): void {
+    // Только закрыть свойства; снять выделение — тапом вне объекта.
     panelOpen.value = false;
-    clearSelection();
   }
 
-  watch([selection, () => options.coarsePointer.value], () => {
+  watch(selection, () => {
     if (isSelectionEmpty(selection.value)) panelOpen.value = false;
-    else if (!options.coarsePointer.value) panelOpen.value = true;
+    // Не открываем инспектор сами: кнопка «Свойства» на панели действий.
   });
 
   const inspectorPeople = computed(() => {

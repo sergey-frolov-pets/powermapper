@@ -47,7 +47,7 @@ const layout = computed(() =>
 const editor = useEditorSelection({ doc, layout, coarsePointer, say });
 const {
   selection, pickedWaypoint, panelOpen, inspectorPeople, inspectorRelation, inspectorWaypoint,
-  inspectorAt, clearSelection, onPick, onMarquee, onWaypointPick, inspectTarget,
+  inspectorAt, clearSelection, onPick, onMarquee, onWaypointPick,
   openInspector, openInspectorFor, closeInspector, setSelection,
 } = editor;
 
@@ -348,8 +348,8 @@ function setGroupFile(el: HTMLInputElement | null): void {
 
     <AppStage
       ref="stageRef" :doc="doc" :layout="layout" :card-view="cardView" :mono="theme === 'mono'"
-      :selection="selection" :panel="panel" :label-move-edge="labelMoveEdge" :notice="notice" :coarse-pointer="coarsePointer"
-      :inspect-target="inspectTarget" :panel-open="panelOpen" :inspector-people="inspectorPeople"
+      :selection="selection" :panel="panel" :label-move-edge="labelMoveEdge" :notice="notice"
+      :panel-open="panelOpen" :inspector-people="inspectorPeople"
       :inspector-relation="inspectorRelation" :inspector-at="inspectorAt" :inspector-waypoint="inspectorWaypoint"
       :photo-error="photoError" :pending-delete="pendingDelete"
       :present-open="present.open.value || present.panelOpen.value" :present-session="present.session"
@@ -357,8 +357,8 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @expand-team="expandTeam" @pick="onCanvasPick" @inspect="onCanvasInspect" @marquee="onMarquee"
       @context="onContext" @link="(from, to) => addLink(from, to, 'influence')" @route="onRoute"
       @label-move="finishLabelMove"
-      @waypoint="onWaypointPick" @waypoint-remove="onWaypointDelete" @open-inspector="openInspector"
-      @clear-selection="clearSelection" @do-delete="doDelete" @cancel-delete="pendingDelete = null"
+      @waypoint="onWaypointPick" @waypoint-remove="onWaypointDelete"
+      @do-delete="doDelete" @cancel-delete="pendingDelete = null"
       @start-sample="startSample" @open-import="importOpen = true" @patch="patchPerson" @patch-many="patchMany"
       @relation-patch="patchRelation"
       @waypoint-remove-in-panel="(i) => inspectorRelation && onWaypointDelete(inspectorRelation.id, i)"

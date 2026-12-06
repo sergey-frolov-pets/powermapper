@@ -151,10 +151,14 @@ export function useContextActions(deps: ContextActionsDeps) {
       if (hasLabel) {
         actions.push({ id: "edge-move-label", title: "Передвинуть подпись", icon: "text-move" });
       }
-      actions.push({ id: "edge-delete", title: "Удалить связь", icon: "trash", danger: true });
+      actions.push(
+        { id: "props", title: "Свойства связи", icon: "props" },
+        { id: "edge-delete", title: "Удалить связь", icon: "trash", danger: true },
+      );
       return {
         at: edgePanelAt(link, l.cards, actions.length),
         actions,
+        place: "topLeft",
       };
     }
 
