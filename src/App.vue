@@ -7,6 +7,7 @@ import { useDocumentSession } from "@/composables/useDocumentSession";
 import { useEditorChrome } from "@/composables/useEditorChrome";
 import { useEditorSelection } from "@/composables/useEditorSelection";
 import { useContextActions } from "@/composables/useContextActions";
+import { usePwaInstall } from "@/composables/usePwaInstall";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout } from "@/core/layout";
@@ -26,6 +27,8 @@ const session = useDocumentSession();
 const { doc, docs, saveState, canUndo, canRedo, undoLabel, redoLabel, applyDoc, replaceDoc, openDoc } = session;
 const chrome = useEditorChrome();
 const { theme, themeTokens, cardView, drawerOpen, coarsePointer, notice, say, onSidebarAct } = chrome;
+const pwa = usePwaInstall();
+const { showInstall, iosTipOpen, install: installPwa, dismissIosTip } = pwa;
 
 const stageRef = ref<InstanceType<typeof AppStage> | null>(null);
 const layout = computed(() =>
@@ -197,10 +200,12 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :can-undo="canUndo" :can-redo="canRedo" :undo-label="undoLabel" :redo-label="redoLabel"
       :undo-title="undoTitle" :redo-title="redoTitle" :pinned-now="pinnedNow" :shortcuts="shortcuts.list()"
       :app-version="appVersion" :app-version-title="appVersionTitle"
+      :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
       @toggle-import="toggleImport" @download-svg="downloadSvg" @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
       @strip-update="onStripUpdate" @relayout="relayoutAll" @open-doc="openSavedDoc"
+      @install-pwa="installPwa" @dismiss-ios-tip="dismissIosTip"
     />
 
     <AppStage

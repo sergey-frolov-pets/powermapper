@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("открыть пример → выделить карточку", async ({ page }) => {
   await page.goto("/");
-  const open = page.getByRole("button", { name: "Открыть пример" });
+  const open = page.getByTestId("open-sample").last();
   await expect(open).toBeVisible();
   await open.click();
 
