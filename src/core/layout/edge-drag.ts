@@ -33,10 +33,6 @@ function centerOf(box: Box): Pt {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, v));
-}
-
 export { evenEdgeSlots, edgeUsableRange } from "./ports";
 
 function outwardNormal(side: Side): Pt {
