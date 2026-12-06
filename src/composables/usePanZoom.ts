@@ -85,6 +85,15 @@ export function usePanZoom(initial: PanZoomState = { scale: 1, tx: 24, ty: 24 })
     ty.value = 24;
   }
 
+  /** Прямая установка камеры (презентация): без клипа MIN/MAX зума редактора. */
+  function setCamera(nextTx: number, nextTy: number, nextScale: number): void {
+    if (!Number.isFinite(nextTx) || !Number.isFinite(nextTy) || !Number.isFinite(nextScale)) return;
+    if (nextScale <= 0) return;
+    tx.value = nextTx;
+    ty.value = nextTy;
+    scale.value = nextScale;
+  }
+
   return {
     scale,
     tx,
@@ -98,5 +107,6 @@ export function usePanZoom(initial: PanZoomState = { scale: 1, tx: 24, ty: 24 })
     endPan,
     fit,
     reset,
+    setCamera,
   };
 }

@@ -50,13 +50,23 @@ const emit = defineEmits<{
 const {
   host, svg, size, pan, locked, toggleLock, legendVisible, selectedCards, selectedEdges, selectedTeams,
   waypointEdges, linkEdges, comms, commsY, marqueeRect, orderedFrames, orderedCards,
-  linking, linkTarget, spaceDown, dragging, panelPos, fit, isDragging, pointerWorld,
+  linking, linkTarget, spaceDown, dragging, panelPos, fit, applyCamera, setPresentationLock,
+  isDragging, pointerWorld,
   onWheel, onMiniNavigate, onContextMenu, onCanvasTouchDown, onBackgroundDown, onLinkStart,
   onCardDown, onEdgeDown, onFrameDown, onWaypointGrab, onWaypointRemove, onPointerMove,
   onPointerUp, onPointerCancel,
 } = usePowerCanvas(props, emit);
 
-defineExpose({ fit, isDragging, locked, toggleLock, pointerWorld });
+defineExpose({
+  fit,
+  isDragging,
+  locked,
+  toggleLock,
+  pointerWorld,
+  applyCamera,
+  setPresentationLock,
+  viewSize: () => ({ w: size.value.w, h: size.value.h }),
+});
 </script>
 
 <template>

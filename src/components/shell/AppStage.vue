@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
+import PresentationBar from "@/components/PresentationBar.vue";
 import InspectorPanel from "@/components/InspectorPanel.vue";
 import type { PanelSpec } from "@/core/edit/panel";
 import type { CardView } from "@/core/layout";
@@ -30,6 +31,10 @@ defineProps<{
   inspectorWaypoint: number | null;
   photoError: string | null;
   pendingDelete: { cards: string[]; edges: string[] } | null;
+  presentOpen?: boolean;
+  presentPlaying?: boolean;
+  presentIndex?: number;
+  presentTotal?: number;
 }>();
 
 const emit = defineEmits<{
@@ -66,6 +71,11 @@ const emit = defineEmits<{
   photoUpload: [file: File];
   photoReset: [];
   closeInspector: [];
+  presentPlay: [];
+  presentStop: [];
+  presentPrev: [];
+  presentNext: [];
+  presentRegenerate: [];
 }>();
 
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
@@ -76,6 +86,9 @@ defineExpose({
   isDragging: () => Boolean(canvasRef.value?.isDragging()),
   pointerWorld: () => canvasRef.value?.pointerWorld?.() ?? null,
   focusPersonId: () => inspectorRef.value?.focusId(),
+  applyCamera: (tx: number, ty: number, scale: number) => canvasRef.value?.applyCamera(tx, ty, scale),
+  setPresentationLock: (on: boolean) => canvasRef.value?.setPresentationLock(on),
+  viewSize: () => canvasRef.value?.viewSize() ?? { w: 0, h: 0 },
 });
 </script>
 
@@ -106,6 +119,17 @@ defineExpose({
         @waypoint-remove="(id, i) => emit('waypointRemove', id, i)"
       />
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+      <PresentationBar
+        v-if="presentOpen"
+        :playing="Boolean(presentPlaying)"
+        :index="presentIndex ?? 0"
+        :total="presentTotal ?? 0"
+        @play="emit('presentPlay')"
+        @stop="emit('presentStop')"
+        @prev="emit('presentPrev')"
+        @next="emit('presentNext')"
+        @regenerate="emit('presentRegenerate')"
+      />
       <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
         <span>{{ describeSelection(selection) }}</span>
         <button v-if="inspectTarget" type="button" :class="{ primary: coarsePointer }" @click="emit('openInspector')">
