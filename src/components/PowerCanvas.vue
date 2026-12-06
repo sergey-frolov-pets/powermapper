@@ -209,11 +209,35 @@ defineExpose({ fit, isDragging, locked, toggleLock, pointerWorld });
         "
         @click="toggleLock"
       >
-        <svg class="lock-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
-          <rect x="3.2" y="7" width="9.6" height="6.6" rx="1.4" />
+        <!-- Heroicons outline lock-closed / lock-open, MIT © Tailwind Labs -->
+        <svg
+          v-if="locked"
+          class="lock-icon"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <path
-            :d="locked ? 'M5.6 7V5.1a2.4 2.4 0 0 1 4.8 0V7' : 'M6.6 7V5.1a2.4 2.4 0 0 1 4.8 0'"
-            stroke-linecap="round"
+            d="M16.5 10.5V6.75C16.5 4.26472 14.4853 2.25 12 2.25C9.51472 2.25 7.5 4.26472 7.5 6.75V10.5M6.75 21.75H17.25C18.4926 21.75 19.5 20.7426 19.5 19.5V12.75C19.5 11.5074 18.4926 10.5 17.25 10.5H6.75C5.50736 10.5 4.5 11.5074 4.5 12.75V19.5C4.5 20.7426 5.50736 21.75 6.75 21.75Z"
+          />
+        </svg>
+        <svg
+          v-else
+          class="lock-icon"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M13.5 10.5V6.75C13.5 4.26472 15.5147 2.25 18 2.25C20.4853 2.25 22.5 4.26472 22.5 6.75V10.5M3.75 21.75H14.25C15.4926 21.75 16.5 20.7426 16.5 19.5V12.75C16.5 11.5074 15.4926 10.5 14.25 10.5H3.75C2.50736 10.5 1.5 11.5074 1.5 12.75V19.5C1.5 20.7426 2.50736 21.75 3.75 21.75Z"
           />
         </svg>
         <span class="lock-text">Замок</span>
