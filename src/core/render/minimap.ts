@@ -3,6 +3,19 @@
  * Живёт вне компонента, чтобы проверяться тестами без DOM.
  */
 
+import { readStorageBoolean, writeStorageItem } from "@/core/safe-storage";
+
+/** Предпочтение «миникарта свёрнута» между сессиями. */
+export const STORAGE_KEY_MINIMAP_COLLAPSED = "powermapper.minimapCollapsed";
+
+export function loadMinimapCollapsed(): boolean {
+  return readStorageBoolean(STORAGE_KEY_MINIMAP_COLLAPSED) === true;
+}
+
+export function saveMinimapCollapsed(collapsed: boolean): void {
+  writeStorageItem(STORAGE_KEY_MINIMAP_COLLAPSED, collapsed ? "true" : "false");
+}
+
 export interface MinimapInput {
   layoutWidth: number;
   layoutHeight: number;

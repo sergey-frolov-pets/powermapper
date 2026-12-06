@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { centerOn, minimapBox } from "@/core/render/minimap";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  centerOn,
+  loadMinimapCollapsed,
+  minimapBox,
+  saveMinimapCollapsed,
+} from "@/core/render/minimap";
 
 const base = {
   layoutWidth: 600,
@@ -9,7 +14,38 @@ const base = {
   viewHeight: 800,
 };
 
+function installMemoryStorage(): void {
+  const store = new Map<string, string>();
+  const memory: Storage = {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (key) => (store.has(key) ? store.get(key)! : null),
+    key: (index) => [...store.keys()][index] ?? null,
+    removeItem: (key) => {
+      store.delete(key);
+    },
+    setItem: (key, value) => {
+      store.set(key, String(value));
+    },
+  };
+  Object.defineProperty(globalThis, "localStorage", {
+    value: memory,
+    configurable: true,
+    writable: true,
+  });
+}
+
 describe("миникарта", () => {
+  beforeEach(() => {
+    installMemoryStorage();
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, "localStorage");
+  });
+
   it("масштаб и высота пропорциональны карте", () => {
     const box = minimapBox({ ...base, scale: 1, tx: 0, ty: 0 });
     expect(box.k).toBeCloseTo(0.3);
@@ -49,5 +85,16 @@ describe("миникарта", () => {
     const back = { x: (600 - tx) / 2, y: (400 - ty) / 2 };
     expect(back.x).toBeCloseTo(300);
     expect(back.y).toBeCloseTo(150);
+  });
+
+  it("по умолчанию миникарта развёрнута", () => {
+    expect(loadMinimapCollapsed()).toBe(false);
+  });
+
+  it("запоминает свёрнутое состояние", () => {
+    saveMinimapCollapsed(true);
+    expect(loadMinimapCollapsed()).toBe(true);
+    saveMinimapCollapsed(false);
+    expect(loadMinimapCollapsed()).toBe(false);
   });
 });
