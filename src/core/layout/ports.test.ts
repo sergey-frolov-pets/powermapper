@@ -136,9 +136,16 @@ describe("assignPorts", () => {
     expect(release.to.x).not.toBeCloseTo(reports.from.x, 0);
   });
 
-  it("ранговое влияние с fromSide=right сбрасывается на верх/низ", () => {
+  it("ранговое влияние: авто верх/низ, явный боковой якорь сохраняется", () => {
     const doc = parseMermaid(SAMPLE_TEAMS).doc!;
     const release = doc.relations.find((r) => r.label === "релиз")!;
+    const autoLayout = computeLayout(doc);
+    const autoLink = autoLayout.links.find((l) => l.id === release.id)!;
+    const ops = autoLayout.cards.find((c) => c.id === "ops")!;
+    const dev = autoLayout.cards.find((c) => c.id === "dev")!;
+    expect(Math.abs(autoLink.from.y - dev.y)).toBeLessThan(1.2);
+    expect(Math.abs(autoLink.to.y - (ops.y + ops.height))).toBeLessThan(1.2);
+
     const forced = {
       ...doc,
       relations: doc.relations.map((r) =>
@@ -147,10 +154,8 @@ describe("assignPorts", () => {
     };
     const layout = computeLayout(forced);
     const link = layout.links.find((l) => l.id === release.id)!;
-    const ops = layout.cards.find((c) => c.id === "ops")!;
-    const dev = layout.cards.find((c) => c.id === "dev")!;
-    expect(Math.abs(link.from.y - dev.y)).toBeLessThan(1.2);
-    expect(Math.abs(link.to.y - (ops.y + ops.height))).toBeLessThan(1.2);
+    expect(Math.abs(link.from.x - (dev.x + dev.width))).toBeLessThan(1.2);
+    expect(Math.abs(link.to.x - ops.x)).toBeLessThan(1.2);
   });
 
   it("демо-карта: якоря на низу ceo разведены и вне углов", () => {

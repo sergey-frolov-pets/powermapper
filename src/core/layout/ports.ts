@@ -195,18 +195,10 @@ export function assignPorts(
     const to = cards.get(link.toId);
     if (!from || !to) continue;
     const auto = preferredSidePair(from, to, link.kind, link.via);
-    // Ручной боковой якорь у рангового влияния сбрасываем: иначе снова боковая петля.
-    let fromSide = link.fromSide ?? auto[0];
-    let toSide = link.toSide ?? auto[1];
-    if (link.kind !== "reports") {
-      const fc = centerOf(from);
-      const tc = centerOf(to);
-      const rankGap = Math.abs(tc.y - fc.y) >= Math.max(from.height, to.height) * 0.55;
-      if (rankGap && (!isHorizontal(fromSide) || !isHorizontal(toSide))) {
-        fromSide = auto[0];
-        toSide = auto[1];
-      }
-    }
+    // Явные грани (после драга якоря) не трогаем — иначе связь «возвращается».
+    // Авто для рангового влияния уже даёт верх/низ в preferredSidePair.
+    const fromSide = link.fromSide ?? auto[0];
+    const toSide = link.toSide ?? auto[1];
     sides.set(link.id, { fromSide, toSide });
     base.set(link.id, corridorBase(from, to, fromSide, toSide));
     axis.set(link.id, isHorizontal(fromSide) ? "x" : "y");
