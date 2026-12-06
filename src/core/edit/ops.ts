@@ -132,13 +132,22 @@ type Waypoints = NonNullable<Relation["via"]>;
 /**
  * Правка маршрута связи после перетаскивания линии.
  *
- * «Прямая» не умеет обходить карточки, поэтому первый изгиб переводит её в
- * «ломаную»: иначе линия режет карточки насквозь. Остальные стили не трогаем —
- * кривая и ломаная изгибы поддерживают как есть.
+ * Явная «прямая» тип не меняет и via не принимает — только грани якорей.
+ * Ломаная/кривая (и стиль по умолчанию) принимают via как есть.
  */
-export function routePatch(relation: Relation, via: Waypoints): Partial<Relation> {
-  const patch: Partial<Relation> = { via: via.length ? via : undefined };
-  if (via.length && relation.line === "straight") patch.line = "elbow";
+export function routePatch(
+  relation: Relation,
+  via: Waypoints,
+  sides?: { fromSide?: Relation["fromSide"]; toSide?: Relation["toSide"] },
+): Partial<Relation> {
+  const patch: Partial<Relation> = {};
+  if (relation.line === "straight") {
+    patch.via = undefined;
+  } else {
+    patch.via = via.length ? via : undefined;
+  }
+  if (sides?.fromSide !== undefined) patch.fromSide = sides.fromSide;
+  if (sides?.toSide !== undefined) patch.toSide = sides.toSide;
   return patch;
 }
 

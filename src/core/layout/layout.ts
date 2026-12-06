@@ -190,6 +190,8 @@ function portsForCards(
       toId: r.to,
       kind: r.kind,
       via: r.via,
+      fromSide: r.fromSide,
+      toSide: r.toSide,
     })),
     cards,
   );
@@ -273,7 +275,7 @@ function curveLaneIndex(
 }
 
 /** Развести порты и параллельные полки, обновить SVG-пути. */
-function beautifyLinks(links: LinkPath[], cards: PlacedCard[]): void {
+function beautifyLinks(links: LinkPath[], cards: PlacedCard[], frames: TeamFrame[] = []): void {
   if (links.length === 0) return;
   const routes: LaneRoute[] = links.map((link) => ({
     points: link.points,
@@ -286,6 +288,7 @@ function beautifyLinks(links: LinkPath[], cards: PlacedCard[]): void {
   separateLinkLanes(
     routes,
     cards.map((c) => ({ id: c.id, x: c.x, y: c.y, width: c.width, height: c.height })),
+    frames.map((f) => ({ id: f.id, x: f.x, y: f.y, width: f.width, height: f.height })),
   );
   for (const link of links) {
     refreshRouteDrawing(link, (pts, radius) => roundedPath(pts, radius ?? LINK_CORNER));
@@ -539,7 +542,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
     );
     if (link) links.push(link);
   }
-  beautifyLinks(links, placedCards);
+  beautifyLinks(links, placedCards, frames);
   // Таблица коммуникаций и старые потребители смотрят на связи влияния.
   const influences = links.filter((l) => l.relation.kind === "influence");
 
