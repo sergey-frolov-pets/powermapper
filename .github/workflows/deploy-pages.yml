@@ -22,8 +22,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # Полная история: локально номер сборки берётся из числа коммитов,
-          # на Pages — из github.run_number (передаётся в APP_BUILD ниже).
+          # Полная история: локально build metadata — число коммитов;
+          # на Pages — github.run_number (APP_BUILD ниже). Метка UI — semver.
           fetch-depth: 0
 
       - name: Setup Node.js
@@ -45,8 +45,8 @@ jobs:
         run: npm run test
 
       - name: Build static site
-        # APP_BUILD попадает в бейдж версии: v0.1.0·<run_number>,
-        # то есть версия меняется на каждой заливке на Pages.
+        # Бейдж — semver X.Y.Z из package.json; APP_BUILD уходит в
+        # version.json / подсказку (v0.2.1+<run_number>.<sha>).
         env:
           APP_BUILD: ${{ github.run_number }}
         run: npm run build

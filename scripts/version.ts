@@ -1,18 +1,17 @@
 // Версия сборки для бейджа в интерфейсе и для проверки заливки на Pages.
 //
-// Правило: версия меняется на каждой сборке. База (v0.1.0) — из package.json,
-// номер сборки — из CI (APP_BUILD / GITHUB_RUN_NUMBER), локально — число коммитов.
-// Короткий хеш коммита и дата уходят в подсказку к бейджу и в /version.json.
+// Формат метки — semver X.Y.Z из package.json (например v0.2.1). Номер CI-сборки,
+// хеш коммита и дата уходят в подсказку к бейджу и в /version.json (build metadata).
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 export interface BuildVersion {
-  /** Короткая метка для интерфейса: `v0.1.0·48` */
+  /** Короткая метка для интерфейса: `v0.2.1` */
   label: string;
   /** Расшифровка для подсказки: `сборка 48 · коммит 0deef1c · 05.12.2026 20:40` */
   title: string;
-  /** Базовая версия из package.json: `v0.1.0` */
+  /** Базовая версия из package.json: `v0.2.1` */
   base: string;
   /** Номер сборки: запуск CI, локально — число коммитов */
   build: string;
@@ -20,7 +19,7 @@ export interface BuildVersion {
   sha: string;
   /** Дата сборки по Москве: `05.12.2026 20:40` */
   date: string;
-  /** Машиночитаемая полная версия: `v0.1.0+48.0deef1c` */
+  /** Машиночитаемая полная версия: `v0.2.1+48.0deef1c` */
   full: string;
 }
 
@@ -66,7 +65,7 @@ export function resolveBuildVersion(root: string = process.cwd()): BuildVersion 
   const date = moscowStamp();
   const full = `${base}+${build}.${sha}`;
   return {
-    label: `${base}·${build}`,
+    label: base,
     title: `сборка ${build} · коммит ${sha} · ${date}`,
     base,
     build,
