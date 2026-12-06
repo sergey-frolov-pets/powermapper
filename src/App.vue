@@ -8,6 +8,7 @@ import { useEditorChrome } from "@/composables/useEditorChrome";
 import { useEditorSelection } from "@/composables/useEditorSelection";
 import { useContextActions } from "@/composables/useContextActions";
 import { usePwaInstall } from "@/composables/usePwaInstall";
+import { usePhotoImport } from "@/composables/usePhotoImport";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout } from "@/core/layout";
@@ -18,6 +19,8 @@ import { putAsset } from "@/data/idb/store";
 import { ShortcutRegistry } from "@/core/shortcuts";
 import { emptySelection } from "@/core/selection";
 import type { ExtParseError } from "@/core/import-issues";
+import type { ImportDiff, ImportIssue } from "@/core/import";
+import type { PowerMapDoc } from "@/core/model/doc";
 import { SAMPLE_TEAMS } from "@/samples";
 
 const appVersion = __APP_VERSION__;
@@ -60,7 +63,12 @@ const issues = ref<ExtParseError[]>([]);
 const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
 const stripBuilderOpen = ref(false);
-const photoError = ref<string | null>(null);
+const excelOpen = ref(false);
+const photos = usePhotoImport({ doc, applyDoc, say });
+const {
+  photosOpen, photoMatchOpen, photoIndex, photoError,
+  openPhotos, onPhotosIndexed, backPhotoMatch, onPhotoMatchApply, newAssetId,
+} = photos;
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
 watch(doc, async (next) => {
@@ -83,7 +91,35 @@ function onImportText(value: string): void {
 }
 function toggleImport(): void {
   importOpen.value = !importOpen.value;
-  if (importOpen.value) validateNow();
+  if (importOpen.value) {
+    excelOpen.value = false;
+    validateNow();
+  }
+}
+function openExcel(): void {
+  excelOpen.value = true;
+  importOpen.value = false;
+  photosOpen.value = false;
+  photoMatchOpen.value = false;
+}
+function openPhotosUi(): void {
+  openPhotos(() => {
+    excelOpen.value = false;
+    importOpen.value = false;
+  });
+}
+function onExcelApply(payload: { doc: PowerMapDoc; issues: ImportIssue[]; diff: ImportDiff }): void {
+  replaceDoc(payload.doc);
+  clearSelection();
+  excelOpen.value = false;
+  const { added, updated, removed } = payload.diff.summary;
+  const errors = payload.issues.filter((i) => i.level === "error").length;
+  const warns = payload.issues.filter((i) => i.level === "warning").length;
+  const notes =
+    errors || warns ? ` · замечаний ${errors}/${warns}` : "";
+  say(
+    `Excel (${payload.diff.strategy}): +${added} ~${updated} −${removed} · ${payload.doc.people.length} чел.${notes}`,
+  );
 }
 function loadSource(text: string): void {
   const res = parseMermaid(text);
@@ -100,11 +136,6 @@ async function openSavedDoc(id: string): Promise<void> {
   if (await openDoc(id)) { clearSelection(); issues.value = []; }
 }
 
-function newAssetId(): string {
-  const c = globalThis.crypto;
-  if (c?.randomUUID) return c.randomUUID();
-  return `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
 async function uploadPhoto(file: File): Promise<void> {
   if (!doc.value) return;
   const id = inspectorPeople.value[0]?.id;
@@ -174,6 +205,9 @@ shortcuts.register({
     if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
     if (importOpen.value) { importOpen.value = false; return; }
+    if (excelOpen.value) { excelOpen.value = false; return; }
+    if (photoMatchOpen.value) { photoMatchOpen.value = false; return; }
+    if (photosOpen.value) { photosOpen.value = false; return; }
     if (pendingDelete.value) { pendingDelete.value = null; return; }
     setSelection(emptySelection());
   },
@@ -216,7 +250,8 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :app-version="appVersion" :app-version-title="appVersionTitle"
       :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
-      @toggle-import="toggleImport" @download-svg="downloadSvg" @undo="undo" @redo="redo"
+      @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
+      @download-svg="downloadSvg" @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
@@ -248,13 +283,18 @@ function setGroupFile(el: HTMLInputElement | null): void {
     <AppDialogs
       :ctx-menu="ctxMenu" :ctx-items="ctxItems" :team-dialog="teamDialog" :team-delete="teamDelete"
       :pending-groups="pendingGroups" :doc="doc" :import-open="importOpen" :import-text="importText"
-      :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen"
+      :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen" :excel-open="excelOpen" :photos-open="photosOpen"
+      :photo-match-open="photoMatchOpen" :photo-index="photoIndex"
       @ctx-pick="onCtxPick" @close-ctx="ctxMenu = null" @group-file="onGroupFile"
       @set-group-file="setGroupFile" @save-team="saveTeam" @close-team="teamDialog = null"
       @confirm-groups="insertGroups" @close-groups="pendingGroups = null" @delete-group="deleteGroup"
       @clear-team-delete="teamDelete = null" @update:import-text="onImportText" @close-import="importOpen = false"
       @submit-import="loadSource(importText)" @strip-update="onStripUpdate"
       @close-strip-builder="stripBuilderOpen = false"
+      @close-excel="excelOpen = false" @excel-apply="onExcelApply"
+      @close-photos="photosOpen = false" @photos-indexed="onPhotosIndexed"
+      @close-photo-match="photoMatchOpen = false" @back-photo-match="backPhotoMatch"
+      @photo-match-apply="onPhotoMatchApply"
     />
   </main>
 </template>

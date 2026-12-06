@@ -53,7 +53,7 @@ map) на синтаксисе Mermaid-расширения `powermap`, кото
 | Легенда и таблица comms | `powermap.ts:869–1362` |
 | Панорама и зум | `src/services/preview/pan-zoom-*.ts` |
 | Презентация целиком: кадры, переходы, оверлеи, плеер, GIF/HTML, редактор сцен | `src/services/presentation/*` (8,7 тыс. строк с тестами) + `components/preview/Presentation*` |
-| Excel/CSV | `src/services/*-data-link/{read-spreadsheet,parse-csv,sheet-range}.ts` |
+| Excel/CSV (code2graph) | `src/services/*-data-link/{read-spreadsheet,parse-csv,sheet-range}.ts` → у нас `src/core/import/` |
 | Модалки | `components/AppModal.vue`, `AppDialogHost.vue` |
 
 Строковый рендер `powermap.ts:3666–4095` **не копируем** — читаем как спецификацию слоёв,
@@ -61,8 +61,8 @@ map) на синтаксисе Mermaid-расширения `powermap`, кото
 
 ## Стек и архитектура
 
-Vue 3.5 + Vite 6 + TS strict (5.7), `zod`; зависимости минимальны — `read-excel-file`, `pako`
-добавятся в M3. Vitest; Playwright в плане (e2e пока нет). Без сервера: статическая SPA,
+Vue 3.5 + Vite 6 + TS strict (5.7), `zod`; на M3 — `read-excel-file` (есть), `pako` (ZIP фото).
+Vitest (+ `src/**/*.test.ts`); Playwright smoke e2e. Без сервера: статическая SPA,
 данные в IndexedDB, документ `.powermap.json`. Mermaid-рантайм не нужен. Источник истины —
 JSON-документ, позиции хранятся отдельно от людей.
 

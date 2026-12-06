@@ -11,17 +11,30 @@ const version = resolveBuildVersion(fileURLToPath(new URL(".", import.meta.url))
  * `dist/version.json` — чтобы после заливки можно было проверить одной командой:
  * `curl -s https://powermap.code2graph.ru/version.json`.
  */
+/** CSP только в production-сборке (BL-134); в dev не ломаем HMR/ws. */
+const PROD_CSP =
+  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; " +
+  "script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+  "font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'";
+
 function buildVersionPlugin(v: BuildVersion): Plugin {
   return {
     name: "powermap-build-version",
-    transformIndexHtml() {
-      return [
+    transformIndexHtml(_, ctx) {
+      const tags: { tag: string; attrs: Record<string, string>; injectTo: "head" }[] = [
         {
           tag: "meta",
           attrs: { name: "app-version", content: v.full },
-          injectTo: "head" as const,
+          injectTo: "head",
         },
       ];
+      if (ctx.server) return tags;
+      tags.push({
+        tag: "meta",
+        attrs: { "http-equiv": "Content-Security-Policy", content: PROD_CSP },
+        injectTo: "head",
+      });
+      return tags;
     },
     generateBundle() {
       this.emitFile({
