@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
 import PresentationBar from "@/components/PresentationBar.vue";
 import InspectorPanel from "@/components/InspectorPanel.vue";
+import { usePresentationFullscreen } from "@/composables/usePresentationFullscreen";
 import type { PanelSpec } from "@/core/edit/panel";
 import type { CardView } from "@/core/layout";
 import type { LayoutResult } from "@/core/layout";
@@ -14,7 +15,7 @@ import {
   type Target,
 } from "@/core/selection";
 
-defineProps<{
+const props = defineProps<{
   doc: PowerMapDoc | null;
   layout: LayoutResult | null;
   cardView: CardView;
@@ -35,6 +36,7 @@ defineProps<{
   presentPlaying?: boolean;
   presentIndex?: number;
   presentTotal?: number;
+  presentNote?: string;
 }>();
 
 const emit = defineEmits<{
@@ -80,6 +82,15 @@ const emit = defineEmits<{
 
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
 const inspectorRef = ref<InstanceType<typeof InspectorPanel> | null>(null);
+const canvasWrapRef = ref<HTMLElement | null>(null);
+const fullscreen = usePresentationFullscreen(canvasWrapRef);
+
+watch(
+  () => props.presentOpen,
+  (open) => {
+    if (!open && fullscreen.active.value) void fullscreen.exit();
+  },
+);
 
 defineExpose({
   fit: () => canvasRef.value?.fit(),
@@ -89,12 +100,15 @@ defineExpose({
   applyCamera: (tx: number, ty: number, scale: number) => canvasRef.value?.applyCamera(tx, ty, scale),
   setPresentationLock: (on: boolean) => canvasRef.value?.setPresentationLock(on),
   viewSize: () => canvasRef.value?.viewSize() ?? { w: 0, h: 0 },
+  enterFullscreen: () => fullscreen.enter(),
+  exitFullscreen: () => fullscreen.exit(),
+  toggleFullscreen: () => fullscreen.toggle(),
 });
 </script>
 
 <template>
-  <section class="stage">
-    <div class="canvas-wrap">
+  <section class="stage" :class="{ 'is-presenting': presentOpen }">
+    <div ref="canvasWrapRef" class="canvas-wrap" :class="{ 'is-fullscreen': fullscreen.active.value }">
       <PowerCanvas
         v-if="doc && layout"
         ref="canvasRef"
@@ -124,11 +138,14 @@ defineExpose({
         :playing="Boolean(presentPlaying)"
         :index="presentIndex ?? 0"
         :total="presentTotal ?? 0"
+        :note="presentNote"
+        :fullscreen="fullscreen.active.value"
         @play="emit('presentPlay')"
         @stop="emit('presentStop')"
         @prev="emit('presentPrev')"
         @next="emit('presentNext')"
         @regenerate="emit('presentRegenerate')"
+        @fullscreen="fullscreen.toggle()"
       />
       <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
         <span>{{ describeSelection(selection) }}</span>

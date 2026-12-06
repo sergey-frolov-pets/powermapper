@@ -275,7 +275,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :inspect-target="inspectTarget" :panel-open="panelOpen" :inspector-people="inspectorPeople"
       :inspector-relation="inspectorRelation" :inspector-at="inspectorAt" :inspector-waypoint="inspectorWaypoint"
       :photo-error="photoError" :pending-delete="pendingDelete"
-      :present-open="present.open.value" :present-playing="present.playback.playing.value" :present-index="present.playback.viewpointIndex.value" :present-total="present.track.value?.viewpoints.length ?? 0"
+      :present-open="present.open.value" :present-playing="present.playback.playing.value" :present-index="present.playback.viewpointIndex.value" :present-total="present.track.value?.viewpoints.length ?? 0" :present-note="present.currentNote.value"
       @panel-action="onPanelAction" @spot-menu="onSpotMenu" @move="onMove" @move-many="onMoveMany"
       @expand-team="expandTeam" @pick="onCanvasPick" @inspect="onCanvasInspect" @marquee="onMarquee"
       @context="onContext" @link="(from, to) => addLink(from, to, 'influence')" @route="onRoute"

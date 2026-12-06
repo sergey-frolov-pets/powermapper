@@ -52,3 +52,6 @@ export { buildPresentation } from "@/core/present/build";
 export type { BuildPresentationOptions } from "@/core/present/build";
 
 export { easeInOut, lerpScale, sampleTransitionPoint } from "@/core/present/path";
+
+export { visibleOverlays, noteTextOf } from "@/core/present/visible-overlays";
+export type { PresentPhase } from "@/core/present/visible-overlays";

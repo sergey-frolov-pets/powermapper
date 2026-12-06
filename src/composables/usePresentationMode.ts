@@ -5,7 +5,9 @@ import {
   activeTrack,
   buildPresentation,
   frameToWorldPan,
+  noteTextOf,
   sanitizePresentationDocument,
+  visibleOverlays,
   type CameraFrame,
   type PresentationDocument,
 } from "@/core/present";
@@ -15,6 +17,9 @@ export interface PresentationCameraTarget {
   applyCamera: (tx: number, ty: number, scale: number) => void;
   viewSize: () => { w: number; h: number };
   setPresentationLock?: (locked: boolean) => void;
+  enterFullscreen?: () => void | Promise<void>;
+  exitFullscreen?: () => void | Promise<void>;
+  toggleFullscreen?: () => void | Promise<void>;
 }
 
 /**
@@ -65,6 +70,17 @@ export function usePresentationMode(deps: {
     },
     getRepeat: () => repeat.value,
   });
+
+  const currentNote = computed(() =>
+    noteTextOf(
+      visibleOverlays(
+        track.value,
+        playback.viewpointIndex.value,
+        playback.phase.value,
+        playback.travelOrigin.value,
+      ),
+    ),
+  );
 
   function persist(next: PresentationDocument, label: string): void {
     const doc = deps.doc.value;
@@ -158,6 +174,11 @@ export function usePresentationMode(deps: {
       playback.step(-1);
       return true;
     }
+    if (e.key === "f" || e.key === "F") {
+      e.preventDefault();
+      void deps.getTarget()?.toggleFullscreen?.();
+      return true;
+    }
     return false;
   }
 
@@ -167,6 +188,7 @@ export function usePresentationMode(deps: {
     locked,
     presentation,
     track,
+    currentNote,
     playback,
     start,
     stop,
