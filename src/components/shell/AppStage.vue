@@ -165,6 +165,7 @@ defineExpose({
         :mono="mono"
         :selection="selection"
         :panel="panel"
+        :presenting="Boolean(presentOpen)"
         @panel-action="emit('panelAction', $event)"
         @spot-menu="(p, s) => emit('spotMenu', p, s)"
         @move="(id, x, y) => emit('move', id, x, y)"
@@ -200,7 +201,7 @@ defineExpose({
         @change-overlay="presentSession.onChangeOverlay"
       />
       <p class="visually-hidden" role="status" aria-live="polite">{{ selectionAnnounce }}</p>
-      <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+      <p v-if="notice && !presentOpen" class="notice" role="status">{{ notice }}</p>
       <div v-if="presentOpen" class="present-extra" role="toolbar" aria-label="Презентация · доп.">
         <button type="button" class="btn" data-testid="present-rebuild" @click="emit('presentRegenerate')">
           Сцены заново

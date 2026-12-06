@@ -69,6 +69,14 @@
   /* Совместимость со старыми классами (панель свойств, диалоги). */
   --pm-panel: var(--ui-surface);
   --ui-transition: 120ms ease;
+
+  /* Алиасы code2graph для порта презентации (Teleport → body). */
+  --surface: var(--ui-surface);
+  --text: var(--ui-ink);
+  --text-muted: var(--ui-ink-2);
+  --border: var(--ui-border);
+  --accent: var(--ui-accent);
+  --accent-hover: var(--ui-accent-hover);
 }
 
 /* Тёмная тема обвязки включается тем же атрибутом, что и тема холста. */
