@@ -7,7 +7,7 @@
  */
 
 import { frameLabelBaseline, type LayoutResult, type PlacedCard } from "@/core/layout/layout";
-import { DEFAULT_STRIP, type Strip, type StripSection } from "@/core/model/strip";
+import { DEFAULT_STRIP, type Strip } from "@/core/model/strip";
 import {
   CHIP_H,
   CHIP_STROKE,
@@ -30,175 +30,24 @@ import {
   initials,
   chipBoxes,
   counterpartOn,
-  personChips,
   measureCard,
   type CardView,
 } from "@/core/layout/card";
 import { monoGray } from "@/core/theme";
-import { textWidth } from "@/core/layout/text";
 import { clipIdFor, photoHref, renderAvatarSvg } from "./avatar";
 import { escapeXml } from "./escape";
 
 import type { PowerMapDoc } from "@/core/model/doc";
 import { emptySelection, type Selection } from "@/core/selection";
 import { THEMES, type Theme } from "@/core/theme";
-import { buildComms, COMMS_FONT, COMMS_GAP, COMMS_HEADERS, COMMS_LINE, COMMS_PAD_Y, type CommsBlock } from "@/core/render/comms";
-
-const LEGEND_FONT = 11;
-const LEGEND_CODE_FONT = 10;
-const LEGEND_PAD = 8;
-const LEGEND_ROW = 15;
-const LEGEND_LABEL_W = 66;
-const LEGEND_SWATCH = 9;
-const LEGEND_BAR_W = 88;
-const LEGEND_GAP = 10;
-
-/** Легенда есть, когда в полосе документа заполнен хотя бы один чип. */
-function legendVisible(doc: PowerMapDoc): boolean {
-  if (!doc.legend.on) return false;
-  const strip = doc.strip ?? DEFAULT_STRIP;
-  if (strip.sections.length > 0) {
-    return doc.people.some((p) => personChips(p, strip).some(Boolean));
-  }
-  return doc.people.some((p) => Boolean(p.attitude));
-}
-
-interface LegendItem {
-  text: string;
-  label?: string;
-  color?: string;
-}
-
-interface LegendRow {
-  id: string;
-  label: string;
-  width: number;
-  items?: LegendItem[];
-  scale?: { min: number; max: number; stops: { at: number; color: string }[] };
-}
-
-function codesWidth(items: LegendItem[]): number {
-  return items.reduce((sum, item) => {
-    const label = item.label ? 5 + textWidth(item.label, LEGEND_FONT) : 0;
-    return sum + LEGEND_SWATCH + 4 + textWidth(item.text, LEGEND_CODE_FONT) + label + 10;
-  }, 0);
-}
-
-function sectionRows(section: StripSection): LegendRow[] {
-  if (section.kind === "number") {
-    const stops = [...section.stops].sort((a, b) => a.at - b.at);
-    const text = section.min + "…" + section.max;
-    return [
-      {
-        id: section.id,
-        label: section.label || section.field,
-        width: LEGEND_BAR_W + 6 + textWidth(text, LEGEND_CODE_FONT),
-        scale: { min: section.min, max: section.max, stops },
-      },
-    ];
-  }
-  if (section.codes.length === 0) return [];
-  const items: LegendItem[] = section.codes.map((c) => ({
-    text: c.code,
-    label: c.label,
-    color: c.color,
-  }));
-  return [{ id: section.id, label: section.label || section.field, width: codesWidth(items), items }];
-}
-
-function legendRows(strip: Strip, theme: Theme): LegendRow[] {
-  const rows: LegendRow[] = [];
-  for (const section of strip.sections) rows.push(...sectionRows(section));
-  if (rows.length === 0 && strip.sections.length === 0) {
-    const items: LegendItem[] = Object.entries(theme.attitude).map(([code, color]) => ({
-      text: code,
-      color,
-    }));
-    rows.push({ id: "attitude", label: "Отношение", width: codesWidth(items), items });
-  }
-  return rows;
-}
-
-function legendGradient(id: string, row: LegendRow): string {
-  const stops = row.scale ? row.scale.stops : [];
-  const min = stops.length > 0 ? stops[0].at : 0;
-  const max = stops.length > 1 ? stops[stops.length - 1].at : min;
-  const parts = stops.map((s) => {
-    const pct = max === min ? 0 : ((s.at - min) / (max - min)) * 100;
-    return '<stop offset="' + n(pct) + '%" stop-color="' + escapeXml(s.color) + '"/>';
-  });
-  return '<linearGradient id="' + escapeXml(id) + '" x1="0" x2="1" y1="0" y2="0">' + parts.join("") + "</linearGradient>";
-}
-
-interface Legend {
-  width: number;
-  height: number;
-  svg: (x: number, y: number) => string;
-}
-
-/** Легенда в SVG: тот же состав, что на холсте, но нарисованный самим рендером. */
-function buildLegend(doc: PowerMapDoc, theme: Theme): Legend | null {
-  if (!legendVisible(doc)) return null;
-  const rows = legendRows(doc.strip ?? DEFAULT_STRIP, theme);
-  if (rows.length === 0) return null;
-  // Полужирная подпись шире расчётной: textWidth считает обычное начертание.
-  const labelW = Math.max(
-    LEGEND_LABEL_W,
-    ...rows.map((r) => Math.ceil(textWidth(r.label, LEGEND_FONT) * 1.14) + 12),
-  );
-  const width = Math.max(...rows.map((r) => r.width)) + labelW + LEGEND_PAD * 2;
-  const height = rows.length * LEGEND_ROW + LEGEND_PAD * 2 - 3;
-
-  const svg = (x: number, y: number): string => {
-    const gradId = (id: string): string => "pm-legend-" + theme.name + "-" + id;
-    const defs = rows.filter((r) => r.scale).map((r) => legendGradient(gradId(r.id), r)).join("");
-    const body = rows
-      .map((row, index) => {
-        const top = y + LEGEND_PAD + index * LEGEND_ROW;
-        const textY = n(top + LEGEND_FONT);
-        const label =
-          '<text x="' + n(x + LEGEND_PAD) + '" y="' + textY + '" font-size="' + LEGEND_FONT +
-          '" font-weight="600" fill="' + theme.inkMuted + '">' + escapeXml(row.label) + "</text>";
-        if (row.scale) {
-          const barX = n(x + LEGEND_PAD + labelW);
-          const barY = n(top + (LEGEND_ROW - 8) / 2);
-          const scaleText = row.scale.min + "…" + row.scale.max;
-          return (
-            label +
-            '<rect x="' + barX + '" y="' + barY + '" width="' + LEGEND_BAR_W + '" height="8" rx="4" fill="url(#' + gradId(row.id) + ')"/>' +
-            '<rect x="' + barX + '" y="' + barY + '" width="' + LEGEND_BAR_W + '" height="8" rx="4" fill="none" stroke="' + theme.cardStroke + '" stroke-width="0.5"/>' +
-            '<text x="' + n(x + LEGEND_PAD + labelW + LEGEND_BAR_W + 6) + '" y="' + textY + '" font-size="' + LEGEND_CODE_FONT + '">' +
-            escapeXml(scaleText) + "</text>"
-          );
-        }
-        let cursor = x + LEGEND_PAD + labelW;
-        const chips = (row.items || [])
-          .map((item) => {
-            const swatch =
-              '<rect x="' + n(cursor) + '" y="' + n(top + (LEGEND_ROW - LEGEND_SWATCH) / 2) + '" width="' + LEGEND_SWATCH +
-              '" height="' + LEGEND_SWATCH + '" rx="2" fill="' + escapeXml(item.color || theme.inkMuted) + '"/>';
-            const code =
-              '<text x="' + n(cursor + LEGEND_SWATCH + 4) + '" y="' + textY + '" font-size="' + LEGEND_CODE_FONT + '">' +
-              escapeXml(item.text) + "</text>";
-            cursor += LEGEND_SWATCH + 4 + textWidth(item.text, LEGEND_CODE_FONT);
-            const extra = item.label
-              ? '<text x="' + n(cursor + 5) + '" y="' + textY + '" font-size="' + LEGEND_FONT + '" fill="' + theme.inkMuted + '">' +
-                escapeXml(item.label) + "</text>"
-              : "";
-            cursor += (item.label ? 5 + textWidth(item.label, LEGEND_FONT) : 0) + 10;
-            return swatch + code + extra;
-          })
-          .join("");
-        return label + chips;
-      })
-      .join("");
-    const box =
-      '<rect x="' + n(x) + '" y="' + n(y) + '" width="' + n(width) + '" height="' + n(height) + '" rx="8" fill="' + theme.surface +
-      '" stroke="' + theme.cardStroke + '" stroke-width="1"/>';
-    return '<g class="legend" aria-label="Легенда полосы свойств"><defs>' + defs + "</defs>" + box + body + "</g>";
-  };
-  return { width, height, svg };
-}
+import { buildComms, COMMS_FONT, COMMS_HEADERS, COMMS_LINE, COMMS_PAD_Y, type CommsBlock } from "@/core/render/comms";
+import {
+  commsPosition,
+  legendPosition,
+  measureScoreLegend,
+  renderScoreLegendSvg,
+  type ScoreLegendBox,
+} from "@/core/render/legend";
 
 export interface RenderOptions {
   theme?: Theme;
@@ -211,7 +60,7 @@ export interface RenderOptions {
   includeHitAreas?: boolean;
   /** Вид карточки; должен совпадать с видом раскладки. */
   view?: CardView;
-  /** Легенда полосы свойств; в экспорте включена, в тестах по умолчанию нет. */
+  /** Легенда оценок (как в code2graph); в экспорте включена, в тестах по умолчанию нет. */
   legend?: boolean;
 }
 
@@ -558,6 +407,41 @@ export function renderComms(block: CommsBlock | null, theme: Theme): string {
   return out.join("");
 }
 
+/** Границы карты с учётом легенды и таблицы в мировых координатах. */
+function contentBounds(
+  doc: PowerMapDoc,
+  layout: LayoutResult,
+  legend: ScoreLegendBox | null,
+  comms: CommsBlock | null,
+  padding: number,
+): { x: number; y: number; width: number; height: number } {
+  const origin = layout.origin ?? { x: 0, y: 0 };
+  let minX = origin.x;
+  let minY = origin.y;
+  let maxX = origin.x + layout.width;
+  let maxY = origin.y + layout.height;
+  if (legend) {
+    const at = legendPosition(doc, layout);
+    minX = Math.min(minX, at.x);
+    minY = Math.min(minY, at.y);
+    maxX = Math.max(maxX, at.x + legend.width);
+    maxY = Math.max(maxY, at.y + legend.height);
+  }
+  if (comms) {
+    const at = commsPosition(doc, layout, legend);
+    minX = Math.min(minX, at.x);
+    minY = Math.min(minY, at.y);
+    maxX = Math.max(maxX, at.x + comms.width);
+    maxY = Math.max(maxY, at.y + comms.height);
+  }
+  return {
+    x: minX - padding,
+    y: minY - padding,
+    width: maxX - minX + padding * 2,
+    height: maxY - minY + padding * 2,
+  };
+}
+
 export function renderParts(
   doc: PowerMapDoc,
   layout: LayoutResult,
@@ -566,17 +450,16 @@ export function renderParts(
   const theme = options.theme ?? THEMES.light;
   const selection = options.selection;
   const padding = options.padding ?? 0;
+  const legend = options.legend === true ? measureScoreLegend(doc) : null;
   const comms = buildComms(doc, layout);
-  const origin = layout.origin ?? { x: 0, y: 0 };
-  const width = Math.max(layout.width, comms?.width ?? 0) + padding * 2;
-  const height = layout.height + (comms ? COMMS_GAP + comms.height : 0) + padding * 2;
+  const bounds = contentBounds(doc, layout, legend, comms, padding);
   return {
     defs: renderDefs(),
     style: renderStyle(theme),
     background:
       options.background === false
         ? ""
-        : renderBackground(theme, origin.x - padding, origin.y - padding, width, height),
+        : renderBackground(theme, bounds.x, bounds.y, bounds.width, bounds.height),
     frames: renderFrames(layout, theme, selection),
     edges: renderEdges(doc, layout, theme, selection),
     cards: renderCards(doc, layout, theme, selection, options.view ?? "full"),
@@ -592,25 +475,24 @@ export function renderSvg(
 ): string {
   const theme = options.theme ?? THEMES.light;
   const padding = options.padding ?? 0;
+  const legend = options.legend === true ? measureScoreLegend(doc) : null;
   const parts = renderParts(doc, layout, options);
   const comms = buildComms(doc, layout);
-  const origin = layout.origin ?? { x: 0, y: 0 };
-  const legend = options.legend === true ? buildLegend(doc, theme) : null;
-  const legendBand = legend ? LEGEND_GAP + legend.height : 0;
-  const width =
-    Math.max(layout.width, comms?.width ?? 0, legend ? legend.width + 24 : 0) + padding * 2;
-  const height =
-    layout.height + legendBand + (comms ? COMMS_GAP + comms.height : 0) + padding * 2;
-  const table = parts.comms
-    ? `<g transform="translate(0 ${n(origin.y + layout.height + legendBand + COMMS_GAP)})">${parts.comms}</g>`
-    : "";
-  const legendSvg = legend
-    ? legend.svg(origin.x + 12, origin.y + layout.height + LEGEND_GAP)
-    : "";
+  const bounds = contentBounds(doc, layout, legend, comms, padding);
+  const legendAt = legend ? legendPosition(doc, layout) : null;
+  const tableAt = comms ? commsPosition(doc, layout, legend) : null;
+  const table =
+    parts.comms && tableAt
+      ? `<g transform="translate(${n(tableAt.x)} ${n(tableAt.y)})">${parts.comms}</g>`
+      : "";
+  const legendSvg =
+    legend && legendAt
+      ? renderScoreLegendSvg(legend, legendAt.x, legendAt.y, theme.ink, theme.surface)
+      : "";
   const content = [parts.frames, parts.edges, parts.cards, parts.frameLabels, table, legendSvg].join("");
-  const viewBox = `${n(origin.x - padding)} ${n(origin.y - padding)} ${n(width)} ${n(height)}`;
+  const viewBox = `${n(bounds.x)} ${n(bounds.y)} ${n(bounds.width)} ${n(bounds.height)}`;
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(width)}" height="${n(height)}" viewBox="${viewBox}" data-theme="${theme.name}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(bounds.width)}" height="${n(bounds.height)}" viewBox="${viewBox}" data-theme="${theme.name}">`,
     parts.defs,
     parts.style,
     parts.background,

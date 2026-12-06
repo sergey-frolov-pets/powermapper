@@ -4,7 +4,14 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { usePanZoom } from "@/composables/usePanZoom";
-import { buildComms, COMMS_GAP } from "@/core/render/comms";
+import { buildComms } from "@/core/render/comms";
+import {
+  COMMS_DRAG_ID,
+  LEGEND_DRAG_ID,
+  commsPosition,
+  legendPosition,
+  measureScoreLegend,
+} from "@/core/render/legend";
 import {
   computeLink,
   preferredSidePair,
@@ -13,7 +20,6 @@ import {
   subtreeIds,
   snapCard,
   previewLink,
-  personChips,
   type EdgeDragModel,
   type LayoutResult,
   type LinkPath,
@@ -74,12 +80,10 @@ export function usePowerCanvas(
   props: PowerCanvasProps,
   emit: PowerCanvasEmit,
 ) {
-const legendVisible = computed(() => {
-  if (!props.doc.legend.on) return false;
-  const strip = props.doc.strip;
-  if (strip.sections.length === 0) return props.doc.people.some((p) => Boolean(p.attitude));
-  return props.doc.people.some((person) => personChips(person, strip).some(Boolean));
-});
+const scoreLegend = computed(() => measureScoreLegend(props.doc));
+const legendAt = computed(() =>
+  scoreLegend.value ? legendPosition(props.doc, props.layout) : null,
+);
 
 
 /** Драг связи: сначала якорь/грань, потом via (прямая — только якорь). */
@@ -427,8 +431,8 @@ const linkEdges = computed<LinkPath[]>(() => {
   return links.map((link) => (link.id === label.id ? { ...link, mid: { ...label.at } } : link));
 });
 const comms = computed(() => buildComms(props.doc, props.layout));
-const commsY = computed(
-  () => (props.layout.origin?.y ?? 0) + props.layout.height + COMMS_GAP,
+const commsAt = computed(() =>
+  comms.value ? commsPosition(props.doc, props.layout, scoreLegend.value) : null,
 );
 
 const hitContext = computed<HitContext>(() => {
@@ -605,6 +609,44 @@ function onCardDown(e: PointerEvent, id: string): void {
     const point = clientToWorld({ clientX: p.x, clientY: p.y });
     emit("context", { kind: "card", id }, point, { x: p.x, y: p.y });
   }, LONG_PRESS_MS);
+}
+
+/** Легенда и таблица коммуникаций: тот же драг, что у карточек, без snap. */
+function onOverlayDown(e: PointerEvent, id: typeof LEGEND_DRAG_ID | typeof COMMS_DRAG_ID): void {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  const intent = elementIntent({
+    locked: locked.value,
+    button: e.button,
+    space: spaceDown.value,
+    additive: isAdditive(e),
+  });
+  if (intent === "pan") {
+    pan.startPan(e);
+    svg.value?.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (intent === "none") return;
+  const at =
+    id === LEGEND_DRAG_ID
+      ? legendAt.value
+      : commsAt.value;
+  if (!at) return;
+  startDrag(e, [{ id, x: at.x, y: at.y }]);
+}
+
+function onLegendDown(e: PointerEvent): void {
+  onOverlayDown(e, LEGEND_DRAG_ID);
+}
+
+function onCommsDown(e: PointerEvent): void {
+  onOverlayDown(e, COMMS_DRAG_ID);
+}
+
+function overlayDragOffset(id: string): Point | null {
+  const drag = dragging.value;
+  if (!drag || !drag.items.some((it) => it.id === id)) return null;
+  return drag.offset;
 }
 
 /** Общий старт перетаскивания: одна карточка или вся команда. */
@@ -964,17 +1006,42 @@ function onPointerCancel(e: PointerEvent): void {
   pan.endPan();
 }
 
+/** Границы карты вместе с легендой и таблицей — для «Вписать». */
+function overlayBounds(): { origin: Point; width: number; height: number } {
+  const origin = props.layout.origin ?? { x: 0, y: 0 };
+  let minX = origin.x;
+  let minY = origin.y;
+  let maxX = origin.x + props.layout.width;
+  let maxY = origin.y + props.layout.height;
+  if (scoreLegend.value && legendAt.value) {
+    const at = legendAt.value;
+    minX = Math.min(minX, at.x);
+    minY = Math.min(minY, at.y);
+    maxX = Math.max(maxX, at.x + scoreLegend.value.width);
+    maxY = Math.max(maxY, at.y + scoreLegend.value.height);
+  }
+  if (comms.value && commsAt.value) {
+    const at = commsAt.value;
+    minX = Math.min(minX, at.x);
+    minY = Math.min(minY, at.y);
+    maxX = Math.max(maxX, at.x + comms.value.width);
+    maxY = Math.max(maxY, at.y + comms.value.height);
+  }
+  return { origin: { x: minX, y: minY }, width: maxX - minX, height: maxY - minY };
+}
+
 function fit(): void {
   fittedOnce = true;
   // На телефоне «вписать целиком» даёт нечитаемые 30%: держим нижний предел,
   // остальное — панорамой и пинчем.
   const minScale = size.value.w <= 640 ? 0.55 : undefined;
+  const bounds = overlayBounds();
   pan.fit(
     size.value.w,
     size.value.h,
-    props.layout.width,
-    props.layout.height,
-    props.layout.origin,
+    bounds.width,
+    bounds.height,
+    bounds.origin,
     minScale,
     size.value.w <= 900 ? "start" : "center",
   );
@@ -1003,7 +1070,8 @@ function isDragging(): boolean {
     pan,
     locked,
     toggleLock,
-    legendVisible,
+    scoreLegend,
+    legendAt,
     selection,
     selectedCards,
     selectedEdges,
@@ -1011,7 +1079,7 @@ function isDragging(): boolean {
     waypointEdges,
     linkEdges,
     comms,
-    commsY,
+    commsAt,
     marquee,
     marqueeRect,
     orderedFrames,
@@ -1028,6 +1096,7 @@ function isDragging(): boolean {
     setPresentationLock,
     isDragging,
     pointerWorld,
+    overlayDragOffset,
     onWheel,
     onMiniNavigate,
     onContextMenu,
@@ -1035,6 +1104,8 @@ function isDragging(): boolean {
     onBackgroundDown,
     onLinkStart,
     onCardDown,
+    onLegendDown,
+    onCommsDown,
     onEdgeDown,
     onFrameDown,
     onLabelGrab,

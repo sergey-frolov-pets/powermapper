@@ -1,137 +1,177 @@
 <script setup lang="ts">
 /**
- * Легенда карты: расшифровка кодов полосы свойств и цветовых шкал.
- *
- * Приходит из документа (doc.strip.sections), поэтому конструктор полосы сразу
- * обновляет и карточки, и легенду. Для старых карт без секций остаётся прежняя
- * шкала отношений.
+ * Легенда powermap в мировых координатах (как в code2graph): колонки оценок,
+ * визави и образцы связей. Перетаскивается как карточка.
  */
-import { computed } from "vue";
-import { stripLegend, type StripSection } from "@/core/model/strip";
+import type { Point } from "@/core/layout";
+import type { ScoreLegendBox } from "@/core/render/legend";
+import {
+  CHIP_STROKE,
+  LEGEND_FONT,
+  LEGEND_GAP,
+  LEGEND_LINK_GAP,
+  LEGEND_LINK_SAMPLE,
+  LEGEND_PAD,
+  LEGEND_ROW,
+  LEGEND_SWATCH_H,
+  LEGEND_SWATCH_W,
+  LEGEND_TITLE,
+  contrastInk,
+} from "@/core/render/legend";
+import { textWidth } from "@/core/layout/text";
 
-const props = defineProps<{ visible: boolean; sections?: StripSection[] }>();
+const props = defineProps<{
+  box: ScoreLegendBox;
+  x: number;
+  y: number;
+  drag?: Point | null;
+}>();
 
-const ATTITUDE: Record<string, string> = {
-  "++": "var(--pm-attitude-plusplus, #1a7f37)",
-  "+": "var(--pm-attitude-plus, #4ac26b)",
-  "0": "var(--pm-attitude-0, #8c959f)",
-  "-": "var(--pm-attitude-minus, #f0883e)",
-  "--": "var(--pm-attitude-minusminus, #cf222e)",
-};
+const emit = defineEmits<{
+  press: [event: PointerEvent];
+}>();
 
-const blocks = computed(() => stripLegend(props.sections ?? []));
+function columnWidth(title: string, rows: { name: string }[]): number {
+  const body = Math.max(
+    0,
+    ...rows.map((row) => LEGEND_SWATCH_W + (row.name ? 4 + textWidth(row.name, LEGEND_FONT) : 0)),
+  );
+  return Math.max(textWidth(title, LEGEND_TITLE) * 1.45, body);
+}
 
-/** Градиент числовой секции: стопы шкалы в порядке значения. */
-function gradient(stops: { at: number; color: string }[]): string {
-  const sorted = [...stops].sort((a, b) => a.at - b.at);
-  if (sorted.length === 0) return "transparent";
-  if (sorted.length === 1) return sorted[0]!.color;
-  const min = sorted[0]!.at;
-  const max = sorted[sorted.length - 1]!.at;
-  const steps = sorted.map((s) => {
-    const pct = max === min ? 0 : ((s.at - min) / (max - min)) * 100;
-    return `${s.color} ${pct.toFixed(1)}%`;
-  });
-  return `linear-gradient(90deg, ${steps.join(", ")})`;
+function linkItemWidth(label: string): number {
+  return LEGEND_LINK_SAMPLE + LEGEND_LINK_GAP + textWidth(label, LEGEND_FONT);
+}
+
+function columnX(index: number): number {
+  let cursor = LEGEND_PAD;
+  for (let i = 0; i < index; i += 1) {
+    const col = props.box.columns[i]!;
+    cursor += columnWidth(col.title, col.rows) + LEGEND_GAP;
+  }
+  return cursor;
+}
+
+function linkX(lineIndex: number, itemIndex: number): number {
+  const line = props.box.linkLines[lineIndex]!;
+  let cursor = LEGEND_PAD;
+  for (let i = 0; i < itemIndex; i += 1) {
+    cursor += linkItemWidth(line[i]!.label) + LEGEND_GAP;
+  }
+  return cursor;
 }
 </script>
 
 <template>
-  <div v-if="visible && blocks.length" class="legend" aria-label="Легенда полосы свойств">
-    <div v-for="block in blocks" :key="block.id" class="block">
-      <span class="block-label">{{ block.label }}</span>
-      <template v-if="block.scale">
-        <i class="scale" :style="{ background: gradient(block.scale.stops) }" />
-        <span class="scale-edge">{{ block.scale.min }}…{{ block.scale.max }}</span>
-      </template>
-      <template v-else>
-        <span v-for="item in block.items" :key="item.text" class="chip" :title="item.label || item.text">
-          <i :style="{ background: item.color }" />{{ item.text
-          }}<em v-if="item.label">{{ item.label }}</em>
-        </span>
-      </template>
-    </div>
-  </div>
-  <div v-else-if="visible" class="legend">
-    <span v-for="(color, key) in ATTITUDE" :key="key" class="chip">
-      <i :style="{ background: color }" />{{ key }}
-    </span>
-  </div>
+  <g
+    class="score-legend"
+    data-legend="powermap"
+    :transform="`translate(${x + (drag?.x ?? 0)} ${y + (drag?.y ?? 0)})`"
+    @pointerdown="emit('press', $event)"
+  >
+    <rect
+      class="legend-paper"
+      x="0"
+      y="0"
+      :width="box.width"
+      :height="box.height"
+      rx="4"
+    />
+    <g v-for="(column, ci) in box.columns" :key="column.title">
+      <text
+        class="legend-title"
+        :x="columnX(ci)"
+        y="16"
+      >
+        {{ column.title }}
+      </text>
+      <g v-for="(row, ri) in column.rows" :key="`${column.title}-${row.code || row.name}`">
+        <rect
+          class="legend-swatch"
+          :x="columnX(ci)"
+          :y="22 + ri * LEGEND_ROW"
+          :width="LEGEND_SWATCH_W"
+          :height="LEGEND_SWATCH_H"
+          rx="2"
+          :fill="row.color"
+          :stroke="CHIP_STROKE"
+        />
+        <text
+          v-if="row.code"
+          class="legend-code"
+          :x="columnX(ci) + LEGEND_SWATCH_W / 2"
+          :y="22 + ri * LEGEND_ROW + 10"
+          text-anchor="middle"
+          :fill="contrastInk(row.color)"
+        >
+          {{ row.code }}
+        </text>
+        <text
+          v-if="row.name"
+          class="legend-name"
+          :x="columnX(ci) + LEGEND_SWATCH_W + 4"
+          :y="22 + ri * LEGEND_ROW + 10"
+        >
+          {{ row.name }}
+        </text>
+      </g>
+    </g>
+    <g v-if="box.linkLines.length">
+      <text
+        class="legend-title"
+        :x="LEGEND_PAD"
+        :y="box.scalesHeight + 12"
+      >
+        {{ box.linksTitle }}
+      </text>
+      <g v-for="(line, li) in box.linkLines" :key="`links-${li}`">
+        <g v-for="(link, ii) in line" :key="`${li}-${link.label}`">
+          <line
+            class="legend-link-sample"
+            :x1="linkX(li, ii)"
+            :y1="box.scalesHeight + 18 + li * LEGEND_ROW"
+            :x2="linkX(li, ii) + LEGEND_LINK_SAMPLE"
+            :y2="box.scalesHeight + 18 + li * LEGEND_ROW"
+            :stroke="link.color"
+            :stroke-width="Math.max(1.4, link.width)"
+            :stroke-dasharray="link.dash"
+          />
+          <text
+            class="legend-name"
+            :x="linkX(li, ii) + LEGEND_LINK_SAMPLE + LEGEND_LINK_GAP"
+            :y="box.scalesHeight + 18 + li * LEGEND_ROW + 3"
+          >
+            {{ link.label }}
+          </text>
+        </g>
+      </g>
+    </g>
+  </g>
 </template>
 
 <style scoped>
-.legend {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  max-width: min(560px, calc(100% - 24px));
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--pm-surface, #ffffff) 96%, transparent);
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
-  z-index: 2;
+.score-legend {
+  cursor: grab;
+}
+.score-legend:active {
+  cursor: grabbing;
+}
+.legend-paper {
+  fill: var(--pm-surface, #ffffff);
+  stroke: var(--pm-card-stroke, #d0d7de);
+  stroke-width: 1;
+}
+.legend-title {
   font-size: 11px;
-  color: var(--pm-ink-muted, #57606a);
-  pointer-events: none;
+  font-weight: 700;
+  fill: var(--pm-ink, #1f2328);
 }
-.block {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+.legend-code {
+  font-size: 8px;
+  font-weight: 700;
 }
-.block-label {
-  font-weight: 600;
-  min-width: 62px;
-}
-.chip {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-}
-.chip em {
-  font-style: normal;
-  opacity: 0.75;
-}
-.chip i {
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  border: 1px solid rgb(0 0 0 / 12%);
-}
-.scale {
-  display: inline-block;
-  width: 90px;
-  height: 8px;
-  border-radius: 4px;
-  border: 1px solid rgb(0 0 0 / 12%);
-}
-.scale-edge {
-  font-variant-numeric: tabular-nums;
-}
-/* Телефон: легенда не спорит с тулбаром — уходит в столбик над ним. */
-@media (max-width: 900px) {
-  .legend {
-    left: 8px;
-    bottom: calc(60px + env(safe-area-inset-bottom));
-    flex-direction: column;
-    gap: 2px;
-    padding: 4px 7px;
-    font-size: 10px;
-  }
-  .chip i {
-    width: 8px;
-    height: 8px;
-  }
-}
-/* Совсем узкий экран: легенда перекрыла бы карту и таблицу — убираем. */
-@media (max-width: 640px) {
-  .legend {
-    display: none;
-  }
+.legend-name {
+  font-size: 10px;
+  fill: var(--pm-ink, #1f2328);
 }
 </style>
