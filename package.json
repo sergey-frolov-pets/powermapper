@@ -1,7 +1,8 @@
 {
   "name": "powermapper",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.2.0",
+  "versionBuildBase": 41,
   "type": "module",
   "description": "PowerMap Studio — редактируемые карты влияния на синтаксисе Mermaid powermap",
   "license": "SEE LICENSE IN LICENSE",
