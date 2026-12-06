@@ -310,6 +310,8 @@ export function startEdgeDrag(input: {
   straight: boolean;
   /** Если задан — тянем существующий via. */
   existingViaIndex?: number;
+  /** Явный захват конца (ручка якоря) — не mid-grab. */
+  forceEnd?: "from" | "to";
 }): EdgeDragModel {
   if (input.existingViaIndex !== undefined) {
     return {
@@ -321,6 +323,19 @@ export function startEdgeDrag(input: {
       toAlong: input.toAlong,
       via: input.via.map((p) => ({ ...p })),
       viaIndex: input.existingViaIndex,
+      straight: input.straight,
+    };
+  }
+  if (input.forceEnd) {
+    return {
+      phase: "anchor",
+      end: input.forceEnd,
+      fromSide: input.fromSide,
+      toSide: input.toSide,
+      fromAlong: input.fromAlong,
+      toAlong: input.toAlong,
+      via: input.via.map((p) => ({ ...p })),
+      viaIndex: 0,
       straight: input.straight,
     };
   }

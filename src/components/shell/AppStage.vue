@@ -13,12 +13,7 @@ import type { CardView } from "@/core/layout";
 import type { LayoutResult } from "@/core/layout";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import { announceSelection } from "@/core/a11y/announce";
-import {
-  describeSelection,
-  isSelectionEmpty,
-  type Selection,
-  type Target,
-} from "@/core/selection";
+import { type Selection, type Target } from "@/core/selection";
 import type { usePresentationSession } from "@/composables/usePresentationSession";
 
 type PresentationSession = ReturnType<typeof usePresentationSession>;
@@ -228,13 +223,6 @@ defineExpose({
           {{ fullscreen.active.value ? "Свернуть" : "На весь экран" }}
         </button>
         <button type="button" class="btn" data-testid="present-stop" @click="emit('presentStop')">Закрыть</button>
-      </div>
-      <div v-if="!isSelectionEmpty(selection) && !presentOpen" class="selection-bar" aria-label="Выделение">
-        <span>{{ describeSelection(selection) }}</span>
-        <button v-if="inspectTarget" type="button" :class="{ primary: coarsePointer }" @click="emit('openInspector')">
-          Свойства
-        </button>
-        <button type="button" @click="emit('clearSelection')">Снять</button>
       </div>
       <div v-if="pendingDelete" class="confirm-bar">
         <span>

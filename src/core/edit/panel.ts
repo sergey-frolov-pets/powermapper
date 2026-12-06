@@ -40,16 +40,20 @@ export interface ImportGroupOption {
 }
 
 export interface PanelSpec {
-  /** Мировая точка привязки: правый край карточки или рамки. */
+  /**
+   * Мировая точка: `attach` — правый край объекта (карточка/группа);
+   * `topLeft` — уже посчитанный угол панели (связи).
+   */
   at: Point;
   actions: PanelAction[];
+  place?: "attach" | "topLeft";
 }
 
 /**
  * Зазор от трассы до центра панели (React Flow / Fragiola: toolbar beside path,
  * не на path; панель центрируется, иначе «левая» сторона растёт в линию).
  */
-export const EDGE_PANEL_GAP = 72;
+export const EDGE_PANEL_GAP = 96;
 /** Ширина колонки кнопок (padding + 44px на таче). */
 export const EDGE_PANEL_W = 56;
 

@@ -46,6 +46,22 @@ describe("edge-drag: якорь до via", () => {
   const from = { id: "a", x: 0, y: 0, width: 120, height: 80 };
   const to = { id: "b", x: 300, y: 0, width: 120, height: 80 };
 
+  it("forceEnd — якорь, не mid-grab", () => {
+    const model = startEdgeDrag({
+      pointer: { x: 150, y: 40 },
+      from: { x: 0, y: 40 },
+      to: { x: 300, y: 40 },
+      via: [],
+      fromSide: "right",
+      toSide: "left",
+      straight: false,
+      forceEnd: "to",
+    });
+    expect(model.phase).toBe("anchor");
+    expect(model.end).toBe("to");
+    expect(model.via).toEqual([]);
+  });
+
   it("старт без via — фаза anchor", () => {
     const model = startEdgeDrag({
       pointer: { x: 60, y: 40 },

@@ -141,10 +141,10 @@ const TOUCH_SLOP = 8;
 let pressTimer: ReturnType<typeof setTimeout> | null = null;
 let press: { x: number; y: number; id: string; pointerId: number } | null = null;
 /**
- * Тап по уже выбранному элементу открывает свойства. Решаем на отпускании:
- * сдвинул палец — это драг, панель не всплывает.
+ * Тап-кандидат: раньше reopen открывал свойства (второй тап) — убрали.
+ * Оставляем для long-press / отличия тапа от драга.
  */
-let tapCandidate: { target: Target; x: number; y: number; reopen: boolean; moved: boolean } | null = null;
+let tapCandidate: { target: Target; x: number; y: number; moved: boolean } | null = null;
 
 function clearPress(): void {
   if (pressTimer) clearTimeout(pressTimer);
@@ -154,15 +154,6 @@ function clearPress(): void {
 
 function clearTap(): void {
   tapCandidate = null;
-}
-
-/** Выделен ровно один элемент, и это именно он? */
-function isOnlySelected(target: Target): boolean {
-  const sel = selection.value;
-  if (sel.cards.length + sel.edges.length + sel.teams.length !== 1) return false;
-  if (target.kind === "card") return sel.cards[0] === target.id;
-  if (target.kind === "edge") return sel.edges[0] === target.id;
-  return sel.teams[0] === target.id;
 }
 
 /** Тач и перо ведут себя одинаково: палец может тапнуть или потащить. */
@@ -430,6 +421,22 @@ const linkEdges = computed<LinkPath[]>(() => {
   if (!label) return links;
   return links.map((link) => (link.id === label.id ? { ...link, mid: { ...label.at } } : link));
 });
+
+/** Ручки концов выделенной связи — явный драг якоря (не mid-grab). */
+const anchorEdges = computed(() => {
+  const out: { id: string; from: Point; to: Point }[] = [];
+  for (const id of selectedEdges.value) {
+    const link = linkEdges.value.find((l) => l.id === id);
+    if (!link) continue;
+    out.push({
+      id,
+      from: link.from ?? link.points[0],
+      to: link.to ?? link.points[link.points.length - 1],
+    });
+  }
+  return out;
+});
+
 const comms = computed(() => buildComms(props.doc, props.layout));
 const commsAt = computed(() =>
   comms.value ? commsPosition(props.doc, props.layout, scoreLegend.value) : null,
@@ -570,8 +577,6 @@ function onCardDown(e: PointerEvent, id: string): void {
   e.stopPropagation();
   const additive = isAdditive(e);
   const direct = isDirectPointer(e);
-  // Повторный тап по выбранной карточке — свойства; драг её по-прежнему двигает.
-  const reopen = direct && !additive && isOnlySelected({ kind: "card", id });
   emit("pick", { kind: "card", id }, additive);
   const intent = elementIntent({
     locked: locked.value,
@@ -584,7 +589,7 @@ function onCardDown(e: PointerEvent, id: string): void {
     pan.startPan(e);
     svg.value?.setPointerCapture(e.pointerId);
     if (direct) {
-      tapCandidate = { target: { kind: "card", id }, x: e.clientX, y: e.clientY, reopen, moved: false };
+      tapCandidate = { target: { kind: "card", id }, x: e.clientX, y: e.clientY, moved: false };
     }
     return;
   }
@@ -595,7 +600,7 @@ function onCardDown(e: PointerEvent, id: string): void {
   if (!direct) return;
   // Тач: драг уже начался; ждём отпускания, чтобы отличить тап от перетаскивания,
   // и параллельно держим таймер меню — сдвиг его отменяет.
-  tapCandidate = { target: { kind: "card", id }, x: e.clientX, y: e.clientY, reopen, moved: false };
+  tapCandidate = { target: { kind: "card", id }, x: e.clientX, y: e.clientY, moved: false };
   clearPress();
   press = { x: e.clientX, y: e.clientY, id, pointerId: e.pointerId };
   pressTimer = setTimeout(() => {
@@ -687,7 +692,6 @@ function onEdgeDown(e: PointerEvent, id: string): void {
       target: { kind: "edge", id },
       x: e.clientX,
       y: e.clientY,
-      reopen: !additive && isOnlySelected({ kind: "edge", id }),
       moved: false,
     };
   }
@@ -709,7 +713,12 @@ function onEdgeDown(e: PointerEvent, id: string): void {
 }
 
 /** Начать драг связи: якорь у конца; середина/увод от хорды — via (не для прямой). */
-function beginEdgeDrag(e: PointerEvent, id: string, index?: number): void {
+function beginEdgeDrag(
+  e: PointerEvent,
+  id: string,
+  index?: number,
+  forceEnd?: "from" | "to",
+): void {
   const relation = props.doc.relations.find((r) => r.id === id);
   if (!relation) return;
   const geom = linkEdges.value.find((p) => p.id === id);
@@ -730,6 +739,7 @@ function beginEdgeDrag(e: PointerEvent, id: string, index?: number): void {
     toAlong: relation.toAlong,
     straight: relation.line === "straight",
     existingViaIndex: index,
+    forceEnd,
   });
   edgeDrag.value = {
     id,
@@ -765,6 +775,8 @@ function onLabelGrab(e: PointerEvent, id: string): void {
 function onWaypointGrab(e: PointerEvent, id: string, index: number): void {
   if (e.button !== 0) return;
   e.stopPropagation();
+  // Сначала узел — иначе pick сбрасывал выделение via.
+  emit("waypoint", id, index);
   emit("pick", { kind: "edge", id }, isAdditive(e));
   // Замок: изгиб не тянется — нажатие работает как панорама.
   if (locked.value || spaceDown.value) {
@@ -772,8 +784,20 @@ function onWaypointGrab(e: PointerEvent, id: string, index: number): void {
     svg.value?.setPointerCapture(e.pointerId);
     return;
   }
-  emit("waypoint", id, index);
   beginEdgeDrag(e, id, index);
+}
+
+/** Явный захват конца связи (якорь) — не mid-grab via. */
+function onAnchorGrab(e: PointerEvent, id: string, end: "from" | "to"): void {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  emit("pick", { kind: "edge", id }, isAdditive(e));
+  if (locked.value || spaceDown.value) {
+    pan.startPan(e);
+    svg.value?.setPointerCapture(e.pointerId);
+    return;
+  }
+  beginEdgeDrag(e, id, undefined, end);
 }
 
 function onWaypointRemove(id: string, index: number): void {
@@ -917,7 +941,6 @@ function onPointerMove(e: PointerEvent): void {
 
 function onPointerUp(e?: PointerEvent): void {
   clearPress();
-  const tap = tapCandidate;
   tapCandidate = null;
   if (linking.value) {
     finishLink();
@@ -939,7 +962,6 @@ function onPointerUp(e?: PointerEvent): void {
     touchTap = null;
   }
   const labelRoute = labelDrag.value;
-  const labelMoved = Boolean(labelRoute?.moved);
   if (labelRoute) {
     labelDrag.value = null;
     if (labelRoute.moved) {
@@ -950,7 +972,6 @@ function onPointerUp(e?: PointerEvent): void {
     }
   }
   const edgeRoute = edgeDrag.value;
-  const edgeMoved = Boolean(edgeRoute?.moved);
   if (edgeRoute) {
     edgeDrag.value = null;
     if (edgeRoute.moved) {
@@ -974,7 +995,6 @@ function onPointerUp(e?: PointerEvent): void {
     marquee.value = null;
   }
   const drag = dragging.value;
-  const cardMoved = Boolean(drag?.moved);
   if (drag?.moved) {
     const moves = drag.items.map((it) => ({
       id: it.id,
@@ -987,19 +1007,6 @@ function onPointerUp(e?: PointerEvent): void {
   if (drag) drag.guides = [];
   dragging.value = null;
   pan.endPan();
-  // Тап по уже выбранному — свойства. После драга связи/подписи/карточки не открываем
-  // (порог драга 3px меньше tap-slop 8px — иначе инспектор всплывает при микросдвиге).
-  if (
-    tap &&
-    tap.reopen &&
-    !tap.moved &&
-    !cardMoved &&
-    !edgeMoved &&
-    !labelMoved &&
-    e?.type === "pointerup"
-  ) {
-    emit("inspect", tap.target);
-  }
 }
 
 /** Прерванный жест (системный скролл, звонок): ничего не применяем и панель не открываем. */
@@ -1059,12 +1066,20 @@ function fit(): void {
   );
 }
 
-/** Экранное положение панели: мировая точка привязки через текущий зум и сдвиг. */
+/** Экранное положение панели: мировая точка через зум/сдвиг. */
 const panelPos = computed(() => {
-  const at = props.panel?.at;
+  const panel = props.panel;
+  const at = panel?.at;
   if (!at) return { left: -999, top: -999 };
   const x = at.x * pan.scale.value + pan.tx.value;
   const y = at.y * pan.scale.value + pan.ty.value;
+  // Связь: at уже top-left в мире — без +14, иначе панель наползает на трассу.
+  if (panel.place === "topLeft") {
+    return {
+      left: Math.min(Math.max(8, x), Math.max(8, size.value.w - 54)),
+      top: Math.min(Math.max(8, y), Math.max(8, size.value.h - 80)),
+    };
+  }
   return {
     left: Math.min(Math.max(8, x + 14), Math.max(8, size.value.w - 54)),
     top: Math.min(Math.max(8, y), Math.max(8, size.value.h - 80)),
@@ -1094,6 +1109,7 @@ const gestureActive = computed(() =>
     selectedEdges,
     selectedTeams,
     waypointEdges,
+    anchorEdges,
     linkEdges,
     comms,
     commsAt,
@@ -1129,6 +1145,7 @@ const gestureActive = computed(() =>
     onLabelGrab,
     onWaypointGrab,
     onWaypointRemove,
+    onAnchorGrab,
     onPointerMove,
     onPointerUp,
     onPointerCancel,
