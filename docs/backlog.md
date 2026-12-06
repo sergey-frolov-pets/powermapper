@@ -69,6 +69,7 @@ _Оптимизация 06.12.2026: закрыты фактически сдел
 - [x] R2 · Разбор `PowerCanvas.vue` → `usePowerCanvas` + `styles/canvas.css` (≤500; факт ~230) — BL-171
 - [x] R3 · Разбор `InspectorPanel.vue` → Person/Relation fields + `usePersonDraft` + `styles/inspector.css` (оболочка ≤250; факт ~212) — BL-172
 - [x] R4 · Границы модулей: `core/layout` фасад, 0 vendor в SFC, `powermapper.locale` — BL-173
+- [x] R5 · ESLint flat + `npm run lint` в CI + Playwright smoke e2e — BL-174
 
 ## В работе
 
@@ -77,7 +78,7 @@ _Оптимизация 06.12.2026: закрыты фактически сдел
 ## Предстоит
 
 ### Рефакторинг (до крупных фич в App/холсте) — см. `docs/refactor.md`
-- [ ] R5 · ESLint flat config + lint в CI + Playwright smoke e2e — BL-174
+_эпик R0–R5 закрыт; дальше продуктовые M3–M6 и UX (BL-151/161/177)._
 
 ### Холст / UI (добивка M1–M2)
 - [ ] M1 · Заголовок рамки команды перекрывается карточками — BL-151
