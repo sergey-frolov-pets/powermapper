@@ -212,7 +212,12 @@ export function useContextActions(deps: ContextActionsDeps) {
   function onRoute(
     id: string,
     via: { x: number; y: number }[],
-    sides?: { fromSide?: "top" | "bottom" | "left" | "right"; toSide?: "top" | "bottom" | "left" | "right" },
+    sides?: {
+      fromSide?: "top" | "bottom" | "left" | "right";
+      toSide?: "top" | "bottom" | "left" | "right";
+      fromAlong?: number;
+      toAlong?: number;
+    },
   ): void {
     const relation = deps.doc.value?.relations.find((r) => r.id === id);
     patchRelation(
@@ -223,6 +228,8 @@ export function useContextActions(deps: ContextActionsDeps) {
             via: via.length ? via : undefined,
             ...(sides?.fromSide !== undefined ? { fromSide: sides.fromSide } : {}),
             ...(sides?.toSide !== undefined ? { toSide: sides.toSide } : {}),
+            ...(sides?.fromAlong !== undefined ? { fromAlong: sides.fromAlong } : {}),
+            ...(sides?.toAlong !== undefined ? { toAlong: sides.toAlong } : {}),
           },
     );
   }

@@ -102,7 +102,7 @@ function collectEnds(routes: readonly LaneRoute[], cards: readonly LaneCard[]): 
   return ends;
 }
 
-function writePort(end: EndRef, next: number, horizontal: boolean, cards: readonly LaneCard[] = []): void {
+function writePort(end: EndRef, next: number, horizontal: boolean, _cards: readonly LaneCard[] = []): void {
   const point = end.route.points[end.index];
   const neighbour =
     end.index === 0 ? end.route.points[1] : end.route.points[end.route.points.length - 2];
@@ -114,35 +114,12 @@ function writePort(end: EndRef, next: number, horizontal: boolean, cards: readon
     ? Math.abs(neighbour.x - old) < EPS
     : Math.abs(neighbour.y - old) < EPS;
   if (!aligned) return;
-  // Соседний конец на своей карточке: не выталкивать за usable (иначе угол).
+  // Другой конец связи — на чужой карточке: не тянем, иначе ломаем её even-slots.
   const otherIndex = end.index === 0 ? end.route.points.length - 1 : 0;
-  const otherIsEnd = neighbour === end.route.points[otherIndex];
-  let neighbourNext = next;
-  if (otherIsEnd && cards.length) {
-    const otherCard = cards.find((c) => c.id === (end.index === 0 ? end.route.toId : end.route.fromId));
-    if (otherCard) {
-      const inset = cornerInset(horizontal ? otherCard.width : otherCard.height);
-      const lo = (horizontal ? otherCard.x : otherCard.y) + inset;
-      const hi = (horizontal ? otherCard.x + otherCard.width : otherCard.y + otherCard.height) - inset;
-      if (hi >= lo) neighbourNext = clamp(next, lo, hi);
-    }
-  }
-  if (horizontal) neighbour.x = neighbourNext;
-  else neighbour.y = neighbourNext;
-  // Если соседа зажали — текущий конец тоже на общий коридор в пересечении.
-  if (neighbourNext !== next && otherIsEnd) {
-    const inset = cornerInset(horizontal ? end.card.width : end.card.height);
-    const lo = (horizontal ? end.card.x : end.card.y) + inset;
-    const hi = (horizontal ? end.card.x + end.card.width : end.card.y + end.card.height) - inset;
-    const shared = hi >= lo ? clamp(neighbourNext, lo, hi) : neighbourNext;
-    if (horizontal) {
-      point.x = shared;
-      neighbour.x = shared;
-    } else {
-      point.y = shared;
-      neighbour.y = shared;
-    }
-  }
+  if (neighbour === end.route.points[otherIndex]) return;
+  // Промежуточный stub того же пятачка — держим общий x/y.
+  if (horizontal) neighbour.x = next;
+  else neighbour.y = next;
 }
 
 /**
@@ -685,6 +662,11 @@ function clampEndsToUsable(routes: readonly LaneRoute[], cards: readonly LaneCar
  */
 function alignVerticalCorridors(routes: readonly LaneRoute[], cards: readonly LaneCard[]): void {
   const ends = collectEnds(routes, cards);
+  const edgeBusy = new Map<string, number>();
+  for (const end of ends) {
+    const key = `${end.card.id}|${end.side}`;
+    edgeBusy.set(key, (edgeBusy.get(key) ?? 0) + 1);
+  }
   for (const route of routes) {
     if (route.kind === "reports") continue;
     if (route.points.length < 2) continue;
@@ -697,6 +679,9 @@ function alignVerticalCorridors(routes: readonly LaneRoute[], cards: readonly La
     if (!a || !b) continue;
     if (a.side !== "top" && a.side !== "bottom") continue;
     if (b.side !== "top" && b.side !== "bottom") continue;
+    // Много якорей на грани — even-slots важнее общего коридора.
+    if ((edgeBusy.get(`${a.card.id}|${a.side}`) ?? 0) > 1) continue;
+    if ((edgeBusy.get(`${b.card.id}|${b.side}`) ?? 0) > 1) continue;
     const insetA = cornerInset(a.card.width);
     const insetB = cornerInset(b.card.width);
     const lo = Math.max(a.card.x + insetA, b.card.x + insetB);

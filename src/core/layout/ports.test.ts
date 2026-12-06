@@ -114,13 +114,13 @@ describe("assignPorts", () => {
     const doc = parseMermaid(SAMPLE_TEAMS).doc!;
     const layout = computeLayout(doc);
     const reports = layout.links.find((l) => l.relation.from === "ops" && l.relation.to === "dev")!;
-    expect(Math.abs(reports.from.x - reports.to.x)).toBeLessThan(1);
+    // Ломаная ортогональна (even-slots на разных карточках могут дать полку).
     for (let i = 0; i < reports.points.length - 1; i += 1) {
       const a = reports.points[i];
       const b = reports.points[i + 1];
       const dx = Math.abs(a.x - b.x);
       const dy = Math.abs(a.y - b.y);
-      if (dy < 0.6) expect(dx).toBeGreaterThanOrEqual(16);
+      expect(dx < 0.6 || dy < 0.6).toBe(true);
     }
     const release = layout.links.find((l) => l.relation.label === "релиз")!;
     const ops = layout.cards.find((c) => c.id === "ops")!;
@@ -134,6 +134,57 @@ describe("assignPorts", () => {
     expect(Math.abs(release.to.x - reports.from.x)).toBeGreaterThan(24);
     expect(release.from.x).not.toBeCloseTo(reports.to.x, 0);
     expect(release.to.x).not.toBeCloseTo(reports.from.x, 0);
+    // На грани ops снизу — ровно even-slots, без кучи.
+    const { lo, hi } = (() => {
+      const inset = cornerInset(ops.width);
+      return { lo: ops.x + inset, hi: ops.x + ops.width - inset };
+    })();
+    const expected = evenEdgeSlots(2, lo, hi);
+    const xs = [release.to.x, reports.from.x].sort((a, b) => a - b);
+    expect(xs[0]).toBeCloseTo(expected[0], 0);
+    expect(xs[1]).toBeCloseTo(expected[1], 0);
+  });
+
+  it("fromAlong меняет порядок even-slots на грани", () => {
+    const cards = new Map([
+      ["a", { id: "a", x: 0, y: 0, width: 200, height: 80 }],
+      ["b", { id: "b", x: 0, y: 200, width: 100, height: 80 }],
+      ["c", { id: "c", x: 100, y: 200, width: 100, height: 80 }],
+    ]);
+    const base = assignPorts(
+      [
+        { id: "r1", fromId: "a", toId: "b", kind: "reports", fromSide: "bottom", toSide: "top" },
+        { id: "r2", fromId: "a", toId: "c", kind: "reports", fromSide: "bottom", toSide: "top" },
+      ],
+      cards,
+    );
+    const x1 = base.get("r1")!.from.point.x;
+    const x2 = base.get("r2")!.from.point.x;
+    expect(x1).toBeLessThan(x2);
+    const swapped = assignPorts(
+      [
+        {
+          id: "r1",
+          fromId: "a",
+          toId: "b",
+          kind: "reports",
+          fromSide: "bottom",
+          toSide: "top",
+          fromAlong: 180,
+        },
+        {
+          id: "r2",
+          fromId: "a",
+          toId: "c",
+          kind: "reports",
+          fromSide: "bottom",
+          toSide: "top",
+          fromAlong: 20,
+        },
+      ],
+      cards,
+    );
+    expect(swapped.get("r1")!.from.point.x).toBeGreaterThan(swapped.get("r2")!.from.point.x);
   });
 
   it("ранговое влияние: авто верх/низ, явный боковой якорь сохраняется", () => {

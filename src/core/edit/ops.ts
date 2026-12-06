@@ -138,7 +138,12 @@ type Waypoints = NonNullable<Relation["via"]>;
 export function routePatch(
   relation: Relation,
   via: Waypoints,
-  sides?: { fromSide?: Relation["fromSide"]; toSide?: Relation["toSide"] },
+  sides?: {
+    fromSide?: Relation["fromSide"];
+    toSide?: Relation["toSide"];
+    fromAlong?: number;
+    toAlong?: number;
+  },
 ): Partial<Relation> {
   const patch: Partial<Relation> = {};
   if (relation.line === "straight") {
@@ -148,6 +153,8 @@ export function routePatch(
   }
   if (sides?.fromSide !== undefined) patch.fromSide = sides.fromSide;
   if (sides?.toSide !== undefined) patch.toSide = sides.toSide;
+  if (sides?.fromAlong !== undefined) patch.fromAlong = sides.fromAlong;
+  if (sides?.toAlong !== undefined) patch.toAlong = sides.toAlong;
   return patch;
 }
 

@@ -341,18 +341,22 @@ function quickElbow(
   const hard = [...others, ...own];
   const clear = (a: Pt, b: Pt): boolean => !blocked(a, b, hard);
 
-  /** Микросдвиг портов схлопываем — иначе Z на 2–4 px. */
+  /** Микросдвиг без явных портов схлопываем — иначе Z на 2–4 px. */
   const JOG = 14;
   let a = p1;
   let b = p2;
-  if (Math.abs(a.x - b.x) > 0.5 && Math.abs(a.x - b.x) < JOG && Math.abs(a.y - b.y) >= JOG) {
-    const x = (a.x + b.x) / 2;
-    a = { x, y: a.y };
-    b = { x, y: b.y };
-  } else if (Math.abs(a.y - b.y) > 0.5 && Math.abs(a.y - b.y) < JOG && Math.abs(a.x - b.x) >= JOG) {
-    const y = (a.y + b.y) / 2;
-    a = { x: a.x, y };
-    b = { x: b.x, y };
+  const pinnedPorts = Boolean(fromPort && toPort);
+  // Явные even-slots не двигаем: иначе якоря сползают в кучу к среднему.
+  if (!pinnedPorts) {
+    if (Math.abs(a.x - b.x) > 0.5 && Math.abs(a.x - b.x) < JOG && Math.abs(a.y - b.y) >= JOG) {
+      const x = (a.x + b.x) / 2;
+      a = { x, y: a.y };
+      b = { x, y: b.y };
+    } else if (Math.abs(a.y - b.y) > 0.5 && Math.abs(a.y - b.y) < JOG && Math.abs(a.x - b.x) >= JOG) {
+      const y = (a.y + b.y) / 2;
+      a = { x: a.x, y };
+      b = { x: b.x, y };
+    }
   }
 
   if ((Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5) && clear(a, b)) {
@@ -383,21 +387,9 @@ function quickElbow(
       y: b.y + toPort.normal.y * stubLen,
     };
     if (!insideRect(stubA, ownInflated[0]) && !insideRect(stubB, ownInflated[1])) {
-      // Прямая между пятачками, если уже на одной оси.
-      if (Math.abs(stubA.x - stubB.x) < JOG || Math.abs(stubA.y - stubB.y) < JOG) {
-        const sx =
-          Math.abs(stubA.x - stubB.x) < JOG ? (stubA.x + stubB.x) / 2 : stubA.x;
-        const sy =
-          Math.abs(stubA.y - stubB.y) < JOG ? (stubA.y + stubB.y) / 2 : stubA.y;
-        const sa =
-          Math.abs(stubA.x - stubB.x) < JOG
-            ? { x: sx, y: stubA.y }
-            : { x: stubA.x, y: sy };
-        const sb =
-          Math.abs(stubA.x - stubB.x) < JOG
-            ? { x: sx, y: stubB.y }
-            : { x: stubB.x, y: sy };
-        consider([a, sa, sb, b]);
+      // Уже на одной оси — прямая между пятачками (без усреднения портов).
+      if (Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5) {
+        consider([a, stubA, stubB, b]);
       }
       consider([a, stubA, { x: stubB.x, y: stubA.y }, stubB, b]);
       consider([a, stubA, { x: stubA.x, y: stubB.y }, stubB, b]);
