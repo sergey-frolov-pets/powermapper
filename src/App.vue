@@ -22,6 +22,7 @@ import { processPhoto } from "@/core/photo/process";
 import { putAsset } from "@/data/idb/store";
 import { ShortcutRegistry } from "@/core/shortcuts";
 import { emptySelection } from "@/core/selection";
+import { registerNudgeShortcuts } from "@/composables/useCanvasNudge";
 import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
 import type { PowerMapDoc } from "@/core/model/doc";
@@ -202,9 +203,18 @@ shortcuts.register({ id: "relayout", label: "Авто-раскладка", combo
 shortcuts.register({ id: "duplicate", label: "Дублировать карточку", combo: "Ctrl+D", run: () => duplicateSelection() });
 shortcuts.register({ id: "copy", label: "Скопировать карточки", combo: "Ctrl+C", run: () => copySelected() });
 shortcuts.register({ id: "paste", label: "Вставить карточки", combo: "Ctrl+V", run: () => pasteHere() });
+registerNudgeShortcuts(shortcuts, {
+  selection,
+  layout,
+  presentOpen: present.open,
+  isLocked: () => Boolean(stageRef.value?.isLocked?.()),
+  onMoveMany,
+});
+
 function onCanvasPick(target: Parameters<typeof onPick>[0], additive: boolean): void {
   if (consumeLinkPick(target)) return;
   onPick(target, additive);
+  stageRef.value?.focusCanvas?.();
 }
 
 function onCanvasInspect(target: Parameters<typeof openInspectorFor>[0]): void {
