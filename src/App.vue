@@ -58,6 +58,7 @@ const {
 const issues = ref<ExtParseError[]>([]);
 const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
+const stripBuilderOpen = ref(false);
 const photoError = ref<string | null>(null);
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
@@ -155,9 +156,10 @@ shortcuts.register({ id: "duplicate", label: "Дублировать карто�
 shortcuts.register({ id: "copy", label: "Скопировать карточки", combo: "Ctrl+C", run: () => copySelected() });
 shortcuts.register({ id: "paste", label: "Вставить карточки", combo: "Ctrl+V", run: () => pasteHere() });
 shortcuts.register({
-  id: "escape", label: "Снять выделение / закрыть импорт", combo: "Escape",
+  id: "escape", label: "Снять выделение / закрыть диалог", combo: "Escape",
   run: () => {
     if (ctxMenu.value) { ctxMenu.value = null; return; }
+    if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
     if (importOpen.value) { importOpen.value = false; return; }
     if (pendingDelete.value) { pendingDelete.value = null; return; }
@@ -204,7 +206,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
       @toggle-import="toggleImport" @download-svg="downloadSvg" @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
-      @strip-update="onStripUpdate" @relayout="relayoutAll" @open-doc="openSavedDoc"
+      @open-strip-builder="stripBuilderOpen = true; drawerOpen = false" @relayout="relayoutAll" @open-doc="openSavedDoc"
       @install-pwa="installPwa" @dismiss-ios-tip="dismissIosTip"
     />
 
@@ -232,12 +234,13 @@ function setGroupFile(el: HTMLInputElement | null): void {
     <AppDialogs
       :ctx-menu="ctxMenu" :ctx-items="ctxItems" :team-dialog="teamDialog" :team-delete="teamDelete"
       :pending-groups="pendingGroups" :doc="doc" :import-open="importOpen" :import-text="importText"
-      :issues="issues" :source-text="sourceText"
+      :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen"
       @ctx-pick="onCtxPick" @close-ctx="ctxMenu = null" @group-file="onGroupFile"
       @set-group-file="setGroupFile" @save-team="saveTeam" @close-team="teamDialog = null"
       @confirm-groups="insertGroups" @close-groups="pendingGroups = null" @delete-group="deleteGroup"
       @clear-team-delete="teamDelete = null" @update:import-text="onImportText" @close-import="importOpen = false"
-      @submit-import="loadSource(importText)"
+      @submit-import="loadSource(importText)" @strip-update="onStripUpdate"
+      @close-strip-builder="stripBuilderOpen = false"
     />
   </main>
 </template>
