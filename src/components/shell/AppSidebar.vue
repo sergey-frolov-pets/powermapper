@@ -31,6 +31,7 @@ const emit = defineEmits<{
   startSample: [];
   toggleImport: [];
   openExcel: [];
+  openPhotos: [];
   downloadSvg: [];
   undo: [];
   redo: [];
@@ -74,6 +75,7 @@ const emit = defineEmits<{
         <div class="actions">
           <button type="button" class="btn" @click="emit('toggleImport')">Mermaid</button>
           <button type="button" class="btn" data-testid="open-excel" @click="emit('openExcel')">Excel</button>
+          <button type="button" class="btn" data-testid="open-photos" @click="emit('openPhotos')">Фото</button>
           <button type="button" class="btn" :disabled="!doc" @click="emit('downloadSvg')">SVG</button>
         </div>
       </div>

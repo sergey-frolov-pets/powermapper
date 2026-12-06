@@ -20,6 +20,7 @@ import { emptySelection } from "@/core/selection";
 import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
 import type { PowerMapDoc } from "@/core/model/doc";
+import type { PhotoIndex } from "@/core/photo/index-files";
 import { SAMPLE_TEAMS } from "@/samples";
 
 const appVersion = __APP_VERSION__;
@@ -63,6 +64,8 @@ const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
 const stripBuilderOpen = ref(false);
 const excelOpen = ref(false);
+const photosOpen = ref(false);
+const photoIndex = ref<PhotoIndex | null>(null);
 const photoError = ref<string | null>(null);
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
@@ -94,6 +97,18 @@ function toggleImport(): void {
 function openExcel(): void {
   excelOpen.value = true;
   importOpen.value = false;
+  photosOpen.value = false;
+}
+function openPhotos(): void {
+  photosOpen.value = true;
+  excelOpen.value = false;
+  importOpen.value = false;
+}
+function onPhotosIndexed(index: PhotoIndex): void {
+  photoIndex.value = index;
+  photosOpen.value = false;
+  // BL-106: ручное сопоставление. Пока сохраняем индекс и сообщаем готовность.
+  say(`Индекс фото: ${index.entries.length} из «${index.label}». Сопоставление — BL-106.`);
 }
 function onExcelApply(payload: { doc: PowerMapDoc; issues: ImportIssue[]; diff: ImportDiff }): void {
   replaceDoc(payload.doc);
@@ -198,6 +213,7 @@ shortcuts.register({
     if (drawerOpen.value) { drawerOpen.value = false; return; }
     if (importOpen.value) { importOpen.value = false; return; }
     if (excelOpen.value) { excelOpen.value = false; return; }
+    if (photosOpen.value) { photosOpen.value = false; return; }
     if (pendingDelete.value) { pendingDelete.value = null; return; }
     setSelection(emptySelection());
   },
@@ -240,7 +256,8 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :app-version="appVersion" :app-version-title="appVersionTitle"
       :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
-      @toggle-import="toggleImport" @open-excel="openExcel" @download-svg="downloadSvg" @undo="undo" @redo="redo"
+      @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotos"
+      @download-svg="downloadSvg" @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
@@ -272,7 +289,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
     <AppDialogs
       :ctx-menu="ctxMenu" :ctx-items="ctxItems" :team-dialog="teamDialog" :team-delete="teamDelete"
       :pending-groups="pendingGroups" :doc="doc" :import-open="importOpen" :import-text="importText"
-      :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen" :excel-open="excelOpen"
+      :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen" :excel-open="excelOpen" :photos-open="photosOpen"
       @ctx-pick="onCtxPick" @close-ctx="ctxMenu = null" @group-file="onGroupFile"
       @set-group-file="setGroupFile" @save-team="saveTeam" @close-team="teamDialog = null"
       @confirm-groups="insertGroups" @close-groups="pendingGroups = null" @delete-group="deleteGroup"
@@ -280,6 +297,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @submit-import="loadSource(importText)" @strip-update="onStripUpdate"
       @close-strip-builder="stripBuilderOpen = false"
       @close-excel="excelOpen = false" @excel-apply="onExcelApply"
+      @close-photos="photosOpen = false" @photos-indexed="onPhotosIndexed"
     />
   </main>
 </template>
