@@ -230,6 +230,11 @@ export interface GeometryInput {
   /** Те же препятствия с минимальным зазором: ручные изгибы стоят вплотную к карточке. */
   viaObstacles?: readonly Rect[];
   gap: number;
+  /**
+   * Смещение кривой вбок (±1, ±2…): несколько связей с близким хордом
+   * не рисуются одной дугой.
+   */
+  lane?: number;
 }
 
 export interface Geometry {
@@ -239,6 +244,9 @@ export interface Geometry {
   /** Готовый SVG-путь, если он сложнее «соединить точки» (скруглённые углы). */
   path?: string;
 }
+
+/** Радиус скругления углов ломаной — единый для холста и экспорта. */
+export const LINK_CORNER = 14;
 
 /**
  * Быстрый путь без A*: прямая по оси или один угол. В дереве подчинения так
@@ -295,13 +303,22 @@ function insideRect(p: Pt, r: Rect): boolean {
   return p.x > r.x + 0.5 && p.x < r.x + r.width - 0.5 && p.y > r.y + 0.5 && p.y < r.y + r.height - 0.5;
 }
 
+function finishElbow(points: Pt[], from: Pt, to: Pt): Geometry {
+  const rounded = points.map((p) => ({ x: round(p.x), y: round(p.y) }));
+  return {
+    points: rounded,
+    from: { x: round(from.x), y: round(from.y) },
+    to: { x: round(to.x), y: round(to.y) },
+    path: roundedPath(rounded, LINK_CORNER),
+  };
+}
+
 function elbowGeometry(input: GeometryInput): Geometry {
   const via = input.via;
   if (!via.length) {
     const quick = quickElbow(input.from, input.to, input.obstacles, input.gap);
     if (quick) {
-      const points = quick.points.map((p) => ({ x: round(p.x), y: round(p.y) }));
-      return { points, from: points[0], to: points[points.length - 1] };
+      return finishElbow(quick.points, quick.points[0], quick.points[quick.points.length - 1]);
     }
   }
   const towardFrom = via.length ? via[0] : { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 };
@@ -346,9 +363,9 @@ function elbowGeometry(input: GeometryInput): Geometry {
       [fallbackA, ...via, fallbackB],
       via.length ? input.viaObstacles ?? input.obstacles : input.obstacles,
     );
-    return { points: core, from: fallbackA, to: fallbackB };
+    return finishElbow(core, fallbackA, fallbackB);
   }
-  return { points: best.points, from: best.start, to: best.end };
+  return finishElbow(best.points, best.start, best.end);
 }
 
 function straightGeometry(input: GeometryInput): Geometry {
@@ -455,6 +472,20 @@ function bezierSamples(start: Pt, c1: Pt, c2: Pt, end: Pt, steps = 24): Pt[] {
   return out;
 }
 
+function softOrthoCurve(input: GeometryInput, start: Pt, end: Pt): Geometry | null {
+  const quick = quickElbow(input.from, input.to, input.obstacles, input.gap);
+  const poly = quick ? quick.points : orthogonalPath(start, end, input.obstacles);
+  if (poly.length < 2) return null;
+  // Слишком изломанный обход хуже короткой дуги — оставляем Безье.
+  if (bendCount(poly) > 4) return null;
+  return {
+    points: poly.map((p) => ({ x: round(p.x), y: round(p.y) })),
+    from: { x: round(poly[0].x), y: round(poly[0].y) },
+    to: { x: round(poly[poly.length - 1].x), y: round(poly[poly.length - 1].y) },
+    path: roundedPath(poly, LINK_CORNER),
+  };
+}
+
 function curveGeometry(input: GeometryInput): Geometry {
   const via = input.via;
   const toCenter = { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 };
@@ -470,10 +501,12 @@ function curveGeometry(input: GeometryInput): Geometry {
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const len = Math.hypot(dx, dy) || 1;
+  const lane = input.lane ?? 0;
   // Карточки на одной строке: дуга снизу, иначе получилась бы петля.
   const sameRow = Math.abs(dy) < 40;
   if (len < 90 && sameRow) {
-    const below = Math.max(input.from.y + input.from.height, input.to.y + input.to.height) + 26;
+    const below =
+      Math.max(input.from.y + input.from.height, input.to.y + input.to.height) + 26 + Math.abs(lane) * 12;
     start = { x: input.from.x + input.from.width / 2, y: input.from.y + input.from.height };
     end = { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height };
     const samples: Pt[] = [];
@@ -488,10 +521,19 @@ function curveGeometry(input: GeometryInput): Geometry {
     return { points: samples, from: start, to: end };
   }
 
+  // Иерархический зазор (родитель ↔ потомок): мягкая ломаная читается лучше дуги
+  // и потом разводится по полосам вместе с подчинением.
+  const rankGap = Math.abs(dy) > Math.max(input.from.height, input.to.height) * 0.6;
+  if (rankGap || len > 220) {
+    const soft = softOrthoCurve(input, start, end);
+    if (soft) return soft;
+  }
+
   // Плавная дуга: пробуем обе стороны и несколько амплитуд, чтобы не лечь на карточку.
   const nx = -dy / len;
   const ny = dx / len;
-  const base = Math.max(18, Math.min(64, len * 0.22));
+  const base = Math.max(18, Math.min(64, len * 0.22)) + Math.abs(lane) * 10;
+  const prefer = lane === 0 ? 1 : Math.sign(lane) || 1;
   const all = input.viaObstacles ?? input.obstacles;
   const pad = base * 3.6 + 24;
   const lo = { x: Math.min(start.x, end.x) - pad, y: Math.min(start.y, end.y) - pad };
@@ -505,8 +547,9 @@ function curveGeometry(input: GeometryInput): Geometry {
       r.y < hi.y &&
       r.y + r.height > lo.y,
   );
-  for (const side of [1, -1]) {
-    for (const scale of [1, 2.6]) {
+  const sides = prefer >= 0 ? [1, -1] : [-1, 1];
+  for (const side of sides) {
+    for (const scale of [1, 1.8, 2.6, 3.4]) {
       const amp = base * scale * side;
       const c1 = { x: start.x + dx * 0.25 + nx * amp, y: start.y + dy * 0.25 + ny * amp };
       const c2 = { x: start.x + dx * 0.75 + nx * amp, y: start.y + dy * 0.75 + ny * amp };
@@ -514,11 +557,11 @@ function curveGeometry(input: GeometryInput): Geometry {
       if (!curveHits(samples, sideObstacles)) return { points: samples, from: start, to: end };
     }
   }
-  // Дуга не нашла чистого места: ведём трассу в обход и скругляем углы —
-  // визуально кривая, по сути та же ломаная с закруглениями.
-  const quick = quickElbow(input.from, input.to, input.obstacles, input.gap);
-  const poly = quick ? quick.points : orthogonalPath(start, end, input.obstacles);
-  return { points: poly, from: start, to: end, path: roundedPath(poly, 12) };
+  // Дуга не нашла чистого места: ведём трассу в обход и скругляем углы.
+  const soft = softOrthoCurve(input, start, end);
+  if (soft) return soft;
+  const poly = orthogonalPath(start, end, input.obstacles);
+  return finishElbow(poly, start, end);
 }
 
 /** Скругление углов ломаной: кривая без «сплайновых» выбросов за карточку. */
@@ -561,6 +604,7 @@ export function geometryPath(geometry: Geometry, shape: LinkShape): string {
   const pts = geometry.points;
   if (pts.length === 0) return "";
   if (geometry.path) return geometry.path;
+  if (shape === "elbow" && pts.length > 2) return roundedPath(pts, LINK_CORNER);
   if (shape === "curve" && pts.length > 2) return splinePath(pts);
   return pts
     .map((p, i) => `${i === 0 ? "M" : "L"} ${round(p.x)} ${round(p.y)}`)
