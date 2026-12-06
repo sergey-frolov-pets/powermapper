@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { EDGE_PANEL_GAP, edgePanelAt } from "./panel";
+import { EDGE_PANEL_GAP, EDGE_PANEL_W, edgePanelAt } from "./panel";
 
 describe("edgePanelAt", () => {
-  it("ставит панель сбоку от горизонтальной связи, не на mid", () => {
+  it("не накрывает горизонтальную связь: зазор до хорды ≥ половины панели", () => {
     const link = {
       from: { x: 0, y: 40 },
       to: { x: 200, y: 40 },
@@ -12,12 +12,48 @@ describe("edgePanelAt", () => {
       ],
     };
     const at = edgePanelAt(link, [], 3);
-    // Смещение по нормали ≈ ±GAP от середины сегмента.
-    expect(Math.abs(at.x - 100)).toBeLessThan(1);
-    expect(Math.abs(Math.abs(at.y + (3 * 38 + 10) / 2 - 40) - EDGE_PANEL_GAP)).toBeLessThan(0.5);
+    const panelH = 3 * 42 + 12;
+    const cx = at.x + EDGE_PANEL_W / 2;
+    const cy = at.y + panelH / 2;
+    // Центр панели далеко от хорды y=40.
+    expect(Math.abs(cy - 40)).toBeGreaterThanOrEqual(EDGE_PANEL_GAP - 1);
+    expect(Math.abs(cx - 100)).toBeLessThan(EDGE_PANEL_GAP + 60);
   });
 
-  it("выбирает сторону дальше от карточки", () => {
+  it("у вертикального «релиз» панель не пересекает трассу", () => {
+    const link = {
+      from: { x: 190, y: 416 },
+      to: { x: 194, y: 352 },
+      // Лёгкая дуга вправо, как авто-bow.
+      points: [
+        { x: 190, y: 416 },
+        { x: 210, y: 400 },
+        { x: 213, y: 384 },
+        { x: 210, y: 368 },
+        { x: 194, y: 352 },
+      ],
+    };
+    const ops = { x: 144, y: 208, width: 137, height: 144 };
+    const dev = { x: 135, y: 416, width: 148, height: 144 };
+    const at = edgePanelAt(link, [ops, dev], 4);
+    const panelH = 4 * 42 + 12;
+    const rect = { x: at.x, y: at.y, w: EDGE_PANEL_W, h: panelH };
+    // Ни одна точка трассы не внутри панели.
+    for (const p of link.points) {
+      const inside =
+        p.x >= rect.x && p.x <= rect.x + rect.w && p.y >= rect.y && p.y <= rect.y + rect.h;
+      expect(inside).toBe(false);
+    }
+    // Центр не внутри карточек.
+    const cx = at.x + EDGE_PANEL_W / 2;
+    const cy = at.y + panelH / 2;
+    for (const c of [ops, dev]) {
+      const inside = cx >= c.x && cx <= c.x + c.width && cy >= c.y && cy <= c.y + c.height;
+      expect(inside).toBe(false);
+    }
+  });
+
+  it("выбирает сторону дальше от карточки слева", () => {
     const link = {
       from: { x: 100, y: 0 },
       to: { x: 100, y: 120 },
@@ -26,8 +62,7 @@ describe("edgePanelAt", () => {
         { x: 100, y: 120 },
       ],
     };
-    // Карточка слева от вертикали — панель уходит вправо (x > 100).
     const at = edgePanelAt(link, [{ x: 0, y: 20, width: 80, height: 80 }], 2);
-    expect(at.x).toBeGreaterThan(100 + EDGE_PANEL_GAP - 1);
+    expect(at.x + EDGE_PANEL_W / 2).toBeGreaterThan(100);
   });
 });
