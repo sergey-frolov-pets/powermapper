@@ -239,10 +239,29 @@ describe("edge-drag: якорь до via", () => {
     expect(onRight.fromAlong).toBeDefined();
   });
 
+  it("драг одного конца не двигает якорь на другой карточке", () => {
+    const start = startEdgeDrag({
+      pointer: { x: 120, y: 40 },
+      from: { x: 120, y: 40 },
+      to: { x: 200, y: 40 },
+      via: [],
+      fromSide: "right",
+      toSide: "left",
+      fromAlong: 40,
+      toAlong: 40,
+      straight: true,
+      forceEnd: "from",
+    });
+    const next = stepEdgeDrag(start, { from, to }, { x: 60, y: -20 });
+    expect(next.toSide).toBe("left");
+    expect(next.toAlong).toBe(40);
+    expect(next.fromSide).toBeDefined();
+  });
+
   it("якорь едет непрерывно по грани и переходит на соседнюю", () => {
     const box = { id: "a", x: 0, y: 0, width: 120, height: 80 };
     const peer = { id: "b", x: 200, y: 0, width: 120, height: 80 };
-    const start = startEdgeDrag({
+    let model = startEdgeDrag({
       pointer: { x: 40, y: 80 },
       from: { x: 40, y: 80 },
       to: { x: 200, y: 40 },
@@ -251,10 +270,13 @@ describe("edge-drag: якорь до via", () => {
       toSide: "left",
       straight: false,
     });
-    const mid = stepEdgeDrag(start, { from: box, to: peer }, { x: 90, y: 95 });
-    expect(mid.fromSide).toBe("bottom");
-    expect(mid.fromAlong).toBeCloseTo(90, 0);
-    const corner = stepEdgeDrag(mid, { from: box, to: peer }, { x: 140, y: 70 });
+    // BL-208: along с maxStep 14 — ползем мелкими шагами, не одним прыжком.
+    for (const x of [50, 60, 70, 80, 90]) {
+      model = stepEdgeDrag(model, { from: box, to: peer }, { x, y: 95 });
+    }
+    expect(model.fromSide).toBe("bottom");
+    expect(model.fromAlong).toBeCloseTo(90, 0);
+    const corner = stepEdgeDrag(model, { from: box, to: peer }, { x: 140, y: 70 });
     expect(corner.fromSide).toBe("right");
     expect(corner.fromAlong).toBeGreaterThan(40);
   });

@@ -41,8 +41,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   panelAction: [id: string];
   spotMenu: [point: { x: number; y: number }, screen: { x: number; y: number }];
-  move: [id: string, x: number, y: number];
-  moveMany: [moves: { id: string; x: number; y: number }[]];
+  move: [id: string, x: number, y: number, prev?: { x: number; y: number }];
+  moveMany: [moves: { id: string; x: number; y: number; prev?: { x: number; y: number } }[]];
   expandTeam: [teamId: string];
   pick: [target: Target | null, additive: boolean];
   inspect: [target: Target];
@@ -171,7 +171,7 @@ defineExpose({
         :presenting="Boolean(presentOpen)"
         @panel-action="emit('panelAction', $event)"
         @spot-menu="(p, s) => emit('spotMenu', p, s)"
-        @move="(id, x, y) => emit('move', id, x, y)"
+        @move="(id, x, y, prev) => emit('move', id, x, y, prev)"
         @move-many="emit('moveMany', $event)"
         @expand-team="emit('expandTeam', $event)"
         @pick="(t, a) => emit('pick', t, a)"
