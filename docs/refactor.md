@@ -110,16 +110,13 @@ DoD: правка карточки и связи, загрузка фото, м�
 ### R4 · Границы модулей и импорты — BL-173
 
 - Единая точка входа layout: публичный `core/layout/index.ts` (реэкспорт), внутренние
-  файлы не тянуть из SFC в обход.
-- Аудит: SFC → vendor = 0 новых; существующие (`PersonCard` → `monoGray`) увести в
-  `core/theme` или `core/render`.
+  файлы не тянуть из SFC в обход. **Сделано.**
+- Аудит: SFC → vendor = 0; `monoGray` → `core/theme`, `ExtParseError` → `core/import-issues`.
 - Имена: `core/layout/link.ts` / `ortho.ts` остаются; отдельный `core/route/` **не
-  создавать**, пока нет второго потребителя — план §2 обновить под факт.
-- `constants/i18n.ts`: ключ `code2graph-locale` → `powermapper.locale` (миграция localStorage
-  одним чтением старого ключа).
+  создавать** — `docs/plan.md` обновлён под факт.
+- `constants/i18n.ts`: ключ `powermapper.locale` + миграция с `code2graph-locale`.
 
-DoD: `rg "vendor/code2graph" src/components` пуст или только через согласованный фасад;
-typecheck чистый.
+DoD: `rg "vendor/code2graph" src/components` пуст; typecheck чистый. **Закрыто.**
 
 ### R5 · Инструменты качества — BL-174
 
@@ -212,7 +209,7 @@ src/
 - [x] `App.vue` ≤ 350 (~238 после R1, BL-170)
 - [x] `PowerCanvas.vue` ≤ 500 (~230 после R2, BL-171)
 - [x] `InspectorPanel.vue` ≤ 250 (~212 после R3, BL-172)
-- [ ] Нет прямых импортов vendor из `components/`
+- [x] Нет прямых импортов vendor из `components/` (BL-173)
 - [ ] ESLint в CI, e2e smoke есть
 - [ ] `npm run typecheck && npm test` зелёные; golden без неожиданных диффов
 - [ ] Беклог: BL-169…174 в «Сделано»; дальше только продуктовые M3–M6

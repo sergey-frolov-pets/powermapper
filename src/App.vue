@@ -9,14 +9,14 @@ import { useEditorSelection } from "@/composables/useEditorSelection";
 import { useContextActions } from "@/composables/useContextActions";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
-import { computeLayout } from "@/core/layout/layout";
+import { computeLayout } from "@/core/layout";
 import { updatePerson } from "@/core/edit/ops";
 import { processPhoto } from "@/core/photo/process";
 import { renderSvg } from "@/core/render/svg";
 import { putAsset } from "@/data/idb/store";
 import { ShortcutRegistry } from "@/core/shortcuts";
 import { emptySelection } from "@/core/selection";
-import type { ExtParseError } from "@/vendor/code2graph/types";
+import type { ExtParseError } from "@/core/import-issues";
 import { SAMPLE_TEAMS } from "@/samples";
 
 const appVersion = __APP_VERSION__;

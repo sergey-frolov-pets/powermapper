@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { LayoutResult } from "@/core/layout/layout";
+import type { LayoutResult } from "@/core/layout";
 import { centerOn, minimapBox } from "@/core/render/minimap";
 
 /**

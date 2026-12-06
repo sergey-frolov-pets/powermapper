@@ -68,6 +68,7 @@ _Оптимизация 06.12.2026: закрыты фактически сдел
 - [x] R1 · Разбор `App.vue` → composables + shell (≤350 строк; факт ~238) — BL-170
 - [x] R2 · Разбор `PowerCanvas.vue` → `usePowerCanvas` + `styles/canvas.css` (≤500; факт ~230) — BL-171
 - [x] R3 · Разбор `InspectorPanel.vue` → Person/Relation fields + `usePersonDraft` + `styles/inspector.css` (оболочка ≤250; факт ~212) — BL-172
+- [x] R4 · Границы модулей: `core/layout` фасад, 0 vendor в SFC, `powermapper.locale` — BL-173
 
 ## В работе
 
@@ -76,7 +77,6 @@ _Оптимизация 06.12.2026: закрыты фактически сдел
 ## Предстоит
 
 ### Рефакторинг (до крупных фич в App/холсте) — см. `docs/refactor.md`
-- [ ] R4 · Границы модулей: фасад layout, убрать прямые импорты vendor из SFC, ключ locale — BL-173
 - [ ] R5 · ESLint flat config + lint в CI + Playwright smoke e2e — BL-174
 
 ### Холст / UI (добивка M1–M2)

@@ -199,3 +199,16 @@ export function applyTheme(theme: Theme, el: HTMLElement | null = null): void {
   }
   target.dataset.theme = theme.name;
 }
+
+/**
+ * Серый из ряда `index` / `count` для темы mono (R4 / BL-173).
+ * Обычный режим — от тёмного к светлому; `invert` — от светлого к тёмному.
+ */
+export function monoGray(index: number, count: number, invert = false): string {
+  const slots = Math.max(count, 1);
+  const t = slots === 1 ? 0.45 : index / (slots - 1);
+  const light = invert ? 0.92 - t * 0.5 : 0.12 + t * 0.62;
+  const v = Math.round(Math.min(1, Math.max(0, light)) * 255);
+  const hex = v.toString(16).padStart(2, "0");
+  return `#${hex}${hex}${hex}`;
+}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { monoGray } from "@/core/theme";
 import { computed, useId } from "vue";
-import type { PlacedCard } from "@/core/layout/layout";
-import { monoGray } from "@/vendor/code2graph/common";
+import type { PlacedCard } from "@/core/layout";
 import {
   CHIP_H,
   CHIP_STROKE,
@@ -26,7 +26,7 @@ import {
   initials,
   measureCard,
   type CardView,
-} from "@/core/layout/card";
+} from "@/core/layout";
 import { DEFAULT_STRIP, type Strip } from "@/core/model/strip";
 import {
   AVATAR_FILL,

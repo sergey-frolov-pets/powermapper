@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Point } from "@/core/layout/layout";
+import type { Point } from "@/core/layout";
 
 defineProps<{
   edges: { id: string; points: Point[] }[];

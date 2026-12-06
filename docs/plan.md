@@ -119,7 +119,7 @@ interface Relation {
 | Типы и парсер powermap | `src/services/mermaid/ext/engines/powermap.ts:58–797` | ~740 строк | копия + адаптация импортов; `parsePowermap` остаётся чистой функцией |
 | Команды и рамки | `powermap.ts:797–868` | ~70 | `layoutTeams` → `core/layout/teams.ts` |
 | Легенда и таблица comms | `powermap.ts:869–1362` | ~495 | разметка → компоненты `PMLegend`, `PMCommsTable` |
-| Роутинг влияний, подписи, треки | `powermap.ts:1363–3660` | ~2300 | ядро переиспользования: `core/route/*` (чистые функции, много тестов) |
+| Роутинг влияний, подписи, треки | `powermap.ts:1363–3660` | ~2300 | ядро в `core/layout/{link,ortho,route}.ts` (отдельный `core/route/` не заводим) |
 | Строковый рендер SVG | `powermap.ts:3666–4095` | ~430 | **не копируем**, читаем как спецификацию слоёв и стилей |
 | Дерево подчинения | `engines/orgchart.ts:1489` (`layoutOrgTree`, файл 2383 строки) | функция | импортируем как есть, сигнатура уже чистая |
 | Палитра, метрики текста, esc/fmt | `src/services/mermaid/ext/common.ts` | 633 | копия `common`-части, без движков |
@@ -155,9 +155,9 @@ interface Relation {
 
 `layoutOrgTree` уже экспортируется. Внутренние `measureCard`, `layoutTeams`, `routeInfluences`,
 `separateInfluenceTracks`, `placeEdgeLabel` — чистые по факту, но не экспортированы.
-Порядок: копия в `core/route` → тесты на 15 примерах → апстрим в code2graph общим пакетом
-(BL-127). Пока пакета нет — синхронизация скриптом `scripts/sync-powermap-geometry.sh`
-с проверкой хешей, чтобы форк не разъехался молча.
+Геометрия живёт в `core/layout/{link,ortho,route}.ts` (отдельный `core/route/` не заводим);
+апстрим — общим пакетом (BL-127). Пока пакета нет — синхронизация скриптом
+`scripts/sync-powermap-geometry.sh` с проверкой хешей, чтобы форк не разъехался молча.
 
 ### 5.3 Два режима роутинга при перетаскивании
 

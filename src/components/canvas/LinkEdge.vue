@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { LinkPath } from "@/core/layout/layout";
+import type { LinkPath } from "@/core/layout";
 
 defineProps<{ link: LinkPath; selected: boolean }>();
 </script>

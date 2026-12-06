@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TeamFrame } from "@/core/layout/layout";
+import type { TeamFrame } from "@/core/layout";
 
 defineProps<{ frame: TeamFrame; selected: boolean }>();
 defineEmits<{ press: [event: PointerEvent, id: string] }>();
