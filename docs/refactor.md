@@ -205,7 +205,8 @@ src/
 
 ## 9. Критерий «рефакторинг закончен»
 
-- [ ] `App.vue` ≤ 350, `PowerCanvas.vue` ≤ 500, `InspectorPanel.vue` ≤ 250
+- [x] `App.vue` ≤ 350 (~238 после R1, BL-170)
+- [ ] `PowerCanvas.vue` ≤ 500, `InspectorPanel.vue` ≤ 250
 - [ ] Нет прямых импортов vendor из `components/`
 - [ ] ESLint в CI, e2e smoke есть
 - [ ] `npm run typecheck && npm test` зелёные; golden без неожиданных диффов

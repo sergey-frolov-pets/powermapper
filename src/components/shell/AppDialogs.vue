@@ -1,0 +1,101 @@
+<script setup lang="ts">
+import ContextMenu from "@/components/ContextMenu.vue";
+import TeamDialog from "@/components/TeamDialog.vue";
+import GroupImportDialog from "@/components/GroupImportDialog.vue";
+import ImportDialog from "@/components/ImportDialog.vue";
+import type { MenuItem } from "@/components/context-menu";
+import type { ImportGroupOption } from "@/core/edit/panel";
+import type { PowerMapDoc } from "@/core/model/doc";
+import type { ExtParseError } from "@/vendor/code2graph/types";
+
+defineProps<{
+  ctxMenu: { x: number; y: number; target: unknown; point: { x: number; y: number }; spot?: boolean } | null;
+  ctxItems: MenuItem[];
+  teamDialog: { mode: "create" | "edit"; teamId?: string; parent?: string } | null;
+  teamDelete: string | null;
+  pendingGroups: { fileName: string; parsed: PowerMapDoc; options: ImportGroupOption[] } | null;
+  doc: PowerMapDoc | null;
+  importOpen: boolean;
+  importText: string;
+  issues: ExtParseError[];
+  sourceText: string;
+}>();
+
+const emit = defineEmits<{
+  ctxPick: [id: string];
+  closeCtx: [];
+  groupFile: [e: Event];
+  saveTeam: [value: { label: string; parent?: string; levels?: number }];
+  closeTeam: [];
+  confirmGroups: [ids: string[]];
+  closeGroups: [];
+  deleteGroup: [mode: "keep" | "people"];
+  clearTeamDelete: [];
+  "update:importText": [value: string];
+  closeImport: [];
+  submitImport: [];
+  setGroupFile: [el: HTMLInputElement | null];
+}>();
+</script>
+
+<template>
+  <ContextMenu
+    v-if="ctxMenu"
+    :x="ctxMenu.x"
+    :y="ctxMenu.y"
+    :items="ctxItems"
+    @pick="emit('ctxPick', $event)"
+    @close="emit('closeCtx')"
+  />
+
+  <input
+    :ref="(el) => emit('setGroupFile', el as HTMLInputElement | null)"
+    type="file"
+    accept=".mmd,.mermaid,.txt,.md"
+    class="visually-hidden"
+    @change="emit('groupFile', $event)"
+  />
+
+  <TeamDialog
+    :open="Boolean(teamDialog)"
+    :doc="doc"
+    :mode="teamDialog?.mode ?? 'create'"
+    :team-id="teamDialog?.teamId"
+    @save="emit('saveTeam', $event)"
+    @close="emit('closeTeam')"
+  />
+
+  <GroupImportDialog
+    :open="Boolean(pendingGroups)"
+    :file-name="pendingGroups?.fileName ?? ''"
+    :groups="pendingGroups?.options ?? []"
+    @confirm="emit('confirmGroups', $event)"
+    @close="emit('closeGroups')"
+  />
+
+  <div v-if="teamDelete" class="overlay" @pointerdown.self="emit('clearTeamDelete')">
+    <div class="dialog">
+      <h2>Удалить группу</h2>
+      <p class="dialog-note">Карточки внутри: {{ doc?.people.filter((p) => p.team === teamDelete).length ?? 0 }}.</p>
+      <div class="dialog-actions">
+        <button type="button" class="primary" @click="emit('deleteGroup', 'keep')">Распустить, люди остаются</button>
+        <button type="button" class="danger" @click="emit('deleteGroup', 'people')">Удалить с людьми</button>
+        <button type="button" @click="emit('clearTeamDelete')">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <ImportDialog
+    :open="importOpen"
+    :text="importText"
+    :issues="issues"
+    @update:text="emit('update:importText', $event)"
+    @close="emit('closeImport')"
+    @submit="emit('submitImport')"
+  />
+
+  <details v-if="doc" class="source">
+    <summary>Mermaid-представление</summary>
+    <pre>{{ sourceText }}</pre>
+  </details>
+</template>

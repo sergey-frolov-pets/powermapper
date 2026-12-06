@@ -29,9 +29,9 @@ npm run build                # vue-tsc -b && vite build
 - `src/core/` — чистая логика без DOM и Vue: `model/` (zod-схема, миграции), `layout/`
   (дерево, ранги, команды, `link.ts` / `ortho.ts` — трассы связей), `render/` (SVG, comms),
   `edit/` (ops, panel, gestures), `selection.ts`, `theme.ts`, `history.ts` (undo/redo).
-- `src/components/` — Vue 3 SFC: `canvas/` (слои холста), панели, модалки. Крупные
-  `App.vue` / `PowerCanvas.vue` / `InspectorPanel.vue` разбираются по `docs/refactor.md`.
-- `src/composables/` — пан/зум; дальше — сессия документа, драг, chrome (этап R).
+- `src/components/` — Vue 3 SFC: `canvas/` (слои холста), `shell/` (сайдбар/сцена/диалоги),
+  панели, модалки. `PowerCanvas` / `InspectorPanel` — ещё разбираются (`docs/refactor.md`).
+- `src/composables/` — сессия документа, chrome, выделение, контекстные действия, пан/зум.
 - `src/vendor/code2graph/` — форк, **не править** (см. «Границы»).
 - `tests/fixtures/*.powermap`, `tests/golden/*.json` — фикстуры и эталоны раскладки.
 - `scripts/`, `docs/previews/` — генерация SVG-превью.
