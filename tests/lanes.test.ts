@@ -1,0 +1,238 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseMermaid } from "@/core/parse/adapter";
+import { computeLayout } from "@/core/layout/layout";
+import {
+  compressLane,
+  separateHorizontals,
+  separateLinkLanes,
+  spreadContacts,
+  type LaneCard,
+  type LaneRoute,
+} from "@/core/layout/lanes";
+
+describe("разведение дорожек связей", () => {
+  it("порты на одной кромке разносятся", () => {
+    const cards: LaneCard[] = [{ id: "a", x: 0, y: 0, width: 120, height: 80 }];
+    const routes: LaneRoute[] = [
+      {
+        points: [
+          { x: 60, y: 80 },
+          { x: 60, y: 120 },
+          { x: 20, y: 120 },
+          { x: 20, y: 200 },
+        ],
+        shape: "elbow",
+        kind: "reports",
+        fromId: "a",
+        toId: "b",
+      },
+      {
+        points: [
+          { x: 60, y: 80 },
+          { x: 60, y: 120 },
+          { x: 100, y: 120 },
+          { x: 100, y: 200 },
+        ],
+        shape: "elbow",
+        kind: "reports",
+        fromId: "a",
+        toId: "c",
+      },
+      {
+        points: [
+          { x: 60, y: 80 },
+          { x: 60, y: 120 },
+          { x: 140, y: 120 },
+          { x: 140, y: 200 },
+        ],
+        shape: "elbow",
+        kind: "reports",
+        fromId: "a",
+        toId: "d",
+      },
+    ];
+    spreadContacts(routes, cards);
+    const xs = routes.map((r) => r.points[0].x).sort((a, b) => a - b);
+    expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(8);
+    expect(xs[2] - xs[1]).toBeGreaterThanOrEqual(8);
+  });
+
+  it("шина одного родителя остаётся общей, влияние уходит с неё", () => {
+    const cards: LaneCard[] = [
+      { id: "p", x: 100, y: 0, width: 100, height: 60 },
+      { id: "c1", x: 0, y: 160, width: 100, height: 60 },
+      { id: "c2", x: 200, y: 160, width: 100, height: 60 },
+      { id: "x", x: 400, y: 0, width: 100, height: 60 },
+      { id: "y", x: 400, y: 160, width: 100, height: 60 },
+    ];
+    const routes: LaneRoute[] = [
+      {
+        points: [
+          { x: 120, y: 60 },
+          { x: 120, y: 100 },
+          { x: 50, y: 100 },
+          { x: 50, y: 160 },
+        ],
+        shape: "elbow",
+        kind: "reports",
+        fromId: "p",
+        toId: "c1",
+      },
+      {
+        points: [
+          { x: 180, y: 60 },
+          { x: 180, y: 100 },
+          { x: 250, y: 100 },
+          { x: 250, y: 160 },
+        ],
+        shape: "elbow",
+        kind: "reports",
+        fromId: "p",
+        toId: "c2",
+      },
+      {
+        points: [
+          { x: 450, y: 60 },
+          { x: 450, y: 100 },
+          { x: 450, y: 160 },
+        ],
+        shape: "elbow",
+        kind: "influence",
+        fromId: "x",
+        toId: "y",
+      },
+    ];
+    // Влияние с полкой на той же y и с перекрытием по X — должно уйти с шины.
+    routes[2].points = [
+      { x: 40, y: 30 },
+      { x: 20, y: 30 },
+      { x: 20, y: 100 },
+      { x: 200, y: 100 },
+      { x: 200, y: 190 },
+      { x: 180, y: 190 },
+    ];
+    separateHorizontals(routes, cards);
+    const busY = routes[0].points[1].y;
+    expect(routes[1].points[1].y).toBe(busY);
+    const influenceShelfY = routes[2].points[2].y;
+    expect(Math.abs(influenceShelfY - busY)).toBeGreaterThanOrEqual(10);
+  });
+
+  it("compressLane убирает коллинеарные точки", () => {
+    const points = compressLane([
+      { x: 0, y: 0 },
+      { x: 0, y: 10 },
+      { x: 0, y: 20 },
+      { x: 30, y: 20 },
+    ]);
+    expect(points).toEqual([
+      { x: 0, y: 0 },
+      { x: 0, y: 20 },
+      { x: 30, y: 20 },
+    ]);
+  });
+
+  it("на big60 порты детей одного родителя больше не слипаются", () => {
+    const doc = parseMermaid(
+      readFileSync(join(__dirname, "fixtures", "06-big60.powermap"), "utf8"),
+    ).doc!;
+    const layout = computeLayout(doc);
+    const byParent = new Map<string, { x: number; y: number }[]>();
+    for (const link of layout.links) {
+      if (link.relation.kind !== "reports") continue;
+      const list = byParent.get(link.relation.from) ?? [];
+      list.push(link.from);
+      byParent.set(link.relation.from, list);
+    }
+    let collisions = 0;
+    for (const ports of byParent.values()) {
+      if (ports.length < 2) continue;
+      for (let i = 0; i < ports.length; i += 1) {
+        for (let j = i + 1; j < ports.length; j += 1) {
+          if (Math.hypot(ports[i].x - ports[j].x, ports[i].y - ports[j].y) < 4) {
+            collisions += 1;
+          }
+        }
+      }
+    }
+    expect(collisions).toBe(0);
+  });
+
+  it("влияние не лежит на шине подчинения после раскладки", () => {
+    const doc = parseMermaid(
+      readFileSync(join(__dirname, "fixtures", "06-big60.powermap"), "utf8"),
+    ).doc!;
+    const layout = computeLayout(doc);
+    const reportBuses: { y: number; x0: number; x1: number }[] = [];
+    for (const link of layout.links) {
+      if (link.relation.kind !== "reports") continue;
+      for (let i = 1; i < link.points.length - 2; i += 1) {
+        const a = link.points[i];
+        const b = link.points[i + 1];
+        if (Math.abs(a.y - b.y) > 0.6 || Math.abs(a.x - b.x) < 8) continue;
+        reportBuses.push({ y: a.y, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x) });
+      }
+    }
+    let hits = 0;
+    for (const link of layout.links) {
+      if (link.relation.kind !== "influence") continue;
+      for (let i = 1; i < link.points.length - 2; i += 1) {
+        const a = link.points[i];
+        const b = link.points[i + 1];
+        if (Math.abs(a.y - b.y) > 0.6 || Math.abs(a.x - b.x) < 8) continue;
+        const x0 = Math.min(a.x, b.x);
+        const x1 = Math.max(a.x, b.x);
+        for (const bus of reportBuses) {
+          if (Math.abs(bus.y - a.y) < 8 && x1 > bus.x0 + 2 && x0 < bus.x1 - 2) hits += 1;
+        }
+      }
+    }
+    expect(hits).toBe(0);
+  });
+
+  it("separateLinkLanes не ломает ортогональность", () => {
+    const cards: LaneCard[] = [
+      { id: "a", x: 0, y: 0, width: 80, height: 60 },
+      { id: "b", x: 200, y: 0, width: 80, height: 60 },
+      { id: "c", x: 0, y: 160, width: 80, height: 60 },
+      { id: "d", x: 200, y: 160, width: 80, height: 60 },
+    ];
+    const routes: LaneRoute[] = [
+      {
+        points: [
+          { x: 40, y: 60 },
+          { x: 40, y: 100 },
+          { x: 240, y: 100 },
+          { x: 240, y: 160 },
+        ],
+        shape: "elbow",
+        kind: "reports",
+        fromId: "a",
+        toId: "d",
+      },
+      {
+        points: [
+          { x: 240, y: 60 },
+          { x: 240, y: 100 },
+          { x: 40, y: 100 },
+          { x: 40, y: 160 },
+        ],
+        shape: "elbow",
+        kind: "influence",
+        fromId: "b",
+        toId: "c",
+      },
+    ];
+    separateLinkLanes(routes, cards);
+    for (const route of routes) {
+      for (let i = 0; i < route.points.length - 1; i += 1) {
+        const dx = Math.abs(route.points[i + 1].x - route.points[i].x);
+        const dy = Math.abs(route.points[i + 1].y - route.points[i].y);
+        expect(dx < 0.6 || dy < 0.6).toBe(true);
+      }
+    }
+    expect(Math.abs(routes[0].points[1].y - routes[1].points[1].y)).toBeGreaterThanOrEqual(10);
+  });
+});

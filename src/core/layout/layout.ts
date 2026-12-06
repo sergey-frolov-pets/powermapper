@@ -7,8 +7,16 @@ import {
 import { levelState } from "@/core/layout/levels";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import type { Theme } from "@/core/theme";
-import { geometryPath, linkGeometry, linkShape, type LinkShape } from "./link";
+import {
+  geometryPath,
+  linkGeometry,
+  linkShape,
+  roundedPath,
+  LINK_CORNER,
+  type LinkShape,
+} from "./link";
 import { inflate, type Rect as ObstacleRect } from "./ortho";
+import { refreshRouteDrawing, separateLinkLanes, type LaneRoute } from "./lanes";
 import { textWidth } from "./text";
 import { measureCard, type CardMeasure, type CardView } from "./card";
 
@@ -179,6 +187,7 @@ export function buildLinkPath(
   obstacles: readonly ObstacleRect[],
   theme?: Theme,
   viaObstacles?: readonly ObstacleRect[],
+  lane = 0,
 ): LinkPath | null {
   const from = cards.get(relation.from);
   const to = cards.get(relation.to);
@@ -192,6 +201,7 @@ export function buildLinkPath(
     obstacles,
     viaObstacles,
     gap: LINK_GAP,
+    lane,
   });
   const points = geometry.points;
   const anchor = points[Math.floor((points.length - 1) / 2)] ?? points[0];
@@ -216,6 +226,54 @@ export function buildLinkPath(
     both: relation.both === true,
     points,
   };
+}
+
+/** Близкие по хорду кривые получают разные lane, чтобы дуги не слипались. */
+function curveLaneIndex(
+  relation: Relation,
+  cards: Map<string, PlacedCard>,
+  seen: { cx: number; cy: number; count: number }[],
+): number {
+  const from = cards.get(relation.from);
+  const to = cards.get(relation.to);
+  if (!from || !to) return 0;
+  const cx = (from.x + from.width / 2 + to.x + to.width / 2) / 2;
+  const cy = (from.y + from.height / 2 + to.y + to.height / 2) / 2;
+  for (const slot of seen) {
+    if (Math.hypot(slot.cx - cx, slot.cy - cy) < 48) {
+      slot.count += 1;
+      const n = slot.count;
+      return n % 2 === 0 ? n / 2 : -Math.ceil(n / 2);
+    }
+  }
+  seen.push({ cx, cy, count: 0 });
+  return 0;
+}
+
+/** Развести порты и параллельные полки, обновить SVG-пути. */
+function beautifyLinks(links: LinkPath[], cards: PlacedCard[]): void {
+  if (links.length < 2) {
+    for (const link of links) {
+      if (link.shape === "elbow") {
+        refreshRouteDrawing(link, roundedPath);
+      }
+    }
+    return;
+  }
+  const routes: LaneRoute[] = links.map((link) => ({
+    points: link.points,
+    shape: link.shape,
+    kind: link.relation.kind,
+    fromId: link.relation.from,
+    toId: link.relation.to,
+  }));
+  separateLinkLanes(
+    routes,
+    cards.map((c) => ({ id: c.id, x: c.x, y: c.y, width: c.width, height: c.height })),
+  );
+  for (const link of links) {
+    refreshRouteDrawing(link, (pts, radius) => roundedPath(pts, radius ?? LINK_CORNER));
+  }
 }
 /** Ломаная ортогонального ребра подчинения — та же геометрия, что в SVG-пути. */
 export function elbowPolyline(e: ReportingElbow): Point[] {
@@ -431,10 +489,16 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   const obstacles = linkObstacles(placedCards, frames);
   const viaObstacles = linkObstacles(placedCards, frames, VIA_GAP);
   const links: LinkPath[] = [];
+  const curveLanes: { cx: number; cy: number; count: number }[] = [];
   for (const r of doc.relations) {
-    const link = buildLinkPath(doc, byId, r, obstacles, theme, viaObstacles);
+    const lane =
+      linkShape(r) === "curve" && !(r.via && r.via.length)
+        ? curveLaneIndex(r, byId, curveLanes)
+        : 0;
+    const link = buildLinkPath(doc, byId, r, obstacles, theme, viaObstacles, lane);
     if (link) links.push(link);
   }
+  beautifyLinks(links, placedCards);
   // Таблица коммуникаций и старые потребители смотрят на связи влияния.
   const influences = links.filter((l) => l.relation.kind === "influence");
 

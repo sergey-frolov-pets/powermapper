@@ -155,7 +155,9 @@ describe("computeLayout", () => {
     expect(layout.influences).toHaveLength(3);
     const blocker = layout.influences.find((i) => i.relation.linkType === "blocker")!;
     expect(blocker.dashed).toBe(true);
-    expect(blocker.d.toLowerCase()).toContain("c ");
+    // Кривая: кубический сплайн (C) или скруглённая ломаная (Q) после обхода.
+    const d = blocker.d.toLowerCase();
+    expect(d.includes("c ") || d.includes("q ")).toBe(true);
   });
 
   it("60 карточек укладываются меньше чем за 300 мс", () => {

@@ -7,6 +7,7 @@ import { useDocumentSession } from "@/composables/useDocumentSession";
 import { useEditorChrome } from "@/composables/useEditorChrome";
 import { useEditorSelection } from "@/composables/useEditorSelection";
 import { useContextActions } from "@/composables/useContextActions";
+import { usePwaInstall } from "@/composables/usePwaInstall";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout } from "@/core/layout";
@@ -26,6 +27,8 @@ const session = useDocumentSession();
 const { doc, docs, saveState, canUndo, canRedo, undoLabel, redoLabel, applyDoc, replaceDoc, openDoc } = session;
 const chrome = useEditorChrome();
 const { theme, themeTokens, cardView, drawerOpen, coarsePointer, notice, say, onSidebarAct } = chrome;
+const pwa = usePwaInstall();
+const { showInstall, iosTipOpen, install: installPwa, dismissIosTip } = pwa;
 
 const stageRef = ref<InstanceType<typeof AppStage> | null>(null);
 const layout = computed(() =>
@@ -56,6 +59,7 @@ const {
 const issues = ref<ExtParseError[]>([]);
 const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
+const stripBuilderOpen = ref(false);
 const photoError = ref<string | null>(null);
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
@@ -163,10 +167,11 @@ function onCanvasInspect(target: Parameters<typeof openInspectorFor>[0]): void {
 }
 
 shortcuts.register({
-  id: "escape", label: "Снять выделение / закрыть импорт", combo: "Escape",
+  id: "escape", label: "Снять выделение / закрыть диалог", combo: "Escape",
   run: () => {
     if (cancelAddLink()) return;
     if (ctxMenu.value) { ctxMenu.value = null; return; }
+    if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
     if (importOpen.value) { importOpen.value = false; return; }
     if (pendingDelete.value) { pendingDelete.value = null; return; }
@@ -209,11 +214,14 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :can-undo="canUndo" :can-redo="canRedo" :undo-label="undoLabel" :redo-label="redoLabel"
       :undo-title="undoTitle" :redo-title="redoTitle" :pinned-now="pinnedNow" :shortcuts="shortcuts.list()"
       :app-version="appVersion" :app-version-title="appVersionTitle"
+      :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
       @toggle-import="toggleImport" @download-svg="downloadSvg" @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
-      @strip-update="onStripUpdate" @add-link-type="addLinkType" @patch-link-type="patchLinkType"
-      @delete-link-type="deleteLinkType" @relayout="relayoutAll" @open-doc="openSavedDoc"
+      @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
+      @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
+      @relayout="relayoutAll" @open-doc="openSavedDoc"
+      @install-pwa="installPwa" @dismiss-ios-tip="dismissIosTip"
     />
 
     <AppStage
@@ -240,12 +248,13 @@ function setGroupFile(el: HTMLInputElement | null): void {
     <AppDialogs
       :ctx-menu="ctxMenu" :ctx-items="ctxItems" :team-dialog="teamDialog" :team-delete="teamDelete"
       :pending-groups="pendingGroups" :doc="doc" :import-open="importOpen" :import-text="importText"
-      :issues="issues" :source-text="sourceText"
+      :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen"
       @ctx-pick="onCtxPick" @close-ctx="ctxMenu = null" @group-file="onGroupFile"
       @set-group-file="setGroupFile" @save-team="saveTeam" @close-team="teamDialog = null"
       @confirm-groups="insertGroups" @close-groups="pendingGroups = null" @delete-group="deleteGroup"
       @clear-team-delete="teamDelete = null" @update:import-text="onImportText" @close-import="importOpen = false"
-      @submit-import="loadSource(importText)"
+      @submit-import="loadSource(importText)" @strip-update="onStripUpdate"
+      @close-strip-builder="stripBuilderOpen = false"
     />
   </main>
 </template>
