@@ -47,6 +47,24 @@ const emit = defineEmits<{
           <option value="reports">подчинение</option>
         </select>
       </label>
+      <label v-if="relation.kind === 'influence'" class="f">
+        <span>Тип связи</span>
+        <select
+          :value="relation.linkType ?? ''"
+          @change="emit('patch', relation.id, { linkType: ($event.target as HTMLSelectElement).value || undefined })"
+        >
+          <option value="">— не задан —</option>
+          <option v-for="l in doc.linkStyles" :key="l.name" :value="l.name">
+            {{ l.label || l.name }}
+          </option>
+          <option
+            v-if="relation.linkType && !doc.linkStyles.some((l) => l.name === relation.linkType)"
+            :value="relation.linkType"
+          >
+            {{ relation.linkType }}
+          </option>
+        </select>
+      </label>
       <label class="f">
         <span>Линия</span>
         <select

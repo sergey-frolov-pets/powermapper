@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import LinkStylesEditor from "@/components/LinkStylesEditor.vue";
 import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout";
-import type { PowerMapDoc } from "@/core/model/doc";
+import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
 import { THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
 import type { DocListItem, SaveState } from "@/composables/useDocumentSession";
 
@@ -36,6 +37,9 @@ const emit = defineEmits<{
   "update:cardView": [view: CardView];
   toggleComms: [e: Event];
   openStripBuilder: [];
+  addLinkType: [];
+  patchLinkType: [name: string, patch: Partial<LinkStyleDef>];
+  deleteLinkType: [name: string];
   relayout: [keepPins: boolean];
   openDoc: [id: string];
   installPwa: [];
@@ -132,6 +136,12 @@ const emit = defineEmits<{
       >
         Полоса свойств…
       </button>
+      <LinkStylesEditor
+        :doc="doc"
+        @add="emit('addLinkType')"
+        @update="(name, patch) => emit('patchLinkType', name, patch)"
+        @remove="emit('deleteLinkType', $event)"
+      />
     </section>
 
     <section v-if="docs.length" class="panel">

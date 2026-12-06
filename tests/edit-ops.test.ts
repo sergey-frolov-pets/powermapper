@@ -2,16 +2,20 @@ import { describe, expect, it } from "vitest";
 import { newDoc } from "@/core/model/doc";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
+  addLinkStyle,
   addPerson,
   addRelation,
   assignTeam,
   duplicatePeople,
   idFromName,
   relationsOf,
+  removeLinkStyle,
   removePeople,
   removeRelations,
   routePatch,
   uniqueId,
+  uniqueLinkStyleName,
+  updateLinkStyle,
   updatePerson,
   updateRelation,
   validatePerson,
@@ -129,6 +133,53 @@ describe("addRelation", () => {
   it("одинаковые концы с другим типом — отдельная связь", () => {
     const res = addRelation(docWith(), { from: "ceo", to: "cfo", kind: "influence" });
     expect(res?.id).toBe("ceo-influence-cfo");
+  });
+
+  it("пишет linkType у влияния", () => {
+    const res = addRelation(docWith(), {
+      from: "ops",
+      to: "cfo",
+      kind: "influence",
+      linkType: "mentor",
+    });
+    expect(res?.doc.relations.find((r) => r.id === res.id)?.linkType).toBe("mentor");
+  });
+});
+
+describe("linkStyles", () => {
+  it("создаёт тип и подбирает свободное имя", () => {
+    const doc = docWith();
+    const first = addLinkStyle(doc, { name: "mentor", label: "наставник", color: "#0969da" });
+    expect(first?.name).toBe("mentor");
+    expect(first?.doc.linkStyles).toHaveLength(1);
+    expect(uniqueLinkStyleName(first!.doc, "mentor")).toBe("mentor-2");
+    expect(addLinkStyle(first!.doc, { name: "mentor" })).toBeNull();
+    expect(addLinkStyle(doc, { name: "плохой id" })).toBeNull();
+  });
+
+  it("переименовывает тип и обновляет linkType у рёбер", () => {
+    const base = addLinkStyle(docWith(), { name: "mentor", label: "наставник" })!.doc;
+    const withEdge = addRelation(base, {
+      from: "ops",
+      to: "cfo",
+      kind: "influence",
+      linkType: "mentor",
+    })!.doc;
+    const next = updateLinkStyle(withEdge, "mentor", { name: "coach", label: "коуч" });
+    expect(next?.linkStyles[0]).toMatchObject({ name: "coach", label: "коуч" });
+    expect(next?.relations.find((r) => r.from === "ops")?.linkType).toBe("coach");
+  });
+
+  it("удаляет тип и снимает linkType у рёбер", () => {
+    const base = addLinkStyle(docWith(), { name: "blocker", color: "#cf222e", style: "dash" })!.doc;
+    const withEdge = updateRelation(
+      addRelation(base, { from: "ops", to: "cfo", kind: "influence", linkType: "blocker" })!.doc,
+      "ops-influence-cfo",
+      { linkType: "blocker" },
+    );
+    const next = removeLinkStyle(withEdge, "blocker");
+    expect(next.linkStyles).toHaveLength(0);
+    expect(next.relations.find((r) => r.id === "ops-influence-cfo")?.linkType).toBeUndefined();
   });
 });
 

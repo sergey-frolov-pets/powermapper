@@ -52,7 +52,8 @@ const {
   patchPerson, patchMany, patchRelation, onMove, onMoveMany, onRoute, onWaypointDelete, askDelete, doDelete,
   deleteRelationsOnly, duplicateSelection, addLink, relayoutAll, unpin, copySelected, pasteHere, expandTeam,
   saveTeam, deleteGroup, onGroupFile, insertGroups, onPanelAction, onContext, onSpotMenu, onCtxPick,
-  onStripUpdate, toggleComms,
+  onStripUpdate, addLinkType, patchLinkType, deleteLinkType, toggleComms,
+  consumeLinkPick, cancelAddLink,
 } = actions;
 
 const issues = ref<ExtParseError[]>([]);
@@ -155,9 +156,20 @@ shortcuts.register({ id: "relayout", label: "Авто-раскладка", combo
 shortcuts.register({ id: "duplicate", label: "Дублировать карточку", combo: "Ctrl+D", run: () => duplicateSelection() });
 shortcuts.register({ id: "copy", label: "Скопировать карточки", combo: "Ctrl+C", run: () => copySelected() });
 shortcuts.register({ id: "paste", label: "Вставить карточки", combo: "Ctrl+V", run: () => pasteHere() });
+function onCanvasPick(target: Parameters<typeof onPick>[0], additive: boolean): void {
+  if (consumeLinkPick(target)) return;
+  onPick(target, additive);
+}
+
+function onCanvasInspect(target: Parameters<typeof openInspectorFor>[0]): void {
+  if (consumeLinkPick(target)) return;
+  openInspectorFor(target);
+}
+
 shortcuts.register({
   id: "escape", label: "Снять выделение / закрыть диалог", combo: "Escape",
   run: () => {
+    if (cancelAddLink()) return;
     if (ctxMenu.value) { ctxMenu.value = null; return; }
     if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
@@ -206,7 +218,9 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
       @toggle-import="toggleImport" @download-svg="downloadSvg" @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
-      @open-strip-builder="stripBuilderOpen = true; drawerOpen = false" @relayout="relayoutAll" @open-doc="openSavedDoc"
+      @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
+      @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
+      @relayout="relayoutAll" @open-doc="openSavedDoc"
       @install-pwa="installPwa" @dismiss-ios-tip="dismissIosTip"
     />
 
@@ -217,7 +231,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :inspector-relation="inspectorRelation" :inspector-at="inspectorAt" :inspector-waypoint="inspectorWaypoint"
       :photo-error="photoError" :pending-delete="pendingDelete"
       @panel-action="onPanelAction" @spot-menu="onSpotMenu" @move="onMove" @move-many="onMoveMany"
-      @expand-team="expandTeam" @pick="onPick" @inspect="openInspectorFor" @marquee="onMarquee"
+      @expand-team="expandTeam" @pick="onCanvasPick" @inspect="onCanvasInspect" @marquee="onMarquee"
       @context="onContext" @link="(from, to) => addLink(from, to, 'influence')" @route="onRoute"
       @waypoint="onWaypointPick" @waypoint-remove="onWaypointDelete" @open-inspector="openInspector"
       @clear-selection="clearSelection" @do-delete="doDelete" @cancel-delete="pendingDelete = null"
