@@ -1006,17 +1006,42 @@ function onPointerCancel(e: PointerEvent): void {
   pan.endPan();
 }
 
+/** Границы карты вместе с легендой и таблицей — для «Вписать». */
+function overlayBounds(): { origin: Point; width: number; height: number } {
+  const origin = props.layout.origin ?? { x: 0, y: 0 };
+  let minX = origin.x;
+  let minY = origin.y;
+  let maxX = origin.x + props.layout.width;
+  let maxY = origin.y + props.layout.height;
+  if (scoreLegend.value && legendAt.value) {
+    const at = legendAt.value;
+    minX = Math.min(minX, at.x);
+    minY = Math.min(minY, at.y);
+    maxX = Math.max(maxX, at.x + scoreLegend.value.width);
+    maxY = Math.max(maxY, at.y + scoreLegend.value.height);
+  }
+  if (comms.value && commsAt.value) {
+    const at = commsAt.value;
+    minX = Math.min(minX, at.x);
+    minY = Math.min(minY, at.y);
+    maxX = Math.max(maxX, at.x + comms.value.width);
+    maxY = Math.max(maxY, at.y + comms.value.height);
+  }
+  return { origin: { x: minX, y: minY }, width: maxX - minX, height: maxY - minY };
+}
+
 function fit(): void {
   fittedOnce = true;
   // На телефоне «вписать целиком» даёт нечитаемые 30%: держим нижний предел,
   // остальное — панорамой и пинчем.
   const minScale = size.value.w <= 640 ? 0.55 : undefined;
+  const bounds = overlayBounds();
   pan.fit(
     size.value.w,
     size.value.h,
-    props.layout.width,
-    props.layout.height,
-    props.layout.origin,
+    bounds.width,
+    bounds.height,
+    bounds.origin,
     minScale,
     size.value.w <= 900 ? "start" : "center",
   );

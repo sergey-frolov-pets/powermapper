@@ -47,6 +47,19 @@ describe("score legend", () => {
     expect(commsPosition(doc, layout, measureScoreLegend(doc))).toEqual({ x: 10, y: 700 });
   });
 
+  it("таблица не едет за перетащенной легендой без своего commsAt", () => {
+    const doc = newDoc("Тест");
+    doc.people = [{ id: "a", name: "Анна" }];
+    doc.legend = { on: true, x: 200, y: 40 };
+    doc.comms = true;
+    const layout = computeLayout(doc, THEMES.light);
+    const origin = layout.origin ?? { x: 0, y: 0 };
+    expect(commsPosition(doc, layout, measureScoreLegend(doc))).toEqual({
+      x: origin.x,
+      y: origin.y + layout.height + 16,
+    });
+  });
+
   it("SVG-экспорт содержит data-legend и коды", () => {
     const doc = newDoc("Тест");
     doc.linkStyles = [{ name: "mentor", color: "#0969da", style: "dash", label: "ментор", width: 1.5 }];

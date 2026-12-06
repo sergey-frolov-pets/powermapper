@@ -159,22 +159,6 @@ defineExpose({
           @grab="onWaypointGrab"
           @remove="onWaypointRemove"
         />
-        <CanvasLegend
-          v-if="scoreLegend && legendAt"
-          :box="scoreLegend"
-          :x="legendAt.x"
-          :y="legendAt.y"
-          :drag="overlayDragOffset(LEGEND_DRAG_ID)"
-          @press="onLegendDown"
-        />
-        <CommsTable
-          v-if="comms && commsAt"
-          :block="comms"
-          :x="commsAt.x"
-          :y="commsAt.y"
-          :drag="overlayDragOffset(COMMS_DRAG_ID)"
-          @press="onCommsDown"
-        />
         <g v-if="dragging && dragging.guides.length" class="guides" aria-hidden="true">
           <line
             v-for="g in dragging.guides"
@@ -208,6 +192,23 @@ defineExpose({
             :selected="selectedTeams.has(f.id)"
           />
         </g>
+        <!-- Легенда и таблица поверх карточек, чтобы драг не прятал их под людьми. -->
+        <CanvasLegend
+          v-if="scoreLegend && legendAt"
+          :box="scoreLegend"
+          :x="legendAt.x"
+          :y="legendAt.y"
+          :drag="overlayDragOffset(LEGEND_DRAG_ID)"
+          @press="onLegendDown"
+        />
+        <CommsTable
+          v-if="comms && commsAt"
+          :block="comms"
+          :x="commsAt.x"
+          :y="commsAt.y"
+          :drag="overlayDragOffset(COMMS_DRAG_ID)"
+          @press="onCommsDown"
+        />
         <line
           v-if="linking"
           class="linking"

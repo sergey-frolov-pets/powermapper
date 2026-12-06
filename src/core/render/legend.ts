@@ -208,7 +208,9 @@ export function commsPosition(
 ): Point {
   if (doc.commsAt) return { x: doc.commsAt.x, y: doc.commsAt.y };
   const origin = layout.origin ?? { x: 0, y: 0 };
-  if (legend) {
+  const legendPinned = typeof doc.legend.x === "number" && typeof doc.legend.y === "number";
+  // Под легендой только пока обе позиции «по умолчанию»; иначе таблица не едет за легендой.
+  if (legend && !legendPinned) {
     const at = legendPosition(doc, layout);
     return { x: origin.x, y: at.y + legend.height + LEGEND_MAP_GAP };
   }
