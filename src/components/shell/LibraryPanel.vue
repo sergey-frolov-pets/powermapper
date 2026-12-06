@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
  * Дерево библиотеки: папки/подпапки, карты, значок презентации.
+ * Тап по папке — свернуть/развернуть; тап по карте — выбрать и показать действия.
  */
 import { ref } from "vue";
 import LibraryFolderNode from "@/components/shell/LibraryFolderNode.vue";
@@ -25,6 +26,7 @@ const emit = defineEmits<{
 }>();
 
 const openFolders = ref<Record<string, boolean>>({});
+const selectedDocId = ref<string | null>(null);
 
 function isOpen(id: string): boolean {
   return openFolders.value[id] !== false;
@@ -32,6 +34,11 @@ function isOpen(id: string): boolean {
 
 function toggleFolder(id: string): void {
   openFolders.value = { ...openFolders.value, [id]: !isOpen(id) };
+  selectedDocId.value = null;
+}
+
+function selectDoc(id: string): void {
+  selectedDocId.value = selectedDocId.value === id ? null : id;
 }
 
 function askName(message: string, initial: string): string | null {
@@ -92,15 +99,17 @@ function onMoveFolder(folder: LibraryFolder): void {
       </button>
     </div>
 
-    <div class="library-tree" role="tree" aria-label="Библиотека карт">
+    <div class="library-tree" role="tree" aria-label="Библиотека карт" data-keep-drawer>
       <LibraryFolderNode
         v-for="node in tree"
         :key="node.folder.id"
         :node="node"
         :active-doc-id="activeDocId"
+        :selected-doc-id="selectedDocId"
         :depth="0"
         :is-open="isOpen"
         @toggle="toggleFolder"
+        @select-doc="selectDoc"
         @open-doc="emit('openDoc', $event)"
         @add-folder="emit('addFolder', $event)"
         @rename-folder="onRenameFolder"
@@ -110,23 +119,46 @@ function onMoveFolder(folder: LibraryFolder): void {
         @move-doc="onMoveDoc"
       />
 
-      <button
+      <div
         v-for="d in rootMaps"
         :key="d.id"
-        type="button"
         class="doc lib-doc"
         role="treeitem"
-        :class="{ on: d.id === activeDocId }"
-        :data-testid="`library-doc-${d.id}`"
-        @click="emit('openDoc', d.id)"
-        @dblclick="onRenameDoc(d)"
-        @contextmenu.prevent="onMoveDoc(d)"
+        :class="{ on: d.id === activeDocId, selected: d.id === selectedDocId }"
+        :aria-selected="d.id === selectedDocId"
       >
-        <span class="doc-title">{{ d.title }}</span>
-        <span v-if="d.hasPresentation" class="pres-badge" title="Есть треки презентации" aria-label="Презентация">▶</span>
-      </button>
+        <button
+          type="button"
+          class="doc-name"
+          :data-testid="`library-doc-${d.id}`"
+          @click="selectDoc(d.id)"
+          @dblclick="emit('openDoc', d.id)"
+        >
+          <span class="doc-title">{{ d.title }}</span>
+          <span
+            v-if="d.hasPresentation"
+            class="pres-badge"
+            title="Есть треки презентации"
+            aria-label="Презентация"
+          >▶</span>
+        </button>
+        <div class="doc-acts">
+          <button
+            type="button"
+            class="act"
+            title="Открыть"
+            data-close-drawer
+            data-testid="library-doc-open"
+            @click.stop="emit('openDoc', d.id)"
+          >
+            ↗
+          </button>
+          <button type="button" class="act" title="Переименовать" @click.stop="onRenameDoc(d)">✎</button>
+          <button type="button" class="act" title="Перенести" @click.stop="onMoveDoc(d)">↕</button>
+        </div>
+      </div>
     </div>
-    <p class="hint">Двойной клик — переименовать, ПКМ — перенести.</p>
+    <p class="hint">Тап по карте — действия; ↗ открыть. Двойной клик — тоже открыть.</p>
   </section>
 </template>
 
@@ -155,30 +187,66 @@ function onMoveFolder(folder: LibraryFolder): void {
 .lib-doc {
   display: flex;
   align-items: center;
-  gap: 6px;
-  justify-content: space-between;
+  gap: 4px;
   width: 100%;
-  border: none;
-  background: transparent;
   color: var(--ui-ink);
-  font: var(--ui-text-sm) / 1.3 var(--ui-font);
-  text-align: left;
-  cursor: pointer;
-  padding: 4px 6px;
+  padding: 2px 4px;
   border-radius: var(--ui-r-sm);
+  min-height: 26px;
 }
-.lib-doc:hover {
+.lib-doc:hover,
+.lib-doc.selected {
   background: var(--ui-surface-2);
 }
 .lib-doc.on {
   background: var(--ui-accent-soft);
   color: var(--ui-accent);
 }
+.doc-name {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: var(--ui-text-sm) / 1.3 var(--ui-font);
+  text-align: left;
+  cursor: pointer;
+  padding: 2px 0;
+}
 .doc-title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.doc-acts {
+  display: none;
+  gap: 1px;
+  flex: none;
+}
+.lib-doc:hover .doc-acts,
+.lib-doc:focus-within .doc-acts,
+.lib-doc.selected .doc-acts {
+  display: inline-flex;
+}
+.act {
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ui-ink-2);
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0;
+}
+.act:hover {
+  background: var(--ui-surface-2);
+  color: var(--ui-ink);
 }
 .pres-badge {
   flex: none;
