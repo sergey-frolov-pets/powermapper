@@ -213,3 +213,40 @@ describe("assignPorts", () => {
     }
   });
 });
+
+describe("подпись релиз в примере", () => {
+  it("не лежит на полке подчинения и не внутри карточки", () => {
+    const doc = parseMermaid(SAMPLE_TEAMS).doc!;
+    const layout = computeLayout(doc);
+    const release = layout.links.find((l) => l.relation.label === "релиз")!;
+    const reports = layout.links.find((l) => l.relation.from === "ops" && l.relation.to === "dev")!;
+    expect(release).toBeTruthy();
+    expect(reports).toBeTruthy();
+    // До чужой трассы — запас, иначе текст «пропадает» на серой полке.
+    let minEdge = Infinity;
+    for (let i = 0; i < reports.points.length - 1; i += 1) {
+      const a = reports.points[i];
+      const b = reports.points[i + 1];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len2 = dx * dx + dy * dy || 1;
+      const t = Math.min(
+        1,
+        Math.max(0, ((release.mid.x - a.x) * dx + (release.mid.y - a.y) * dy) / len2),
+      );
+      minEdge = Math.min(
+        minEdge,
+        Math.hypot(release.mid.x - (a.x + dx * t), release.mid.y - (a.y + dy * t)),
+      );
+    }
+    expect(minEdge).toBeGreaterThan(10);
+    for (const c of layout.cards) {
+      const inside =
+        release.mid.x >= c.x &&
+        release.mid.x <= c.x + c.width &&
+        release.mid.y >= c.y &&
+        release.mid.y <= c.y + c.height;
+      expect(inside).toBe(false);
+    }
+  });
+});

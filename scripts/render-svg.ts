@@ -48,12 +48,15 @@ export function renderSvg(doc: PowerMapDoc): string {
   });
   const influencePaths = layout.influences.map(
     (p) =>
-      `  <path d="${p.d}" fill="none" stroke="${p.color}" stroke-width="1.8"${p.dashed ? ' stroke-dasharray="6 4"' : ""} marker-end="url(#arrow)"/>` +
-      (p.relation.label
-        ? `\n  <text x="${p.mid.x}" y="${p.mid.y}" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">${esc(p.relation.label)}</text>` +
-          `\n  <text x="${p.mid.x}" y="${p.mid.y}" text-anchor="middle" font-family="system-ui" font-size="11" fill="${p.color}">${esc(p.relation.label)}</text>`
-        : ""),
+      `  <path d="${p.d}" fill="none" stroke="${p.color}" stroke-width="1.8"${p.dashed ? ' stroke-dasharray="6 4"' : ""} marker-end="url(#arrow)"/>`,
   );
+  const influenceLabels = layout.influences
+    .filter((p) => p.relation.label)
+    .map(
+      (p) =>
+        `  <text x="${p.mid.x}" y="${p.mid.y}" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">${esc(p.relation.label!)}</text>` +
+        `\n  <text x="${p.mid.x}" y="${p.mid.y}" text-anchor="middle" font-family="system-ui" font-size="11" fill="${p.color}">${esc(p.relation.label!)}</text>`,
+    );
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <rect width="100%" height="100%" fill="#ffffff"/>
   <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z" fill="#8c959f"/></marker></defs>
@@ -68,6 +71,7 @@ ${layout.frames
   .join("\n")}
 ${[...reportPaths, ...influencePaths].join("\n")}
 ${layout.cards.map(card).join("\n")}
+${influenceLabels.join("\n")}
   </g>
 </svg>
 `;

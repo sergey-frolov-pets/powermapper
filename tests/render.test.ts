@@ -57,7 +57,8 @@ describe("SVG-рендер: свойства", () => {
     const svg = renderSvg(doc, layout, { theme: THEMES.dark });
     expect(svg.indexOf('class="frames"')).toBeLessThan(svg.indexOf('class="edges"'));
     expect(svg.indexOf('class="edges"')).toBeLessThan(svg.indexOf('class="cards"'));
-    expect(svg.indexOf('class="cards"')).toBeLessThan(svg.indexOf('class="frame-labels"'));
+    expect(svg.indexOf('class="cards"')).toBeLessThan(svg.indexOf('class="edge-labels"'));
+    expect(svg.indexOf('class="edge-labels"')).toBeLessThan(svg.indexOf('class="frame-labels"'));
   });
 
   it("выделение перекрашивает в цвет темы и не двигает геометрию", () => {

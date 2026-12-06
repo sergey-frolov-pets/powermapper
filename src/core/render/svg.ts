@@ -71,6 +71,8 @@ export interface SvgParts {
   frames: string;
   edges: string;
   cards: string;
+  /** Подписи связей поверх карточек (BL-194). */
+  edgeLabels: string;
   /** Подписи рамок поверх карточек (BL-151). */
   frameLabels: string;
   /** Таблица коммуникаций; пустая строка, если `comms` выключен. */
@@ -161,17 +163,24 @@ export function renderEdges(
     const width = selected ? 2.4 : 1.4;
     const dash = link.dashed ? ' stroke-dasharray="6 4"' : "";
     const both = link.both ? ' marker-start="url(#pm-arrow)"' : "";
-    const label = link.relation.label
-      ? `<text class="edge-label" x="${n(link.mid.x)}" y="${n(link.mid.y)}" text-anchor="middle" fill="${link.color}">${escapeXml(link.relation.label)}</text>`
-      : "";
     return [
       `<g class="link${selected ? " selected" : ""}" data-id="${escapeXml(link.id)}">`,
       `<path d="${link.d}" fill="none" stroke="${stroke}" stroke-width="${n(width)}"${dash}${both} marker-end="url(#pm-arrow)"/>`,
-      label,
       "</g>",
     ].join("");
   });
   return `<g class="edges">${edges.join("")}</g>`;
+}
+
+/** Подписи рёбер отдельным слоем — поверх карточек. */
+export function renderEdgeLabels(layout: LayoutResult): string {
+  const labels = layout.links
+    .filter((link) => link.relation.label)
+    .map(
+      (link) =>
+        `<text class="edge-label" data-id="${escapeXml(link.id)}" x="${n(link.mid.x)}" y="${n(link.mid.y)}" text-anchor="middle" fill="${link.color}">${escapeXml(link.relation.label!)}</text>`,
+    );
+  return `<g class="edge-labels">${labels.join("")}</g>`;
 }
 
 export interface CardRenderOptions {
@@ -463,6 +472,7 @@ export function renderParts(
     frames: renderFrames(layout, theme, selection),
     edges: renderEdges(doc, layout, theme, selection),
     cards: renderCards(doc, layout, theme, selection, options.view ?? "full"),
+    edgeLabels: renderEdgeLabels(layout),
     frameLabels: renderFrameLabels(layout, selection),
     comms: renderComms(comms, theme),
   };
@@ -489,7 +499,15 @@ export function renderSvg(
     legend && legendAt
       ? renderScoreLegendSvg(legend, legendAt.x, legendAt.y, theme.ink, theme.surface)
       : "";
-  const content = [parts.frames, parts.edges, parts.cards, parts.frameLabels, table, legendSvg].join("");
+  const content = [
+    parts.frames,
+    parts.edges,
+    parts.cards,
+    parts.edgeLabels,
+    parts.frameLabels,
+    table,
+    legendSvg,
+  ].join("");
   const viewBox = `${n(bounds.x)} ${n(bounds.y)} ${n(bounds.width)} ${n(bounds.height)}`;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(bounds.width)}" height="${n(bounds.height)}" viewBox="${viewBox}" data-theme="${theme.name}">`,
