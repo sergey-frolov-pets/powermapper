@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { defaultStripSections, stripSchema } from "./strip";
 
 export const SCHEMA_VERSION = 1;
 
@@ -87,6 +88,8 @@ export const docSchema = z
     relations: z.array(relationSchema),
     teams: z.array(teamSchema).default([]),
     legend: z.object({ on: z.boolean() }).default({ on: true }),
+    /** Полоса свойств карточки: состав секций и полоса визави (BL-167). */
+    strip: stripSchema.default({}),
     comms: z.boolean().default(false),
     linkStyles: z.array(linkStyleSchema).default([]),
     positions: z
@@ -134,6 +137,8 @@ export function newDoc(title = "Новая карта"): PowerMapDoc {
     relations: [],
     teams: [],
     legend: { on: true },
+    // Секции — по умолчанию code2graph; пустой массив означает «полосы нет».
+    strip: { counterpart: true, sections: defaultStripSections() },
     comms: false,
     linkStyles: [],
     positions: {},

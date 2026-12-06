@@ -1,5 +1,6 @@
 import type { PowerMapDoc, Person, Relation } from "@/core/model/doc";
 import { sanitizePhotoHref } from "@/vendor/code2graph/engines/avatar";
+import { stripIsDefault } from "@/core/model/strip";
 
 type Position = { x: number; y: number; pinned?: boolean };
 
@@ -87,6 +88,14 @@ export function exportMermaid(doc: PowerMapDoc, options: ExportOptions = {}): st
   if (doc.meta.company) lines.push(`company ${doc.meta.company}`);
   lines.push(`legend ${doc.legend.on ? "on" : "off"}`);
   if (doc.comms) lines.push("comms on");
+  // Полоса свойств пишется только когда отличается от code2graph: чистый файл
+  // остаётся совместимым с движками, которые директиву `strip` ещё не знают.
+  if (!stripIsDefault(doc.strip)) {
+    lines.push(`strip counterpart ${doc.strip.counterpart ? "on" : "off"}`);
+    for (const section of doc.strip.sections) {
+      lines.push(`strip section ${JSON.stringify(section)}`);
+    }
+  }
   for (const t of doc.teams) {
     const parts = [`team ${t.id}`, t.label ? `"${t.label}"` : ""];
     if (t.parent) parts.push(`parent=${t.parent}`);

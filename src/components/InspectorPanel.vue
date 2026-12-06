@@ -89,6 +89,37 @@ const links = computed(() => (single.value ? relationsOf(props.doc, single.value
 const isPinned = computed(() => Boolean(single.value && props.doc.positions[single.value.id]));
 const teams = computed(() => props.doc.teams.map((t) => ({ id: t.id, label: t.label || t.id })));
 
+/** Поля полосы, которые в панели уже есть отдельными контролами. */
+const NATIVE_FIELDS = new Set([
+  "id",
+  "name",
+  "title",
+  "role",
+  "influence",
+  "action",
+  "attitude",
+  "counterpart",
+  "team",
+  "gender",
+]);
+
+/** Секции полосы с произвольным полем — их значения правятся здесь же (BL-167). */
+const extraSections = computed(() =>
+  props.doc.strip.sections.filter((s) => !NATIVE_FIELDS.has(s.field)),
+);
+
+function extraValue(field: string): string {
+  return draft.value?.fields?.[field] ?? "";
+}
+
+/** Значение произвольного поля полосы: пусто — ключ из `fields` убираем. */
+function setExtra(field: string, raw: string): void {
+  const fields = { ...(draft.value?.fields ?? {}) };
+  if (raw === "") delete fields[field];
+  else fields[field] = raw;
+  set("fields", Object.keys(fields).length ? fields : undefined);
+}
+
 /** Человек в документе мог смениться извне (undo) — тогда черновик перечитываем. */
 watch(
   () => [single.value?.id, JSON.stringify(single.value)] as const,
@@ -363,6 +394,34 @@ defineExpose({ focusId });
           </datalist>
           <small v-if="issues.warnings.counterpart" class="warn">{{ issues.warnings.counterpart }}</small>
         </label>
+      </section>
+
+      <section v-if="extraSections.length">
+        <h3>Свойства полосы</h3>
+        <template v-for="section in extraSections" :key="section.id">
+          <label class="f">
+            <span>{{ section.label || section.field }}</span>
+            <select
+              v-if="section.kind === 'codes'"
+              :value="extraValue(section.field)"
+              @change="setExtra(section.field, ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">—</option>
+              <option v-for="code in section.codes" :key="code.code" :value="code.code">
+                {{ code.code }} · {{ code.label || section.label }}
+              </option>
+            </select>
+            <input
+              v-else
+              type="number"
+              :min="section.min"
+              :max="section.max"
+              :step="section.digits === undefined ? 'any' : Math.pow(10, -section.digits)"
+              :value="extraValue(section.field)"
+              @input="setExtra(section.field, ($event.target as HTMLInputElement).value)"
+            />
+          </label>
+        </template>
       </section>
 
       <section>
