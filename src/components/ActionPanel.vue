@@ -109,6 +109,21 @@ const ICONS: Record<PanelIcon, string[]> = {
   stroke-linejoin: round;
 }
 
+@media (pointer: coarse) {
+  .action-panel {
+    gap: 6px;
+    padding: 6px;
+  }
+  .action {
+    width: 44px;
+    height: 44px;
+  }
+  .action svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
 @keyframes panel-in {
   from {
     opacity: 0;

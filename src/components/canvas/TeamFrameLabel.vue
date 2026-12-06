@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { TeamFrame } from "@/core/layout";
+import { frameLabelBaseline, type TeamFrame } from "@/core/layout";
 
 defineProps<{ frame: TeamFrame; selected: boolean }>();
 </script>
 
 <template>
   <g class="frame-label" :class="{ selected }">
-    <text :x="frame.x + 12" :y="frame.y - 6" :fill="frame.stroke">{{ frame.label }}</text>
+    <text :x="frame.x + 12" :y="frameLabelBaseline(frame.y)" :fill="frame.stroke">{{ frame.label }}</text>
   </g>
 </template>
 
