@@ -228,7 +228,6 @@ export function buildLinkPath(
     toPort: ports?.to,
   });
   const points = geometry.points;
-  const anchor = points[Math.floor((points.length - 1) / 2)] ?? points[0];
   const color =
     relation.kind === "reports"
       ? theme?.edge ?? "#6e7781"
@@ -239,7 +238,7 @@ export function buildLinkPath(
       : linkDashed(doc, relation.linkType);
   const mid = relation.labelAt
     ? { x: round(relation.labelAt.x), y: round(relation.labelAt.y) }
-    : { x: round(anchor.x), y: round(anchor.y - 12) };
+    : labelAnchor(points, geometry.from, geometry.to);
   return {
     id: relation.id,
     relation,
@@ -298,6 +297,8 @@ function beautifyLinks(links: LinkPath[], cards: PlacedCard[], frames: TeamFrame
     // Ручная подпись не должна уезжать после разноса полок.
     if (link.relation.labelAt) {
       link.mid = { x: round(link.relation.labelAt.x), y: round(link.relation.labelAt.y) };
+    } else if (link.relation.label) {
+      link.mid = labelAnchor(link.points, link.from, link.to);
     }
   }
 }
@@ -317,6 +318,39 @@ export function elbowPolyline(e: ReportingElbow): Point[] {
     { x: e.x2, y: e.midY },
     { x: e.x2, y: e.y2 },
   ];
+}
+
+/**
+ * Подпись рядом с трассой, не на штрихе: смещение по нормали к сегменту.
+ * Иначе пунктир «блокер» читается как красное подчёркивание текста.
+ */
+function labelAnchor(
+  points: readonly { x: number; y: number }[],
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): { x: number; y: number } {
+  if (points.length === 0) return { x: round(from.x), y: round(from.y - 14) };
+  const i = Math.min(points.length - 2, Math.max(0, Math.floor((points.length - 1) / 2)));
+  const a = points[i] ?? from;
+  const b = points[i + 1] ?? to;
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  // Нормаль «наружу» от хорды from→to (в сторону выпуклости кривой, если есть).
+  let nx = -dy / len;
+  let ny = dx / len;
+  const midChordX = (from.x + to.x) / 2;
+  const midChordY = (from.y + to.y) / 2;
+  const bow = (mx - midChordX) * nx + (my - midChordY) * ny;
+  if (bow < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  // Чуть вверх, если почти горизонталь — текст не режет линию.
+  const lift = Math.abs(nx) > Math.abs(ny) ? 0 : -4;
+  return { x: round(mx + nx * 16), y: round(my + ny * 16 + lift) };
 }
 
 function round(n: number): number {

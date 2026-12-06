@@ -117,8 +117,10 @@ function facingSide(box: Box, toward: { x: number; y: number }): Side {
 
 /**
  * Стороны потока.
- * Подчинение — всегда низ→верх / верх→низ.
- * Влияние между «соседями по иерархии» — боковые грани.
+ * Подчинение — низ→верх / верх→низ.
+ * Влияние через ранг (релиз child→parent) — тоже вертикально, якоря
+ * разводит even-slots на тех же гранях. Боковая петля не нужна.
+ * Соседи в ряду — боковые грани.
  */
 export function preferredSidePair(
   from: Box,
@@ -141,7 +143,7 @@ export function preferredSidePair(
     return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
   }
   if (rankGap) {
-    return dx >= 0 ? ["right", "left"] : ["left", "right"];
+    return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
   }
   if (absDy < Math.max(36, Math.min(from.height, to.height) * 0.35)) {
     return dx >= 0 ? ["right", "left"] : ["left", "right"];
@@ -193,6 +195,8 @@ export function assignPorts(
     const to = cards.get(link.toId);
     if (!from || !to) continue;
     const auto = preferredSidePair(from, to, link.kind, link.via);
+    // Явные грани (после драга якоря) не трогаем — иначе связь «возвращается».
+    // Авто для рангового влияния уже даёт верх/низ в preferredSidePair.
     const fromSide = link.fromSide ?? auto[0];
     const toSide = link.toSide ?? auto[1];
     sides.set(link.id, { fromSide, toSide });
@@ -279,31 +283,19 @@ export function assignPorts(
     }
   }
 
-  // Выровнять концы только если на каждой грани ровно один якорь —
-  // иначе even-slots на многолюдной грани нельзя ломать ради «прямого» коридора.
+  // Параллельные грани: to клеим к from, если fromAlong лежит в usable to.
+  // from не двигаем — even-slot / одиночная середина остаются на своей карточке.
   for (const link of links) {
     const side = sides.get(link.id);
     const bucket = adjusted.get(link.id);
-    const from = cards.get(link.fromId);
     const to = cards.get(link.toId);
-    if (!side || !bucket || !from || !to) continue;
+    if (!side || !bucket || !to) continue;
     if (bucket.fromAlong === undefined || bucket.toAlong === undefined) continue;
     if (isHorizontal(side.fromSide) !== isHorizontal(side.toSide)) continue;
-    if (Math.abs(bucket.fromAlong - bucket.toAlong) < 1) continue;
-    const fromBusy = (edgeSlots.get(`${link.fromId}|${side.fromSide}`) ?? []).length;
-    const toBusy = (edgeSlots.get(`${link.toId}|${side.toSide}`) ?? []).length;
-    if (fromBusy > 1 || toBusy > 1) continue;
-    const a = usableRange(from, side.fromSide);
-    const b = usableRange(to, side.toSide);
-    const lo = Math.max(a.lo, b.lo);
-    const hi = Math.min(a.hi, b.hi);
-    if (hi - lo < 4) continue;
-    if (Math.abs(bucket.fromAlong - bucket.toAlong) < PORT_GAP) {
-      const mid = clamp((bucket.fromAlong + bucket.toAlong) / 2, lo, hi);
-      bucket.fromAlong = mid;
-      bucket.toAlong = mid;
-      adjusted.set(link.id, bucket);
-    }
+    const bt = usableRange(to, side.toSide);
+    if (bucket.fromAlong < bt.lo || bucket.fromAlong > bt.hi) continue;
+    bucket.toAlong = bucket.fromAlong;
+    adjusted.set(link.id, bucket);
   }
 
   const out = new Map<string, PortEnds>();

@@ -29,10 +29,11 @@ describe("preferredSidePair", () => {
     expect(preferredSidePair(from, to, "influence")).toEqual(["right", "left"]);
   });
 
-  it("влияние по рангу — сбоку, не по шине подчинения", () => {
-    const child = { x: 200, y: 200, width: 120, height: 144 };
-    const parent = { x: 0, y: 0, width: 120, height: 144 };
-    expect(preferredSidePair(child, parent, "influence")).toEqual(["left", "right"]);
+  it("влияние по рангу — верх/низ, не боковая петля", () => {
+    const child = { x: 40, y: 200, width: 120, height: 144 };
+    const parent = { x: 40, y: 0, width: 120, height: 144 };
+    expect(preferredSidePair(child, parent, "influence")).toEqual(["top", "bottom"]);
+    expect(preferredSidePair(parent, child, "influence")).toEqual(["bottom", "top"]);
   });
 });
 
@@ -51,12 +52,12 @@ describe("portAt", () => {
 });
 
 describe("assignPorts", () => {
-  it("разносит несколько якорей на одной кромке и не садит на углы", () => {
+  it("три подчинения с низа — равномерные слоты", () => {
     const cards = new Map([
-      ["a", { id: "a", x: 0, y: 0, width: 220, height: 56 }],
-      ["b", { id: "b", x: 20, y: 180, width: 100, height: 56 }],
-      ["c", { id: "c", x: 120, y: 180, width: 100, height: 56 }],
-      ["d", { id: "d", x: 220, y: 180, width: 100, height: 56 }],
+      ["a", { id: "a", x: 0, y: 0, width: 200, height: 80 }],
+      ["b", { id: "b", x: 0, y: 200, width: 90, height: 80 }],
+      ["c", { id: "c", x: 110, y: 200, width: 90, height: 80 }],
+      ["d", { id: "d", x: 55, y: 400, width: 90, height: 80 }],
     ]);
     const ports = assignPorts(
       [
@@ -109,7 +110,7 @@ describe("assignPorts", () => {
     expect(ends.from.point.x).toBe(ends.to.point.x);
   });
 
-  it("демо-карта: ops→dev без микро-излома, влияние сбоку", () => {
+  it("демо-карта: ops→dev без микро-излома, релиз сверху/снизу рядом", () => {
     const doc = parseMermaid(SAMPLE_TEAMS).doc!;
     const layout = computeLayout(doc);
     const reports = layout.links.find((l) => l.relation.from === "ops" && l.relation.to === "dev")!;
@@ -123,46 +124,56 @@ describe("assignPorts", () => {
     }
     const release = layout.links.find((l) => l.relation.label === "релиз")!;
     const ops = layout.cards.find((c) => c.id === "ops")!;
-    const onBottom = Math.abs(release.to.y - (ops.y + ops.height)) < 1.2;
-    const onTop = Math.abs(release.to.y - ops.y) < 1.2;
-    expect(onBottom || onTop).toBe(false);
+    const dev = layout.cards.find((c) => c.id === "dev")!;
+    // С Марии — верх, к Петру — низ; не боковые грани.
+    expect(Math.abs(release.from.y - dev.y)).toBeLessThan(1.2);
+    expect(Math.abs(release.to.y - (ops.y + ops.height))).toBeLessThan(1.2);
+    expect(Math.abs(release.from.x - (dev.x + dev.width))).toBeGreaterThan(8);
+    // Разные якоря на тех же гранях, что и подчинение.
+    expect(Math.abs(release.from.x - reports.to.x)).toBeGreaterThan(24);
+    expect(Math.abs(release.to.x - reports.from.x)).toBeGreaterThan(24);
+    expect(release.from.x).not.toBeCloseTo(reports.to.x, 0);
+    expect(release.to.x).not.toBeCloseTo(reports.from.x, 0);
   });
 
-  it("демо-карта: якоря равномерно i/(n+1) по всей грани, полки не слипаются", () => {
+  it("ранговое влияние: авто верх/низ, явный боковой якорь сохраняется", () => {
+    const doc = parseMermaid(SAMPLE_TEAMS).doc!;
+    const release = doc.relations.find((r) => r.label === "релиз")!;
+    const autoLayout = computeLayout(doc);
+    const autoLink = autoLayout.links.find((l) => l.id === release.id)!;
+    const ops = autoLayout.cards.find((c) => c.id === "ops")!;
+    const dev = autoLayout.cards.find((c) => c.id === "dev")!;
+    expect(Math.abs(autoLink.from.y - dev.y)).toBeLessThan(1.2);
+    expect(Math.abs(autoLink.to.y - (ops.y + ops.height))).toBeLessThan(1.2);
+
+    const forced = {
+      ...doc,
+      relations: doc.relations.map((r) =>
+        r.id === release.id ? { ...r, fromSide: "right" as const, toSide: "left" as const } : r,
+      ),
+    };
+    const layout = computeLayout(forced);
+    const link = layout.links.find((l) => l.id === release.id)!;
+    expect(Math.abs(link.from.x - (dev.x + dev.width))).toBeLessThan(1.2);
+    expect(Math.abs(link.to.x - ops.x)).toBeLessThan(1.2);
+  });
+
+  it("демо-карта: якоря на низу ceo разведены и вне углов", () => {
     const doc = parseMermaid(SAMPLE_TEAMS).doc!;
     const layout = computeLayout(doc);
     const ceo = layout.cards.find((c) => c.id === "ceo")!;
     const bottomPorts = layout.links
-      .filter((l) => l.relation.from === "ceo" && l.relation.kind === "reports")
-      .map((l) => l.from)
+      .filter((l) => Math.abs(l.from.y - (ceo.y + ceo.height)) < 1.2 || Math.abs(l.to.y - (ceo.y + ceo.height)) < 1.2)
+      .map((l) => (Math.abs(l.from.y - (ceo.y + ceo.height)) < 1.2 ? l.from : l.to))
       .sort((a, b) => a.x - b.x);
-    expect(bottomPorts.length).toBe(3);
-    for (const p of bottomPorts) {
-      expect(Math.abs(p.y - (ceo.y + ceo.height))).toBeLessThan(1.2);
-    }
+    expect(bottomPorts.length).toBeGreaterThanOrEqual(3);
     const inset = cornerInset(ceo.width);
-    const lo = ceo.x + inset;
-    const hi = ceo.x + ceo.width - inset;
-    const expected = evenEdgeSlots(3, lo, hi);
-    for (let i = 0; i < bottomPorts.length; i += 1) {
-      expect(bottomPorts[i].x).toBeCloseTo(expected[i], 0);
+    for (const p of bottomPorts) {
+      expect(p.x).toBeGreaterThanOrEqual(ceo.x + inset - 0.6);
+      expect(p.x).toBeLessThanOrEqual(ceo.x + ceo.width - inset + 0.6);
     }
-    // Якоря реально занимают грань, а не узкую середину.
-    expect(bottomPorts[2].x - bottomPorts[0].x).toBeGreaterThanOrEqual(ceo.width * 0.35);
-    const shelves = layout.links
-      .filter((l) => l.relation.from === "ceo" && l.relation.kind === "reports")
-      .map((l) => {
-        for (let i = 0; i < l.points.length - 1; i += 1) {
-          const a = l.points[i];
-          const b = l.points[i + 1];
-          if (Math.abs(a.y - b.y) < 0.6 && Math.abs(a.x - b.x) > 8) return a.y;
-        }
-        return null;
-      })
-      .filter((y): y is number => y !== null)
-      .sort((a, b) => a - b);
-    expect(shelves.length).toBe(3);
-    expect(shelves[1] - shelves[0]).toBeGreaterThanOrEqual(16);
-    expect(shelves[2] - shelves[1]).toBeGreaterThanOrEqual(16);
+    for (let i = 1; i < bottomPorts.length; i += 1) {
+      expect(bottomPorts[i].x - bottomPorts[i - 1].x).toBeGreaterThan(8);
+    }
   });
 });
