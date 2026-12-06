@@ -39,7 +39,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--ui-s2);
-  padding: var(--ui-s2) var(--ui-s1) var(--ui-s3);
+  padding: var(--ui-s1) var(--ui-s1) var(--ui-s2);
   border-bottom: 1px solid var(--ui-border);
 }
 .logo {
@@ -113,7 +113,7 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-s1);
+  gap: 6px;
   padding: var(--ui-s2) var(--ui-s1);
   border-radius: var(--ui-r-sm);
 }
@@ -121,7 +121,7 @@
   border-top: 1px solid var(--ui-border);
   border-radius: 0;
   padding-top: var(--ui-s2);
-  margin-top: var(--ui-s1);
+  margin-top: 2px;
 }
 .panel-title {
   margin: 0 0 2px;
@@ -130,22 +130,6 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--ui-ink-3);
-}
-.panel-primary {
-  gap: var(--ui-s2);
-}
-.actions-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-s1);
-}
-.actions {
-  display: flex;
-  gap: var(--ui-s1);
-}
-.actions .btn {
-  flex: 1;
-  min-width: 0;
 }
 .actions-history {
   display: flex;
@@ -164,6 +148,27 @@
   font-size: 10px;
   font-weight: 500;
   color: var(--ui-ink-3);
+}
+/* Компактная сетка импорта/экспорта: читаемые ячейки вместо одной сплющенной строки. */
+.btn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.btn-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.btn-compact {
+  height: var(--ui-control-sm);
+  padding: 0 4px;
+  font-size: var(--ui-text-xs);
+  font-weight: 500;
+}
+.toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0;
 }
 .fold {
   border: 1px solid var(--ui-border);
@@ -570,12 +575,8 @@
   .app {
     grid-template-columns: 224px 1fr;
   }
-  /* Три кнопки в ряд перестают влезать в узкий сайдбар — пусть переносятся по ширине текста. */
-  .actions {
-    flex-wrap: wrap;
-  }
-  .actions .btn {
-    flex: 0 1 auto;
+  .btn-grid.cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 /* Инспектор — выезжающая панель над холстом: холст не сжимается до нечитаемого.
@@ -690,6 +691,7 @@
   /* Крупные тач-таргеты: --ui-hit (BL-177). */
   .btn,
   .btn-quiet,
+  .btn-compact,
   .seg-btn,
   .doc {
     height: var(--ui-hit);
@@ -791,6 +793,7 @@
 @media (pointer: coarse) {
   .btn,
   .btn-quiet,
+  .btn-compact,
   .seg-btn,
   .doc {
     min-height: var(--ui-hit);

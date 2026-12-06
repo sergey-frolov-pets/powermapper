@@ -49,6 +49,7 @@ const emit = defineEmits<{
   "update:theme": [name: ThemeName];
   "update:cardView": [view: CardView];
   toggleComms: [e: Event];
+  toggleLegend: [e: Event];
   openStripBuilder: [];
   addLinkType: [];
   patchLinkType: [name: string, patch: Partial<LinkStyleDef>];
@@ -85,33 +86,48 @@ function formatSnap(ts: number): string {
         </h1>
         <p v-if="doc" class="brand-sub">
           {{ doc.people.length }} чел. · {{ doc.relations.length }} связей
-          <span class="save-dot" :data-state="saveState" :title="saveState === 'saved' ? 'Сохранено' : saveState === 'saving' ? 'Сохраняю…' : 'Автосохранение'" />
+          <span
+            class="save-dot"
+            :data-state="saveState"
+            :title="saveState === 'saved' ? 'Сохранено' : saveState === 'saving' ? 'Сохраняю…' : 'Автосохранение'"
+          />
         </p>
       </div>
       <button type="button" class="drawer-close" aria-label="Закрыть меню" @click="emit('closeDrawer')">×</button>
     </header>
 
-    <section class="panel panel-primary">
-      <div class="actions-stack" role="group" aria-label="Карта">
-        <button type="button" class="btn btn-primary" data-testid="open-sample" @click="emit('startSample')">
-          Открыть пример
-        </button>
-        <div class="actions">
-          <button type="button" class="btn" @click="emit('toggleImport')">Mermaid</button>
-          <button type="button" class="btn" data-testid="open-excel" @click="emit('openExcel')">Excel</button>
-          <button type="button" class="btn" data-testid="open-photos" @click="emit('openPhotos')">Фото</button>
-          <button type="button" class="btn" :disabled="!doc" @click="emit('downloadSvg')">SVG@2x</button>
-          <button type="button" class="btn" data-testid="download-png" :disabled="!doc" @click="emit('downloadPng')">PNG@2x</button>
-          <button type="button" class="btn" data-testid="open-present" :disabled="!doc" @click="emit('present')">Презентация</button>
-          <button type="button" class="btn" data-testid="save-mmd" :disabled="!doc" @click="emit('saveMmd')">.mmd</button>
-          <button type="button" class="btn" data-testid="save-json" :disabled="!doc" @click="emit('saveJson')">JSON</button>
-          <button type="button" class="btn" data-testid="open-json" @click="emit('openJson')">Открыть JSON</button>
-          <button type="button" class="btn" data-testid="backup-zip" @click="emit('backupZip')">Бэкап ZIP</button>
-          <button type="button" class="btn" data-testid="restore-zip" @click="emit('restoreZip')">Из ZIP</button>
-          <button type="button" class="btn" data-testid="save-snapshot" :disabled="!doc" @click="emit('snapshot')">Снапшот</button>
+    <section class="panel">
+      <h2 class="panel-title">Файл</h2>
+      <button type="button" class="btn btn-primary" data-testid="open-sample" @click="emit('startSample')">
+        Открыть пример
+      </button>
+      <div class="field">
+        <span class="field-label">Импорт</span>
+        <div class="btn-grid cols-3" role="group" aria-label="Импорт">
+          <button type="button" class="btn btn-compact" @click="emit('toggleImport')">Mermaid</button>
+          <button type="button" class="btn btn-compact" data-testid="open-excel" @click="emit('openExcel')">Excel</button>
+          <button type="button" class="btn btn-compact" data-testid="open-photos" @click="emit('openPhotos')">Фото</button>
+          <button type="button" class="btn btn-compact" data-testid="open-json" @click="emit('openJson')">JSON</button>
+          <button type="button" class="btn btn-compact" data-testid="restore-zip" @click="emit('restoreZip')">Из ZIP</button>
         </div>
       </div>
-      <div v-if="doc" class="actions-history" role="group" aria-label="История">
+      <div class="field">
+        <span class="field-label">Экспорт</span>
+        <div class="btn-grid cols-3" role="group" aria-label="Экспорт">
+          <button type="button" class="btn btn-compact" :disabled="!doc" @click="emit('downloadSvg')">SVG@2x</button>
+          <button type="button" class="btn btn-compact" data-testid="download-png" :disabled="!doc" @click="emit('downloadPng')">PNG@2x</button>
+          <button type="button" class="btn btn-compact" data-testid="open-present" :disabled="!doc" title="Презентация" @click="emit('present')">Презентация</button>
+          <button type="button" class="btn btn-compact" data-testid="save-mmd" :disabled="!doc" @click="emit('saveMmd')">.mmd</button>
+          <button type="button" class="btn btn-compact" data-testid="save-json" :disabled="!doc" @click="emit('saveJson')">JSON</button>
+          <button type="button" class="btn btn-compact" data-testid="backup-zip" @click="emit('backupZip')">ZIP</button>
+          <button type="button" class="btn btn-compact" data-testid="save-snapshot" :disabled="!doc" @click="emit('snapshot')">Снапшот</button>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="doc" class="panel">
+      <h2 class="panel-title">История</h2>
+      <div class="actions-history" role="group" aria-label="История">
         <button type="button" class="btn btn-quiet" :disabled="!canUndo" :title="undoTitle" @click="emit('undo')">↶ Отменить</button>
         <button type="button" class="btn btn-quiet" :disabled="!canRedo" :title="redoTitle" @click="emit('redo')">↷ Повторить</button>
       </div>
@@ -159,10 +175,23 @@ function formatSnap(ts: number): string {
       <button type="button" class="btn" title="L" @click="emit('relayout', true)">Авто-раскладка</button>
       <p v-if="pinnedNow" class="hint">закреплено: {{ pinnedNow }}</p>
       <button type="button" class="link" @click="emit('relayout', false)">Разложить всё заново</button>
-      <label class="toggle">
-        <input type="checkbox" :checked="doc.comms" @change="emit('toggleComms', $event)" />
-        <span>Таблица коммуникаций</span>
-      </label>
+
+      <div class="toggles" role="group" aria-label="Отображение">
+        <label class="toggle">
+          <input
+            type="checkbox"
+            data-testid="toggle-legend"
+            :checked="doc.legend.on"
+            @change="emit('toggleLegend', $event)"
+          />
+          <span>{{ doc.legend.on ? "Легенда" : "Добавить легенду" }}</span>
+        </label>
+        <label class="toggle">
+          <input type="checkbox" :checked="doc.comms" @change="emit('toggleComms', $event)" />
+          <span>Таблица коммуникаций</span>
+        </label>
+      </div>
+
       <button
         type="button"
         class="btn"

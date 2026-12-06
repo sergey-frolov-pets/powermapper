@@ -60,7 +60,7 @@ const {
   patchPerson, patchMany, patchRelation, onMove, onMoveMany, onRoute, onWaypointDelete, askDelete, doDelete,
   deleteRelationsOnly, duplicateSelection, addLink, relayoutAll, unpin, copySelected, pasteHere, expandTeam,
   saveTeam, deleteGroup, onGroupFile, insertGroups, onPanelAction, onContext, onSpotMenu, onCtxPick,
-  onStripUpdate, addLinkType, patchLinkType, deleteLinkType, toggleComms,
+  onStripUpdate, addLinkType, patchLinkType, deleteLinkType, toggleComms, toggleLegend,
   consumeLinkPick, cancelAddLink,
 } = actions;
 
@@ -288,7 +288,8 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @backup-zip="backupLibraryZip()" @restore-zip="restoreLibraryZip()"
       @snapshot="createSnapshot()" @restore-snapshot="restoreSnapshot"
       @undo="undo" @redo="redo"
-      @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
+      @update:theme="theme = $event" @update:card-view="cardView = $event"
+      @toggle-comms="toggleComms" @toggle-legend="toggleLegend"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
       @relayout="relayoutAll" @open-doc="openSavedDoc"
