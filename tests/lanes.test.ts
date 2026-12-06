@@ -110,7 +110,7 @@ describe("разведение дорожек связей", () => {
     expect(xs[2] - xs[1]).toBeGreaterThanOrEqual(8);
   });
 
-  it("шина одного родителя остаётся общей, влияние уходит с неё", () => {
+  it("полки одного родителя разведены, влияние не лежит на них", () => {
     const cards: LaneCard[] = [
       { id: "p", x: 100, y: 0, width: 100, height: 60 },
       { id: "c1", x: 0, y: 160, width: 100, height: 60 },
@@ -145,9 +145,12 @@ describe("разведение дорожек связей", () => {
       },
       {
         points: [
-          { x: 450, y: 60 },
-          { x: 450, y: 100 },
-          { x: 450, y: 160 },
+          { x: 40, y: 30 },
+          { x: 20, y: 30 },
+          { x: 20, y: 100 },
+          { x: 200, y: 100 },
+          { x: 200, y: 190 },
+          { x: 180, y: 190 },
         ],
         shape: "elbow",
         kind: "influence",
@@ -155,20 +158,16 @@ describe("разведение дорожек связей", () => {
         toId: "y",
       },
     ];
-    // Влияние с полкой на той же y и с перекрытием по X — должно уйти с шины.
-    routes[2].points = [
-      { x: 40, y: 30 },
-      { x: 20, y: 30 },
-      { x: 20, y: 100 },
-      { x: 200, y: 100 },
-      { x: 200, y: 190 },
-      { x: 180, y: 190 },
-    ];
     separateHorizontals(routes, cards);
-    const busY = routes[0].points[1].y;
-    expect(routes[1].points[1].y).toBe(busY);
+    const y0 = routes[0].points[1].y;
+    const y1 = routes[1].points[1].y;
+    expect(Math.abs(y0 - y1)).toBeGreaterThanOrEqual(10);
+    // Якоря родителя на месте.
+    expect(routes[0].points[0].y).toBe(60);
+    expect(routes[1].points[0].y).toBe(60);
     const influenceShelfY = routes[2].points[2].y;
-    expect(Math.abs(influenceShelfY - busY)).toBeGreaterThanOrEqual(10);
+    expect(Math.abs(influenceShelfY - y0)).toBeGreaterThanOrEqual(10);
+    expect(Math.abs(influenceShelfY - y1)).toBeGreaterThanOrEqual(10);
   });
 
   it("compressLane убирает коллинеарные точки", () => {

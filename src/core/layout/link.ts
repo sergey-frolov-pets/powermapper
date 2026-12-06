@@ -338,8 +338,22 @@ function quickElbow(
   const hard = [...others, ...own];
   const clear = (a: Pt, b: Pt): boolean => !blocked(a, b, hard);
 
-  if ((Math.abs(p1.x - p2.x) < 0.5 || Math.abs(p1.y - p2.y) < 0.5) && clear(p1, p2)) {
-    return { points: [p1, p2] };
+  /** Микросдвиг портов схлопываем — иначе Z на 2–4 px. */
+  const JOG = 14;
+  let a = p1;
+  let b = p2;
+  if (Math.abs(a.x - b.x) > 0.5 && Math.abs(a.x - b.x) < JOG && Math.abs(a.y - b.y) >= JOG) {
+    const x = (a.x + b.x) / 2;
+    a = { x, y: a.y };
+    b = { x, y: b.y };
+  } else if (Math.abs(a.y - b.y) > 0.5 && Math.abs(a.y - b.y) < JOG && Math.abs(a.x - b.x) >= JOG) {
+    const y = (a.y + b.y) / 2;
+    a = { x: a.x, y };
+    b = { x: b.x, y };
+  }
+
+  if ((Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5) && clear(a, b)) {
+    return { points: [a, b] };
   }
 
   const candidates: { points: Pt[]; cost: number }[] = [];
@@ -358,20 +372,32 @@ function quickElbow(
   if (fromPort && toPort) {
     const stubLen = Math.max(gap, 18);
     const stubA = {
-      x: p1.x + fromPort.normal.x * stubLen,
-      y: p1.y + fromPort.normal.y * stubLen,
+      x: a.x + fromPort.normal.x * stubLen,
+      y: a.y + fromPort.normal.y * stubLen,
     };
     const stubB = {
-      x: p2.x + toPort.normal.x * stubLen,
-      y: p2.y + toPort.normal.y * stubLen,
+      x: b.x + toPort.normal.x * stubLen,
+      y: b.y + toPort.normal.y * stubLen,
     };
     if (!insideRect(stubA, ownInflated[0]) && !insideRect(stubB, ownInflated[1])) {
       // Прямая между пятачками, если уже на одной оси.
-      if (Math.abs(stubA.x - stubB.x) < 0.5 || Math.abs(stubA.y - stubB.y) < 0.5) {
-        consider([p1, stubA, stubB, p2]);
+      if (Math.abs(stubA.x - stubB.x) < JOG || Math.abs(stubA.y - stubB.y) < JOG) {
+        const sx =
+          Math.abs(stubA.x - stubB.x) < JOG ? (stubA.x + stubB.x) / 2 : stubA.x;
+        const sy =
+          Math.abs(stubA.y - stubB.y) < JOG ? (stubA.y + stubB.y) / 2 : stubA.y;
+        const sa =
+          Math.abs(stubA.x - stubB.x) < JOG
+            ? { x: sx, y: stubA.y }
+            : { x: stubA.x, y: sy };
+        const sb =
+          Math.abs(stubA.x - stubB.x) < JOG
+            ? { x: sx, y: stubB.y }
+            : { x: stubB.x, y: sy };
+        consider([a, sa, sb, b]);
       }
-      consider([p1, stubA, { x: stubB.x, y: stubA.y }, stubB, p2]);
-      consider([p1, stubA, { x: stubA.x, y: stubB.y }, stubB, p2]);
+      consider([a, stubA, { x: stubB.x, y: stubA.y }, stubB, b]);
+      consider([a, stubA, { x: stubA.x, y: stubB.y }, stubB, b]);
       if (
         Math.abs(fromPort.normal.x) === Math.abs(toPort.normal.x) &&
         Math.abs(fromPort.normal.y) === Math.abs(toPort.normal.y)
@@ -382,27 +408,27 @@ function quickElbow(
             : (stubA.x + stubB.x) / 2;
         consider(
           Math.abs(fromPort.normal.y) > 0
-            ? [p1, stubA, { x: stubA.x, y: mid }, { x: stubB.x, y: mid }, stubB, p2]
-            : [p1, stubA, { x: mid, y: stubA.y }, { x: mid, y: stubB.y }, stubB, p2],
+            ? [a, stubA, { x: stubA.x, y: mid }, { x: stubB.x, y: mid }, stubB, b]
+            : [a, stubA, { x: mid, y: stubA.y }, { x: mid, y: stubB.y }, stubB, b],
         );
       }
     }
     if (candidates.length) {
-      candidates.sort((a, b) => a.cost - b.cost);
+      candidates.sort((c0, c1) => c0.cost - c1.cost);
       return { points: candidates[0].points };
     }
   }
 
   // Без портов: L, но не по кромке своих карточек.
   for (const c of [
-    { x: p2.x, y: p1.y },
-    { x: p1.x, y: p2.y },
+    { x: b.x, y: a.y },
+    { x: a.x, y: b.y },
   ]) {
     if (insideRect(c, ownInflated[0]) || insideRect(c, ownInflated[1])) continue;
-    consider([p1, c, p2]);
+    consider([a, c, b]);
   }
   if (!candidates.length) return null;
-  candidates.sort((a, b) => a.cost - b.cost);
+  candidates.sort((c0, c1) => c0.cost - c1.cost);
   return { points: candidates[0].points };
 }
 
@@ -664,8 +690,52 @@ function curveGeometry(input: GeometryInput): Geometry {
     return { points: samples, from: start, to: end };
   }
 
-  // По умолчанию — мягкая ортогональ: меньше изломов визуально, якоря разводятся полосами.
-  {
+  // Боковые порты влияния — плавная дуга наружу, не ортогональ через чужие полки.
+  const sidePorts =
+    input.fromPort &&
+    input.toPort &&
+    Math.abs(input.fromPort.normal.x) + Math.abs(input.toPort.normal.x) > 0.5;
+  if (sidePorts && input.fromPort && input.toPort) {
+    const bow = Math.max(48, Math.min(140, len * 0.35)) + Math.abs(lane) * 14;
+    const outward = Math.sign(input.fromPort.normal.x || input.toPort.normal.x || 1);
+    const c1 = {
+      x: start.x + input.fromPort.normal.x * bow,
+      y: start.y + (end.y - start.y) * 0.25 + outward * Math.min(24, Math.abs(lane) * 8),
+    };
+    const c2 = {
+      x: end.x + input.toPort.normal.x * bow,
+      y: end.y - (end.y - start.y) * 0.25 + outward * Math.min(24, Math.abs(lane) * 8),
+    };
+    const sideObstacles = input.obstacles.filter((r) => {
+      const same =
+        Math.abs(r.x - input.from.x) < 0.6 &&
+        Math.abs(r.y - input.from.y) < 0.6 &&
+        Math.abs(r.width - input.from.width) < 0.6;
+      const sameTo =
+        Math.abs(r.x - input.to.x) < 0.6 &&
+        Math.abs(r.y - input.to.y) < 0.6 &&
+        Math.abs(r.width - input.to.width) < 0.6;
+      return !same && !sameTo;
+    });
+    for (const scale of [1, 1.4, 1.9, 2.5]) {
+      const amp = bow * scale;
+      const a1 = {
+        x: start.x + input.fromPort.normal.x * amp,
+        y: c1.y,
+      };
+      const a2 = {
+        x: end.x + input.toPort.normal.x * amp,
+        y: c2.y,
+      };
+      const samples = bezierSamples(start, a1, a2, end);
+      if (!curveHits(samples, sideObstacles)) {
+        return { points: samples, from: start, to: end };
+      }
+    }
+  }
+
+  // Иерархический зазор без боковых портов — мягкая ортогональ.
+  if (!sidePorts) {
     const soft = softOrthoCurve(input, start, end);
     if (soft) return soft;
   }

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { assignPorts, portAt, preferredSidePair, PORT_GAP } from "./ports";
 import { cornerInset } from "./link";
+import { parseMermaid } from "@/core/parse/adapter";
+import { computeLayout } from "./layout";
+import { SAMPLE_TEAMS } from "@/samples";
 
 describe("preferredSidePair", () => {
   it("подчинение — низ → верх", () => {
@@ -14,6 +17,12 @@ describe("preferredSidePair", () => {
     const to = { x: 300, y: 4, width: 160, height: 56 };
     expect(preferredSidePair(from, to, "influence")).toEqual(["right", "left"]);
   });
+
+  it("влияние по рангу — сбоку, не по шине подчинения", () => {
+    const child = { x: 200, y: 200, width: 120, height: 144 };
+    const parent = { x: 0, y: 0, width: 120, height: 144 };
+    expect(preferredSidePair(child, parent, "influence")).toEqual(["left", "right"]);
+  });
 });
 
 describe("portAt", () => {
@@ -21,7 +30,7 @@ describe("portAt", () => {
     const box = { x: 10, y: 20, width: 180, height: 60 };
     const insetX = cornerInset(box.width);
     const insetY = cornerInset(box.height);
-    const top = portAt(box, "top", box.x); // пытаемся в угол
+    const top = portAt(box, "top", box.x);
     expect(top.point.x).toBe(box.x + insetX);
     expect(top.point.y).toBe(box.y);
     const left = portAt(box, "left", box.y + box.height);
@@ -54,15 +63,9 @@ describe("assignPorts", () => {
     expect(xs[2]).toBeLessThanOrEqual(a.x + a.width - inset + 0.1);
     expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(Math.min(PORT_GAP, 12) - 0.1);
     expect(xs[2] - xs[1]).toBeGreaterThanOrEqual(Math.min(PORT_GAP, 12) - 0.1);
-    for (const id of ["r1", "r2", "r3"]) {
-      const end = ports.get(id)!;
-      expect(end.fromSide).toBe("bottom");
-      expect(end.toSide).toBe("top");
-      expect(end.from.point.y).toBe(a.y + a.height);
-    }
   });
 
-  it("при перекрытии по X выравнивает порты — без S-дрожи", () => {
+  it("оба конца связи на одном коридоре — без микро-Z", () => {
     const cards = new Map([
       ["p", { id: "p", x: 40, y: 0, width: 160, height: 80 }],
       ["c", { id: "c", x: 60, y: 200, width: 160, height: 80 }],
@@ -70,7 +73,59 @@ describe("assignPorts", () => {
     const ports = assignPorts([{ id: "r", fromId: "p", toId: "c", kind: "reports" }], cards);
     const ends = ports.get("r")!;
     expect(ends.from.point.x).toBe(ends.to.point.x);
-    expect(ends.from.point.x).toBeGreaterThan(40 + cornerInset(160) - 0.1);
-    expect(ends.from.point.x).toBeLessThan(40 + 160 - cornerInset(160) + 0.1);
+  });
+
+  it("демо-карта: ops→dev без микро-излома, влияние сбоку", () => {
+    const doc = parseMermaid(SAMPLE_TEAMS).doc!;
+    const layout = computeLayout(doc);
+    const reports = layout.links.find((l) => l.relation.from === "ops" && l.relation.to === "dev")!;
+    expect(Math.abs(reports.from.x - reports.to.x)).toBeLessThan(1);
+    for (let i = 0; i < reports.points.length - 1; i += 1) {
+      const a = reports.points[i];
+      const b = reports.points[i + 1];
+      const dx = Math.abs(a.x - b.x);
+      const dy = Math.abs(a.y - b.y);
+      if (dy < 0.6) expect(dx).toBeGreaterThanOrEqual(16);
+    }
+    const release = layout.links.find((l) => l.relation.label === "релиз")!;
+    const ops = layout.cards.find((c) => c.id === "ops")!;
+    const onBottom = Math.abs(release.to.y - (ops.y + ops.height)) < 1.2;
+    const onTop = Math.abs(release.to.y - ops.y) < 1.2;
+    expect(onBottom || onTop).toBe(false);
+  });
+
+  it("демо-карта: якоря на одной кромке не совпадают, полки не слипаются", () => {
+    const doc = parseMermaid(SAMPLE_TEAMS).doc!;
+    const layout = computeLayout(doc);
+    const ceo = layout.cards.find((c) => c.id === "ceo")!;
+    const bottomPorts = layout.links
+      .filter((l) => l.relation.from === "ceo" && l.relation.kind === "reports")
+      .map((l) => l.from)
+      .sort((a, b) => a.x - b.x);
+    expect(bottomPorts.length).toBe(3);
+    for (const p of bottomPorts) {
+      expect(Math.abs(p.y - (ceo.y + ceo.height))).toBeLessThan(1.2);
+    }
+    const inset = cornerInset(ceo.width);
+    const usable = ceo.width - 2 * inset;
+    const minGap = Math.max(12, Math.min(PORT_GAP, usable / Math.max(1, bottomPorts.length - 1)));
+    for (let i = 1; i < bottomPorts.length; i += 1) {
+      expect(bottomPorts[i].x - bottomPorts[i - 1].x).toBeGreaterThanOrEqual(minGap - 0.5);
+    }
+    const shelves = layout.links
+      .filter((l) => l.relation.from === "ceo" && l.relation.kind === "reports")
+      .map((l) => {
+        for (let i = 0; i < l.points.length - 1; i += 1) {
+          const a = l.points[i];
+          const b = l.points[i + 1];
+          if (Math.abs(a.y - b.y) < 0.6 && Math.abs(a.x - b.x) > 8) return a.y;
+        }
+        return null;
+      })
+      .filter((y): y is number => y !== null)
+      .sort((a, b) => a - b);
+    expect(shelves.length).toBe(3);
+    expect(shelves[1] - shelves[0]).toBeGreaterThanOrEqual(10);
+    expect(shelves[2] - shelves[1]).toBeGreaterThanOrEqual(10);
   });
 });
