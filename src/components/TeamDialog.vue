@@ -14,12 +14,14 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: "save", value: { label: string; parent?: string }): void;
+  (e: "save", value: { label: string; parent?: string; levels?: number }): void;
   (e: "close"): void;
 }>();
 
 const label = ref("");
 const parent = ref("");
+/** Пустая строка — все уровни; число — видимая глубина структур группы. */
+const levels = ref("");
 
 const current = computed(() => props.doc?.teams.find((t) => t.id === props.teamId) ?? null);
 
@@ -47,6 +49,7 @@ watch(
     if (!open) return;
     label.value = current.value?.label ?? (props.mode === "create" ? "Новая группа" : "");
     parent.value = current.value?.parent ?? "";
+    levels.value = current.value?.levels === undefined ? "" : String(current.value.levels);
   },
   { immediate: true },
 );
@@ -54,7 +57,11 @@ watch(
 function submit(): void {
   const name = label.value.trim();
   if (!name) return;
-  emit("save", { label: name, parent: parent.value || undefined });
+  emit("save", {
+    label: name,
+    parent: parent.value || undefined,
+    levels: levels.value === "" ? undefined : Number(levels.value),
+  });
 }
 </script>
 
@@ -71,6 +78,16 @@ function submit(): void {
         <select v-model="parent">
           <option value="">— корень карты —</option>
           <option v-for="t in options" :key="t.id" :value="t.id">{{ t.label }}</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Уровни</span>
+        <select v-model="levels">
+          <option value="">все</option>
+          <option value="0">1 уровень</option>
+          <option value="1">2 уровня</option>
+          <option value="2">3 уровня</option>
+          <option value="3">4 уровня</option>
         </select>
       </label>
       <div class="actions">

@@ -56,6 +56,8 @@ export const teamSchema = z
     radius: z.number().optional(),
     padding: z.number().optional(),
     frame: z.boolean().optional(),
+    /** Видимая глубина структур внутри группы: undefined — все уровни. */
+    levels: z.number().int().min(0).optional(),
   })
   .passthrough();
 
