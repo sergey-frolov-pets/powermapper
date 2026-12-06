@@ -1,0 +1,532 @@
+/* Панель свойств InspectorPanel (R3 / BL-172). */
+.wp-block {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 2px;
+}
+.wp-title {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+.wp-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wp-list li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border-radius: 8px;
+  padding: 2px;
+}
+.wp-list li.picked {
+  background: color-mix(in srgb, var(--pm-selection, #0969da) 12%, transparent);
+}
+.wp-name {
+  flex: 1;
+  min-height: 32px;
+  text-align: left;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  background: transparent;
+  cursor: pointer;
+}
+.wp-del {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.wp-list li.picked .wp-name {
+  font-weight: 600;
+}
+
+/* Панель свойств — на токенах обвязки (BL-161), тёмная тема работает вместе с холстом. */
+.inspector {
+  width: 288px;
+  min-width: 0;
+  flex: none;
+  overflow: auto;
+  padding: var(--ui-s3) var(--ui-s3) var(--ui-s5);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-md);
+  box-shadow: var(--ui-shadow-1);
+  font: var(--ui-text-sm) / 1.45 var(--ui-font);
+  color: var(--ui-ink);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-s3);
+}
+header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ui-s2);
+  padding-bottom: var(--ui-s2);
+  border-bottom: 1px solid var(--ui-border);
+}
+.head-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.head-sub {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-s1);
+  font-size: var(--ui-text-xs);
+  color: var(--ui-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+button.mini {
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border-color: var(--ui-border);
+  background: var(--ui-surface-2);
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-xs);
+}
+h2 {
+  margin: 0;
+  font-size: var(--ui-text-md);
+  font-weight: 600;
+}
+h3 {
+  margin: 0 0 var(--ui-s1);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ui-ink-3);
+}
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-s2);
+}
+.f {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.f > span:first-child {
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-xs);
+}
+input,
+select,
+textarea {
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  width: 100%;
+  box-sizing: border-box;
+}
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--ui-ink-3);
+}
+textarea {
+  resize: vertical;
+}
+.f.bad input,
+.f.bad select {
+  border-color: var(--ui-danger);
+  background: var(--ui-danger-soft);
+}
+small {
+  color: var(--ui-danger);
+}
+small.warn {
+  color: var(--ui-warn);
+}
+.photo-row {
+  display: flex;
+  gap: var(--ui-s2);
+  align-items: flex-start;
+}
+.photo-thumb {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-border-strong);
+  background: var(--ui-surface-2);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font: 600 14px var(--ui-font);
+  color: var(--ui-ink-3);
+}
+.photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.photo-actions small {
+  font-size: var(--ui-text-xs);
+}
+.file-hidden {
+  display: none;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-ink-2);
+}
+.check input {
+  width: auto;
+  margin: 0;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.color-row {
+  display: flex;
+  gap: var(--ui-s1);
+  align-items: center;
+}
+.color-row input[type="color"] {
+  width: 30px;
+  padding: 0;
+  height: 24px;
+  flex: none;
+}
+.row {
+  display: flex;
+  gap: 6px;
+}
+.row > * {
+  flex: 1;
+}
+button {
+  height: var(--ui-control-sm);
+  padding: 0 9px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: 500 var(--ui-text-xs) var(--ui-font);
+  cursor: pointer;
+  transition: background var(--ui-transition), border-color var(--ui-transition);
+}
+button:hover:not(:disabled) {
+  background: var(--ui-surface-2);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button.primary {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-accent-ink);
+}
+button.primary:hover:not(:disabled) {
+  background: var(--ui-accent-hover);
+  border-color: var(--ui-accent-hover);
+}
+button.danger {
+  border-color: var(--ui-danger);
+  color: var(--ui-danger);
+  background: transparent;
+}
+button.danger:hover:not(:disabled) {
+  background: var(--ui-danger-soft);
+}
+button.danger.confirm {
+  background: var(--ui-danger);
+  border-color: var(--ui-danger);
+  color: #fff;
+}
+button.icon {
+  border: none;
+  background: none;
+  padding: 0 var(--ui-s1);
+  height: auto;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--ui-ink-2);
+}
+button.icon:hover {
+  color: var(--ui-ink);
+  background: none;
+}
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-s1);
+}
+.links li.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface-2);
+  overflow: hidden;
+}
+.links li.chip:hover,
+.links li.chip:focus-within {
+  border-color: var(--ui-border-strong);
+  background: var(--ui-accent-soft);
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 1px 4px 1px 9px;
+  text-align: left;
+}
+.link:hover,
+.link:focus-visible {
+  border: none;
+  background: none;
+}
+button.icon.chip-x {
+  flex: none;
+  padding: 0 7px 0 2px;
+  color: var(--ui-ink-3);
+}
+button.icon.chip-x:hover {
+  color: var(--ui-danger);
+}
+.kind {
+  color: var(--ui-ink-3);
+  font-size: var(--ui-text-xs);
+  flex: none;
+}
+.dir {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip-empty {
+  color: var(--ui-ink-3);
+  font-size: var(--ui-text-xs);
+  padding: 2px 0;
+}
+.new-link {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto;
+  gap: var(--ui-s1);
+  align-items: center;
+}
+footer {
+  display: flex;
+  gap: 6px;
+  padding-top: var(--ui-s2);
+  border-top: 1px solid var(--ui-border);
+}
+footer > * {
+  flex: 1;
+}
+.hint {
+  color: var(--ui-ink-3);
+  font-size: var(--ui-text-xs);
+  margin: 0;
+}
+.bad-hint {
+  color: var(--ui-danger);
+}
+.ends {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: var(--ui-s1);
+  align-items: center;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.check input {
+  width: auto;
+  accent-color: var(--ui-accent);
+}
+.bulk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-s2);
+}
+
+.grip,
+.sheet-backdrop {
+  display: none;
+}
+
+/* --- Телефон (≤900 px): панель свойств — нижний лист поверх холста --- */
+@media (max-width: 900px) {
+  .inspector {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: auto;
+    max-height: min(70dvh, 560px);
+    z-index: 45;
+    transition: transform 180ms ease;
+    padding: 0 calc(var(--ui-s3) + env(safe-area-inset-right)) calc(var(--ui-s4) + env(safe-area-inset-bottom))
+      calc(var(--ui-s3) + env(safe-area-inset-left));
+    border-radius: var(--ui-r-lg) var(--ui-r-lg) 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    box-shadow: 0 -10px 30px rgba(13, 17, 23, 0.22);
+    gap: var(--ui-s2);
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Ручка-«хват» сверху листа: за неё лист тянется вниз и закрывается. */
+  .grip {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    align-items: center;
+    height: 24px;
+    margin: -10px 0 -4px;
+    touch-action: none;
+    cursor: grab;
+  }
+  .grip::before {
+    content: "";
+    width: 44px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ui-border-strong);
+  }
+  /* Подложка: тап мимо листа закрывает его, холст под ней виден, но не ловит касания. */
+  .sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 44;
+    background: rgba(13, 17, 23, 0.28);
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--ui-surface);
+    padding: var(--ui-s1) 0 var(--ui-s2);
+  }
+  /* Поля 44 px и 16 px шрифта: иначе iOS зумит страницу при фокусе. */
+  input,
+  select,
+  textarea {
+    min-height: 44px;
+    font-size: 16px;
+    padding: 8px 10px;
+  }
+  textarea {
+    min-height: 88px;
+  }
+  button {
+    height: 44px;
+    padding: 0 var(--ui-s3);
+    font-size: var(--ui-text-sm);
+  }
+  button.icon {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 20px;
+    border-radius: 50%;
+    background: var(--ui-surface-2);
+  }
+  .photo-row {
+  display: flex;
+  gap: var(--ui-s2);
+  align-items: flex-start;
+}
+.photo-thumb {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-border-strong);
+  background: var(--ui-surface-2);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font: 600 14px var(--ui-font);
+  color: var(--ui-ink-3);
+}
+.photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.photo-actions small {
+  font-size: var(--ui-text-xs);
+}
+.file-hidden {
+  display: none;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-ink-2);
+}
+.check input {
+  width: auto;
+  margin: 0;
+}
+.grid2 {
+    gap: var(--ui-s2);
+  }
+  .link {
+    min-height: 40px;
+  }
+  .color-row input[type="color"] {
+    width: 44px;
+    height: 40px;
+  }
+  .check {
+    min-height: 44px;
+  }
+}

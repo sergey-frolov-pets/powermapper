@@ -43,10 +43,10 @@ UI (Vue 3.5 + TS strict)
 ├─ App.vue                 # оркестратор → ≤350 строк после R1
 ├─ components/
 │  ├─ PowerCanvas.vue      # холст → ≤500 после R2
-│  ├─ InspectorPanel.vue   # свойства → тонкая оболочка после R3
+│  ├─ InspectorPanel.vue   # свойства — тонкая оболочка после R3 (~212)
 │  ├─ canvas/              # PersonCard-слои: рамка, ребро, легенда, миникарта, comms
 │  ├─ shell/               # AppSidebar, AppStage (R1e)
-│  ├─ inspector/           # Person/Relation/Team fields (R3)
+│  ├─ inspector/           # PersonFields / RelationFields (R3)
 │  └─ *Dialog, ContextMenu, StripBuilder, ActionPanel
 ├─ composables/            # usePanZoom + сессия документа, драг, chrome (R1–R2)
 │                          # (Pinia не вводим: stores из черновика = composables)

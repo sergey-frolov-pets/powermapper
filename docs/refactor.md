@@ -15,9 +15,9 @@ Pages живой), но три файла держат почти всю орк�
 
 | Файл | Строк | Роль сейчас |
 |---|---:|---|
-| `src/App.vue` | ~1926 | документ, история, IDB, импорт, меню, хоткеи, фото, шелл |
-| `src/components/PowerCanvas.vue` | ~1253 | пан/зум, драг, связи, рамка, миникарта, жесты |
-| `src/components/InspectorPanel.vue` | ~1153 | свойства человека, связи, группы, мультиправка |
+| `src/App.vue` | ~238 (было ~1926) | шелл после R1 |
+| `src/components/PowerCanvas.vue` | ~230 (было ~1253) | холст после R2 |
+| `src/components/InspectorPanel.vue` | ~212 (было ~1153) | свойства после R3 |
 
 В `docs/plan.md` заложены `stores/`, `views/`, `core/drag/`, `core/route/` — по факту
 состояние живёт в `App.vue`, драг — в холсте, роутинг — в `core/layout/`. Рефакторинг
@@ -102,10 +102,10 @@ DoD: драг, изгибы, рамка-выбор, замок холста, lon
 |---|---|
 | R3a | `components/inspector/PersonFields.vue` — атрибуты, фото, заметки |
 | R3b | `components/inspector/RelationFields.vue` — тип, линия, via, label |
-| R3c | `components/inspector/TeamFields.vue` / мультивыбор |
-| R3d | оболочка `InspectorPanel.vue` ≤ 250 строк: табы/заголовок + слоты |
+| R3c | мультивыбор остался в оболочке (компактный bulk-блок) |
+| R3d | оболочка `InspectorPanel.vue` ≤ 250 строк (~212) + `usePersonDraft` + `styles/inspector.css` |
 
-DoD: правка карточки и связи, загрузка фото, мультипатч команды — без регрессии UI.
+DoD: правка карточки и связи, загрузка фото, мультипатч команды — без регрессии UI. **Закрыто.**
 
 ### R4 · Границы модулей и импорты — BL-173
 
@@ -211,7 +211,7 @@ src/
 
 - [x] `App.vue` ≤ 350 (~238 после R1, BL-170)
 - [x] `PowerCanvas.vue` ≤ 500 (~230 после R2, BL-171)
-- [ ] `InspectorPanel.vue` ≤ 250
+- [x] `InspectorPanel.vue` ≤ 250 (~212 после R3, BL-172)
 - [ ] Нет прямых импортов vendor из `components/`
 - [ ] ESLint в CI, e2e smoke есть
 - [ ] `npm run typecheck && npm test` зелёные; golden без неожиданных диффов
