@@ -12,6 +12,7 @@ import { isTitleTaken, normalizeTitle, uniqueTitle } from "@/core/library/titles
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
   createFolder,
+  deleteDoc,
   deleteFolder as idbDeleteFolder,
   listDocs,
   listFolders,
@@ -32,6 +33,7 @@ export interface LibraryTreeApi {
   removeFolder: (id: string) => Promise<void>;
   moveFolderItem: (id: string, parentId: string | null) => Promise<boolean>;
   moveMap: (docId: string, folderId: string | null) => Promise<void>;
+  removeMap: (docId: string) => Promise<boolean>;
   renameMap: (doc: PowerMapDoc, title: string) => Promise<PowerMapDoc | null>;
 }
 
@@ -41,6 +43,9 @@ export function useLibraryTree(
     refreshDocs: () => Promise<void>;
     say: (text: string) => void;
     applyDoc?: (next: PowerMapDoc, label: string) => void;
+    /** Id открытой карты — при удалении сессия сбрасывается. */
+    activeDocId?: Ref<string | null | undefined>;
+    clearActiveDoc?: () => void;
   },
 ): LibraryTreeApi {
   const folders = ref<LibraryFolder[]>([]);
@@ -120,6 +125,19 @@ export function useLibraryTree(
     }
   }
 
+  async function removeMap(docId: string): Promise<boolean> {
+    try {
+      await deleteDoc(docId);
+      if (options.activeDocId?.value === docId) options.clearActiveDoc?.();
+      await refresh();
+      options.say("Карта удалена");
+      return true;
+    } catch {
+      options.say("Не удалось удалить карту");
+      return false;
+    }
+  }
+
   async function renameMap(doc: PowerMapDoc, title: string): Promise<PowerMapDoc | null> {
     const desired = normalizeTitle(title);
     if (!desired) {
@@ -155,6 +173,7 @@ export function useLibraryTree(
     removeFolder,
     moveFolderItem,
     moveMap,
+    removeMap,
     renameMap,
   };
 }

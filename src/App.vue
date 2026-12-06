@@ -94,6 +94,8 @@ const libraryTreeApi = useLibraryTree(docs, {
   refreshDocs: session.refreshDocs,
   say,
   applyDoc,
+  activeDocId: computed(() => doc.value?.meta.id),
+  clearActiveDoc: () => replaceDoc(null),
 });
 const {
   folders: libraryFolders,
@@ -104,6 +106,7 @@ const {
   removeFolder,
   moveFolderItem,
   moveMap,
+  removeMap,
   renameMap,
   refresh: refreshLibrary,
 } = libraryTreeApi;
@@ -335,8 +338,10 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
       @relayout="relayoutAll" @open-doc="openSavedDoc"
-      @add-folder="addFolder" @rename-folder="renameFolderItem" @delete-folder="removeFolder"
+      @add-folder="(parentId, name) => addFolder(parentId, name)" @rename-folder="renameFolderItem"
+      @delete-folder="removeFolder"
       @move-folder="moveFolderItem" @move-doc="moveMap" @rename-doc="onRenameDoc"
+      @delete-doc="removeMap"
       @install-pwa="installPwa" @dismiss-ios-tip="dismissIosTip"
     />
 

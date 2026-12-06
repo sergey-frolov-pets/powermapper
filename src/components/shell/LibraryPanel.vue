@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
- * Дерево библиотеки: папки/подпапки, карты, значок презентации.
- * Тап по папке — свернуть/развернуть; тап по карте — выбрать и показать действия.
+ * Дерево библиотеки: папки/карты + кастомные модалки (имя / перенос / удаление).
  */
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import ConfirmDialog from "@/components/ConfirmDialog.vue";
+import NameDialog from "@/components/NameDialog.vue";
+import PickFolderDialog from "@/components/PickFolderDialog.vue";
 import LibraryFolderNode from "@/components/shell/LibraryFolderNode.vue";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import type { DocListItem } from "@/data/idb/store";
@@ -17,16 +19,32 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openDoc: [id: string];
-  addFolder: [parentId: string | null];
+  addFolder: [parentId: string | null, name?: string];
   renameFolder: [id: string, name: string];
   deleteFolder: [id: string];
   moveFolder: [id: string, parentId: string | null];
   moveDoc: [docId: string, folderId: string | null];
   renameDoc: [docId: string, title: string];
+  deleteDoc: [docId: string];
 }>();
 
 const openFolders = ref<Record<string, boolean>>({});
 const selectedDocId = ref<string | null>(null);
+
+type NameDlg =
+  | { kind: "rename-doc"; doc: DocListItem }
+  | { kind: "rename-folder"; folder: LibraryFolder }
+  | { kind: "create-folder"; parentId: string | null };
+type MoveDlg =
+  | { kind: "move-doc"; doc: DocListItem }
+  | { kind: "move-folder"; folder: LibraryFolder };
+type ConfirmDlg =
+  | { kind: "delete-doc"; doc: DocListItem }
+  | { kind: "delete-folder"; folder: LibraryFolder };
+
+const nameDlg = ref<NameDlg | null>(null);
+const moveDlg = ref<MoveDlg | null>(null);
+const confirmDlg = ref<ConfirmDlg | null>(null);
 
 function isOpen(id: string): boolean {
   return openFolders.value[id] !== false;
@@ -41,46 +59,89 @@ function selectDoc(id: string): void {
   selectedDocId.value = selectedDocId.value === id ? null : id;
 }
 
-function askName(message: string, initial: string): string | null {
-  const raw = window.prompt(message, initial);
-  if (raw === null) return null;
-  const next = raw.trim();
-  return next || null;
+const nameTitle = computed(() => {
+  const d = nameDlg.value;
+  if (!d) return "";
+  if (d.kind === "rename-doc") return "Имя карты";
+  if (d.kind === "rename-folder") return "Имя папки";
+  return "Новая папка";
+});
+
+const nameInitial = computed(() => {
+  const d = nameDlg.value;
+  if (!d) return "";
+  if (d.kind === "rename-doc") return d.doc.title;
+  if (d.kind === "rename-folder") return d.folder.name;
+  return "Новая папка";
+});
+
+const nameHint = computed(() =>
+  nameDlg.value?.kind === "rename-doc" ? "Имя должно быть уникальным" : "Название",
+);
+
+const moveTitle = computed(() => {
+  const d = moveDlg.value;
+  if (!d) return "";
+  if (d.kind === "move-doc") return `Куда перенести «${d.doc.title}»?`;
+  return `Родитель для «${d.folder.name}»?`;
+});
+
+const moveOptions = computed(() => {
+  const d = moveDlg.value;
+  if (!d) return [] as { id: string; name: string }[];
+  if (d.kind === "move-doc") {
+    return props.folders.map((f) => ({ id: f.id, name: f.name }));
+  }
+  return props.folders
+    .filter((f) => f.id !== d.folder.id)
+    .map((f) => ({ id: f.id, name: f.name }));
+});
+
+const moveInitial = computed(() => {
+  const d = moveDlg.value;
+  if (!d) return null;
+  if (d.kind === "move-doc") return d.doc.folderId ?? null;
+  return d.folder.parentId ?? null;
+});
+
+const confirmTitle = computed(() =>
+  confirmDlg.value?.kind === "delete-folder" ? "Удалить папку?" : "Удалить карту?",
+);
+
+const confirmMessage = computed(() => {
+  const d = confirmDlg.value;
+  if (!d) return "";
+  if (d.kind === "delete-doc") return `Карта «${d.doc.title}» будет удалена без возможности восстановления.`;
+  return `Папка «${d.folder.name}» будет удалена. Карты останутся у родителя.`;
+});
+
+function onNameSave(name: string): void {
+  const d = nameDlg.value;
+  nameDlg.value = null;
+  if (!d) return;
+  if (d.kind === "rename-doc") emit("renameDoc", d.doc.id, name);
+  else if (d.kind === "rename-folder") emit("renameFolder", d.folder.id, name);
+  else emit("addFolder", d.parentId, name);
 }
 
-function onRenameFolder(folder: LibraryFolder): void {
-  const name = askName("Имя папки", folder.name);
-  if (name) emit("renameFolder", folder.id, name);
+function onMoveSave(folderId: string | null): void {
+  const d = moveDlg.value;
+  moveDlg.value = null;
+  if (!d) return;
+  if (d.kind === "move-doc") emit("moveDoc", d.doc.id, folderId);
+  else emit("moveFolder", d.folder.id, folderId);
 }
 
-function onRenameDoc(doc: DocListItem): void {
-  const name = askName("Имя карты (должно быть уникальным)", doc.title);
-  if (name) emit("renameDoc", doc.id, name);
-}
-
-function onMoveDoc(doc: DocListItem): void {
-  const hint = props.folders.map((f, i) => `${i + 1}: ${f.name}`).join("\n");
-  const raw = window.prompt(
-    `Куда перенести «${doc.title}»?\n0 — корень\n${hint || "(папок нет)"}`,
-    "0",
-  );
-  if (raw === null) return;
-  const n = Number.parseInt(raw.trim(), 10);
-  if (!Number.isFinite(n) || n < 0 || n > props.folders.length) return;
-  emit("moveDoc", doc.id, n === 0 ? null : props.folders[n - 1]!.id);
-}
-
-function onMoveFolder(folder: LibraryFolder): void {
-  const others = props.folders.filter((f) => f.id !== folder.id);
-  const hint = others.map((f, i) => `${i + 1}: ${f.name}`).join("\n");
-  const raw = window.prompt(
-    `Родитель для «${folder.name}»?\n0 — корень\n${hint || "(других папок нет)"}`,
-    "0",
-  );
-  if (raw === null) return;
-  const n = Number.parseInt(raw.trim(), 10);
-  if (!Number.isFinite(n) || n < 0 || n > others.length) return;
-  emit("moveFolder", folder.id, n === 0 ? null : others[n - 1]!.id);
+function onConfirm(): void {
+  const d = confirmDlg.value;
+  confirmDlg.value = null;
+  if (!d) return;
+  if (d.kind === "delete-doc") {
+    emit("deleteDoc", d.doc.id);
+    if (selectedDocId.value === d.doc.id) selectedDocId.value = null;
+  } else {
+    emit("deleteFolder", d.folder.id);
+  }
 }
 </script>
 
@@ -93,7 +154,7 @@ function onMoveFolder(folder: LibraryFolder): void {
         class="btn btn-quiet btn-tiny"
         data-testid="library-add-folder"
         title="Новая папка в корне"
-        @click="emit('addFolder', null)"
+        @click="nameDlg = { kind: 'create-folder', parentId: null }"
       >
         + папка
       </button>
@@ -111,12 +172,13 @@ function onMoveFolder(folder: LibraryFolder): void {
         @toggle="toggleFolder"
         @select-doc="selectDoc"
         @open-doc="emit('openDoc', $event)"
-        @add-folder="emit('addFolder', $event)"
-        @rename-folder="onRenameFolder"
-        @delete-folder="emit('deleteFolder', $event)"
-        @move-folder="onMoveFolder"
-        @rename-doc="onRenameDoc"
-        @move-doc="onMoveDoc"
+        @add-folder="nameDlg = { kind: 'create-folder', parentId: $event }"
+        @rename-folder="nameDlg = { kind: 'rename-folder', folder: $event }"
+        @delete-folder="confirmDlg = { kind: 'delete-folder', folder: $event }"
+        @move-folder="moveDlg = { kind: 'move-folder', folder: $event }"
+        @rename-doc="nameDlg = { kind: 'rename-doc', doc: $event }"
+        @move-doc="moveDlg = { kind: 'move-doc', doc: $event }"
+        @delete-doc="confirmDlg = { kind: 'delete-doc', doc: $event }"
       />
 
       <div
@@ -153,12 +215,65 @@ function onMoveFolder(folder: LibraryFolder): void {
           >
             ↗
           </button>
-          <button type="button" class="act" title="Переименовать" @click.stop="onRenameDoc(d)">✎</button>
-          <button type="button" class="act" title="Перенести" @click.stop="onMoveDoc(d)">↕</button>
+          <button
+            type="button"
+            class="act"
+            title="Переименовать"
+            data-testid="library-doc-rename"
+            @click.stop="nameDlg = { kind: 'rename-doc', doc: d }"
+          >
+            ✎
+          </button>
+          <button
+            type="button"
+            class="act"
+            title="Перенести"
+            data-testid="library-doc-move"
+            @click.stop="moveDlg = { kind: 'move-doc', doc: d }"
+          >
+            ↕
+          </button>
+          <button
+            type="button"
+            class="act danger"
+            title="Удалить"
+            data-testid="library-doc-delete"
+            @click.stop="confirmDlg = { kind: 'delete-doc', doc: d }"
+          >
+            ×
+          </button>
         </div>
       </div>
     </div>
-    <p class="hint">Тап по карте — действия; ↗ открыть. Двойной клик — тоже открыть.</p>
+    <p class="hint">Тап по карте — действия; ↗ открыть, × удалить.</p>
+
+    <NameDialog
+      :open="Boolean(nameDlg)"
+      :title="nameTitle"
+      :label="nameHint"
+      :initial="nameInitial"
+      :confirm-label="nameDlg?.kind === 'create-folder' ? 'Создать' : 'Сохранить'"
+      test-id="library-name-dialog"
+      @save="onNameSave"
+      @close="nameDlg = null"
+    />
+    <PickFolderDialog
+      :open="Boolean(moveDlg)"
+      :title="moveTitle"
+      :options="moveOptions"
+      :initial-id="moveInitial"
+      test-id="library-move-dialog"
+      @save="onMoveSave"
+      @close="moveDlg = null"
+    />
+    <ConfirmDialog
+      :open="Boolean(confirmDlg)"
+      :title="confirmTitle"
+      :message="confirmMessage"
+      test-id="library-confirm-dialog"
+      @confirm="onConfirm"
+      @close="confirmDlg = null"
+    />
   </section>
 </template>
 
@@ -251,6 +366,10 @@ function onMoveFolder(folder: LibraryFolder): void {
 .act:hover {
   background: var(--ui-surface-2);
   color: var(--ui-ink);
+}
+.act.danger:hover {
+  color: var(--ui-danger);
+  background: var(--ui-danger-soft);
 }
 .pres-badge {
   flex: none;
