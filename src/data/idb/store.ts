@@ -3,14 +3,17 @@ import { docHasPresentationTracks } from "@/core/library/presentation-flag";
 import {
   newFolderId,
   normalizeFolderName,
+  normalizeLibraryFolder,
   uniqueFolderName,
   wouldCreateCycle,
   type LibraryFolder,
 } from "@/core/library/folders";
+import { sealFolderPassword } from "@/core/library/folder-password";
 import { uniqueTitle } from "@/core/library/titles";
 
 const DB_NAME = "powermapper";
-const DB_VERSION = 3;
+/** v4: пароль папки (поля на записи, стор тот же). */
+const DB_VERSION = 4;
 const DOCS = "docs";
 const ASSETS = "assets";
 const SNAPSHOTS = "snapshots";
@@ -199,17 +202,31 @@ export async function listFolders(): Promise<LibraryFolder[]> {
   const db = await openDb();
   const tx = db.transaction(FOLDERS, "readonly");
   const all = await req(tx.objectStore(FOLDERS).getAll() as IDBRequest<LibraryFolder[]>);
-  return all.slice().sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  return all
+    .map((f) => normalizeLibraryFolder(f))
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name, "ru"));
 }
 
-export async function createFolder(name: string, parentId: string | null = null): Promise<LibraryFolder> {
+export async function createFolder(
+  name: string,
+  parentId: string | null = null,
+  password?: string | null,
+): Promise<LibraryFolder> {
   const folders = await listFolders();
   const folder: LibraryFolder = {
     id: newFolderId(),
     name: uniqueFolderName(name, folders, parentId),
     parentId,
     createdAt: Date.now(),
+    passwordSalt: null,
+    passwordHash: null,
   };
+  if (password?.trim()) {
+    const seal = await sealFolderPassword(password);
+    folder.passwordSalt = seal.salt;
+    folder.passwordHash = seal.hash;
+  }
   const db = await openDb();
   const tx = db.transaction(FOLDERS, "readwrite");
   tx.objectStore(FOLDERS).put(folder);
@@ -218,11 +235,36 @@ export async function createFolder(name: string, parentId: string | null = null)
 }
 
 export async function renameFolder(id: string, name: string): Promise<LibraryFolder | null> {
+  return updateFolder(id, { name });
+}
+
+export async function updateFolder(
+  id: string,
+  patch: {
+    name?: string;
+    /** Новый пароль; пустая строка / null при clearPassword снимает защиту. */
+    password?: string | null;
+    clearPassword?: boolean;
+  },
+): Promise<LibraryFolder | null> {
   const folders = await listFolders();
   const current = folders.find((f) => f.id === id);
   if (!current) return null;
-  const nextName = uniqueFolderName(normalizeFolderName(name) || current.name, folders, current.parentId, id);
+  const nextName = uniqueFolderName(
+    normalizeFolderName(patch.name ?? current.name) || current.name,
+    folders,
+    current.parentId,
+    id,
+  );
   const folder: LibraryFolder = { ...current, name: nextName };
+  if (patch.clearPassword) {
+    folder.passwordSalt = null;
+    folder.passwordHash = null;
+  } else if (typeof patch.password === "string" && patch.password.trim()) {
+    const seal = await sealFolderPassword(patch.password);
+    folder.passwordSalt = seal.salt;
+    folder.passwordHash = seal.hash;
+  }
   const db = await openDb();
   const tx = db.transaction(FOLDERS, "readwrite");
   tx.objectStore(FOLDERS).put(folder);
