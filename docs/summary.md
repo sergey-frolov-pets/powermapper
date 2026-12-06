@@ -9,27 +9,23 @@ _Короткая сводка «где мы сейчас» для агента,
 
 ## Состояние
 
-- Ветка M4: **эпик закрыт** (BL-109…113). Дальше M5 файлы/a11y.
-- Этапы: M0–M2, R1–R6, PWA, M3 Excel/фото, **M4 презентация**.
-- Проверки: `vue-tsc` 0, lint 0, ~393 теста.
+- Ветка M6: **BL-124** (руководство). M5 закрыт в #18.
+- Этапы: M0–M5, R1–R6, PWA, docs; остаётся HTTPS (BL-176) и i18n (BL-179).
+- Проверки: `vue-tsc` 0, lint 0, vitest зелёный.
 
 ## Что сделано 05–06.12
 
-1. Связи, coords/pin, мобильный UX, карточка code2graph-вида, Pages.
-2. Рефакторинг R1–R6 + PWA install (BL-123/178).
-3. **M3 целиком:** Excel + фото + worker/CSP/sanitize (BL-102…107, 134).
-4. **M4 целиком:** движок, авто-сцены, плеер, редактор, GIF/HTML.
+1. M0–M2, R1–R6, PWA, M3 Excel/фото.
+2. **M4** и **M5** целиком.
+3. **M6 docs:** `docs/guide.md` + сценарии в README (BL-124).
 
 ## Открытые вопросы (по приоритету)
 
-1. M5: файлы/экспорт/a11y (BL-114…, BL-144).
-2. HTTPS на `powermap.code2graph.ru` (BL-176).
-3. i18n UI (BL-179).
+1. M6: HTTPS на кастомном домене — вручную в Pages (BL-176; сейчас SAN = `*.github.io`).
+2. i18n UI (BL-179).
 
 ## Где что лежит
 
-- Инструкции: `AGENTS.md`.
-- Устройство: `docs/context.md`. Беклог: `docs/backlog.md`. План M0–M6: `docs/plan.md`.
-- Рефакторинг: `docs/refactor.md`.
-- Презентация: `src/core/present/`, `usePresentationMode`, `PresentationBar.vue`.
-- Превью: `docs/previews/*.svg`.
+- Инструкции: `AGENTS.md`. Руководство: `docs/guide.md`.
+- Устройство: `docs/context.md`. Беклог: `docs/backlog.md`. План: `docs/plan.md`.
+- Файлы: `src/core/files/`. Презентация: `src/core/present/`.

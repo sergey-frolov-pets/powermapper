@@ -7,6 +7,7 @@ import StripBuilder from "@/components/StripBuilder.vue";
 import ExcelImportDialog from "@/components/ExcelImportDialog.vue";
 import PhotoIndexDialog from "@/components/PhotoIndexDialog.vue";
 import PhotoMatchDialog from "@/components/PhotoMatchDialog.vue";
+import SaveMmdDialog from "@/components/SaveMmdDialog.vue";
 import type { MenuItem } from "@/components/context-menu";
 import type { ImportGroupOption } from "@/core/edit/panel";
 import type { PowerMapDoc } from "@/core/model/doc";
@@ -14,6 +15,7 @@ import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
 import type { PhotoIndex } from "@/core/photo/index-files";
 import type { PhotoMatchPlan } from "@/core/photo/match";
+import type { MmdProfile } from "@/core/files";
 
 defineProps<{
   ctxMenu: { x: number; y: number; target: unknown; point: { x: number; y: number }; spot?: boolean } | null;
@@ -31,6 +33,8 @@ defineProps<{
   photosOpen: boolean;
   photoMatchOpen: boolean;
   photoIndex: PhotoIndex | null;
+  mmdDialogOpen?: boolean;
+  mmdProfile?: MmdProfile;
 }>();
 
 const emit = defineEmits<{
@@ -56,6 +60,9 @@ const emit = defineEmits<{
   closePhotoMatch: [];
   backPhotoMatch: [];
   photoMatchApply: [plan: PhotoMatchPlan];
+  closeMmd: [];
+  "update:mmdProfile": [profile: MmdProfile];
+  saveMmd: [profile: MmdProfile];
 }>();
 </script>
 
@@ -143,6 +150,15 @@ const emit = defineEmits<{
     @close="emit('closePhotoMatch')"
     @back="emit('backPhotoMatch')"
     @apply="emit('photoMatchApply', $event)"
+  />
+
+  <SaveMmdDialog
+    :open="Boolean(mmdDialogOpen)"
+    :doc="doc"
+    :profile="mmdProfile ?? 'code2graph'"
+    @close="emit('closeMmd')"
+    @update:profile="emit('update:mmdProfile', $event)"
+    @save="emit('saveMmd', $event)"
   />
 
   <details v-if="doc" class="source">

@@ -11,15 +11,18 @@ import { usePwaInstall } from "@/composables/usePwaInstall";
 import { usePhotoImport } from "@/composables/usePhotoImport";
 import { usePresentationMode } from "@/composables/usePresentationMode";
 import { usePresentationExport } from "@/composables/usePresentationExport";
+import { useFileIo } from "@/composables/useFileIo";
+import { useLibraryBackup } from "@/composables/useLibraryBackup";
+import { useMapExport } from "@/composables/useMapExport";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout } from "@/core/layout";
 import { updatePerson } from "@/core/edit/ops";
 import { processPhoto } from "@/core/photo/process";
-import { renderSvg } from "@/core/render/svg";
 import { putAsset } from "@/data/idb/store";
 import { ShortcutRegistry } from "@/core/shortcuts";
 import { emptySelection } from "@/core/selection";
+import { registerNudgeShortcuts } from "@/composables/useCanvasNudge";
 import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
 import type { PowerMapDoc } from "@/core/model/doc";
@@ -79,6 +82,15 @@ const presentExport = usePresentationExport({
   doc, layout, themeTokens, cardView, say,
   viewSize: () => stageRef.value?.viewSize() ?? { w: 0, h: 0 },
 });
+const files = useFileIo({ doc, replaceDoc, clearSelection, say });
+const {
+  mmdDialogOpen, mmdProfile, openMmdDialog, saveMmd, savePowermapJson, openPowermapJson,
+} = files;
+const library = useLibraryBackup({ doc, replaceDoc, clearSelection, refreshDocs: session.refreshDocs, say });
+const {
+  snapshots, backupLibraryZip, restoreLibraryZip, createSnapshot, restoreSnapshot,
+} = library;
+const mapExport = useMapExport({ doc, layout, themeTokens, cardView, say });
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
 watch(doc, async (next) => {
@@ -175,16 +187,10 @@ function resetPhoto(): void {
   applyDoc(updatePerson({ ...doc.value, assets }, id, { photo: undefined, photoUrl: undefined }), "сброс фото");
 }
 function downloadSvg(): void {
-  if (!doc.value || !layout.value) return;
-  const svg = renderSvg(doc.value, layout.value, {
-    theme: themeTokens.value, padding: 24, background: true, selection: selection.value, view: cardView.value, legend: true,
-  });
-  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${doc.value.meta.title || "powermap"}.svg`;
-  link.click();
-  URL.revokeObjectURL(url);
+  void mapExport.exportSvg({ scale: 2, transparent: false });
+}
+function downloadPng(): void {
+  void mapExport.exportPng({ scale: 2, transparent: true });
 }
 
 const shortcuts = new ShortcutRegistry();
@@ -197,9 +203,18 @@ shortcuts.register({ id: "relayout", label: "Авто-раскладка", combo
 shortcuts.register({ id: "duplicate", label: "Дублировать карточку", combo: "Ctrl+D", run: () => duplicateSelection() });
 shortcuts.register({ id: "copy", label: "Скопировать карточки", combo: "Ctrl+C", run: () => copySelected() });
 shortcuts.register({ id: "paste", label: "Вставить карточки", combo: "Ctrl+V", run: () => pasteHere() });
+registerNudgeShortcuts(shortcuts, {
+  selection,
+  layout,
+  presentOpen: present.open,
+  isLocked: () => Boolean(stageRef.value?.isLocked?.()),
+  onMoveMany,
+});
+
 function onCanvasPick(target: Parameters<typeof onPick>[0], additive: boolean): void {
   if (consumeLinkPick(target)) return;
   onPick(target, additive);
+  stageRef.value?.focusCanvas?.();
 }
 
 function onCanvasInspect(target: Parameters<typeof openInspectorFor>[0]): void {
@@ -219,6 +234,7 @@ shortcuts.register({
     if (photoMatchOpen.value) { photoMatchOpen.value = false; return; }
     if (photosOpen.value) { photosOpen.value = false; return; }
     if (present.open.value) { present.stop(); return; }
+    if (mmdDialogOpen.value) { mmdDialogOpen.value = false; return; }
     if (pendingDelete.value) { pendingDelete.value = null; return; }
     setSelection(emptySelection());
   },
@@ -259,14 +275,19 @@ function setGroupFile(el: HTMLInputElement | null): void {
     <div v-if="drawerOpen" class="scrim" @click="drawerOpen = false" />
 
     <AppSidebar
-      :doc="doc" :docs="docs" :theme="theme" :card-view="cardView" :save-state="saveState"
+      :doc="doc" :docs="docs" :snapshots="snapshots" :theme="theme" :card-view="cardView" :save-state="saveState"
       :can-undo="canUndo" :can-redo="canRedo" :undo-label="undoLabel" :redo-label="redoLabel"
       :undo-title="undoTitle" :redo-title="redoTitle" :pinned-now="pinnedNow" :shortcuts="shortcuts.list()"
       :app-version="appVersion" :app-version-title="appVersionTitle"
       :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
-      @download-svg="downloadSvg" @present="present.start(); drawerOpen = false" @undo="undo" @redo="redo"
+      @download-svg="downloadSvg" @download-png="downloadPng" @present="present.start(); drawerOpen = false"
+      @save-mmd="openMmdDialog(); drawerOpen = false" @save-json="savePowermapJson(); drawerOpen = false"
+      @open-json="openPowermapJson(); drawerOpen = false"
+      @backup-zip="backupLibraryZip()" @restore-zip="restoreLibraryZip()"
+      @snapshot="createSnapshot()" @restore-snapshot="restoreSnapshot"
+      @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
@@ -310,6 +331,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :pending-groups="pendingGroups" :doc="doc" :import-open="importOpen" :import-text="importText"
       :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen" :excel-open="excelOpen" :photos-open="photosOpen"
       :photo-match-open="photoMatchOpen" :photo-index="photoIndex"
+      :mmd-dialog-open="mmdDialogOpen" :mmd-profile="mmdProfile"
       @ctx-pick="onCtxPick" @close-ctx="ctxMenu = null" @group-file="onGroupFile"
       @set-group-file="setGroupFile" @save-team="saveTeam" @close-team="teamDialog = null"
       @confirm-groups="insertGroups" @close-groups="pendingGroups = null" @delete-group="deleteGroup"
@@ -320,6 +342,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @close-photos="photosOpen = false" @photos-indexed="onPhotosIndexed"
       @close-photo-match="photoMatchOpen = false" @back-photo-match="backPhotoMatch"
       @photo-match-apply="onPhotoMatchApply"
+      @close-mmd="mmdDialogOpen = false" @update:mmd-profile="mmdProfile = $event" @save-mmd="saveMmd"
     />
   </main>
 </template>

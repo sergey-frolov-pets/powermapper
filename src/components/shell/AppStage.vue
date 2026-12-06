@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
 import PresentationBar from "@/components/PresentationBar.vue";
 import PresentationEditor from "@/components/PresentationEditor.vue";
@@ -10,6 +10,7 @@ import type { CardView } from "@/core/layout";
 import type { LayoutResult } from "@/core/layout";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import type { PresentationPathKind, PresentationTrack } from "@/core/present";
+import { announceSelection } from "@/core/a11y/announce";
 import {
   describeSelection,
   isSelectionEmpty,
@@ -106,11 +107,15 @@ watch(
   },
 );
 
+const selectionAnnounce = computed(() => announceSelection(props.doc, props.selection));
+
 defineExpose({
   fit: () => canvasRef.value?.fit(),
   isDragging: () => Boolean(canvasRef.value?.isDragging()),
+  isLocked: () => Boolean(canvasRef.value?.locked),
   pointerWorld: () => canvasRef.value?.pointerWorld?.() ?? null,
   focusPersonId: () => inspectorRef.value?.focusId(),
+  focusCanvas: () => canvasRef.value?.focusHost?.(),
   applyCamera: (tx: number, ty: number, scale: number) => canvasRef.value?.applyCamera(tx, ty, scale),
   getCamera: () => canvasRef.value?.getCamera() ?? { tx: 0, ty: 0, scale: 1, w: 0, h: 0 },
   setPresentationLock: (on: boolean) => canvasRef.value?.setPresentationLock(on),
@@ -147,6 +152,7 @@ defineExpose({
         @waypoint="(id, i) => emit('waypoint', id, i)"
         @waypoint-remove="(id, i) => emit('waypointRemove', id, i)"
       />
+      <p class="visually-hidden" role="status" aria-live="polite">{{ selectionAnnounce }}</p>
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
       <PresentationBar
         v-if="presentOpen"
@@ -164,7 +170,7 @@ defineExpose({
         @export-gif="emit('presentExportGif')"
         @export-html="emit('presentExportHtml')"
       />
-      <div v-if="!isSelectionEmpty(selection)" class="selection-bar">
+      <div v-if="!isSelectionEmpty(selection)" class="selection-bar" aria-label="Выделение">
         <span>{{ describeSelection(selection) }}</span>
         <button v-if="inspectTarget" type="button" :class="{ primary: coarsePointer }" @click="emit('openInspector')">
           Свойства

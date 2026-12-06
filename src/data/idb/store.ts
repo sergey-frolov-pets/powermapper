@@ -1,9 +1,10 @@
 import type { PowerMapDoc } from "@/core/model/doc";
 
 const DB_NAME = "powermapper";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const DOCS = "docs";
 const ASSETS = "assets";
+const SNAPSHOTS = "snapshots";
 
 export interface DocRecord {
   id: string;
@@ -19,6 +20,18 @@ export interface AssetRecord {
   height: number;
   createdAt: number;
 }
+
+/** Снапшот версии карты (BL-114). */
+export interface SnapshotRecord {
+  id: string;
+  docId: string;
+  title: string;
+  label: string;
+  createdAt: number;
+  doc: PowerMapDoc;
+}
+
+const MAX_SNAPSHOTS_PER_DOC = 12;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -49,6 +62,11 @@ export function openDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(ASSETS)) {
         db.createObjectStore(ASSETS, { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains(SNAPSHOTS)) {
+        const snap = db.createObjectStore(SNAPSHOTS, { keyPath: "id" });
+        snap.createIndex("docId", "docId", { unique: false });
+        snap.createIndex("createdAt", "createdAt", { unique: false });
       }
     };
     open.onsuccess = () => resolve(open.result);
@@ -166,4 +184,78 @@ export async function importLibrary(lib: Library): Promise<void> {
   }
   for (const a of lib.assets) tx.objectStore(ASSETS).put(a);
   await txDone(tx);
+}
+
+function newSnapshotId(docId: string): string {
+  return `${docId}:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Сохранить снапшот; лишние старые по этому docId удаляются. */
+export async function saveSnapshot(
+  doc: PowerMapDoc,
+  label = "авто",
+): Promise<SnapshotRecord> {
+  const record: SnapshotRecord = {
+    id: newSnapshotId(doc.meta.id),
+    docId: doc.meta.id,
+    title: doc.meta.title,
+    label,
+    createdAt: Date.now(),
+    doc,
+  };
+  const db = await openDb();
+  const tx = db.transaction(SNAPSHOTS, "readwrite");
+  const store = tx.objectStore(SNAPSHOTS);
+  store.put(record);
+  await txDone(tx);
+  await trimSnapshots(doc.meta.id, MAX_SNAPSHOTS_PER_DOC);
+  return record;
+}
+
+export async function listSnapshots(docId: string): Promise<Omit<SnapshotRecord, "doc">[]> {
+  const db = await openDb();
+  const tx = db.transaction(SNAPSHOTS, "readonly");
+  const index = tx.objectStore(SNAPSHOTS).index("docId");
+  const all = await req(index.getAll(docId) as IDBRequest<SnapshotRecord[]>);
+  return all
+    .map(({ id, docId: d, title, label, createdAt }) => ({ id, docId: d, title, label, createdAt }))
+    .sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function loadSnapshot(id: string): Promise<SnapshotRecord | undefined> {
+  const db = await openDb();
+  const tx = db.transaction(SNAPSHOTS, "readonly");
+  return req(tx.objectStore(SNAPSHOTS).get(id) as IDBRequest<SnapshotRecord | undefined>);
+}
+
+export async function deleteSnapshot(id: string): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(SNAPSHOTS, "readwrite");
+  tx.objectStore(SNAPSHOTS).delete(id);
+  await txDone(tx);
+}
+
+async function trimSnapshots(docId: string, keep: number): Promise<void> {
+  const listed = await listSnapshots(docId);
+  if (listed.length <= keep) return;
+  const drop = listed.slice(keep);
+  const db = await openDb();
+  const tx = db.transaction(SNAPSHOTS, "readwrite");
+  const store = tx.objectStore(SNAPSHOTS);
+  for (const s of drop) store.delete(s.id);
+  await txDone(tx);
+}
+
+/**
+ * Авто-снапшот не чаще `minIntervalMs`. Возвращает запись или null, если пропущен.
+ */
+export async function maybeAutoSnapshot(
+  doc: PowerMapDoc,
+  options: { minIntervalMs?: number } = {},
+): Promise<SnapshotRecord | null> {
+  const minIntervalMs = options.minIntervalMs ?? 5 * 60_000;
+  const recent = await listSnapshots(doc.meta.id);
+  const last = recent[0];
+  if (last && Date.now() - last.createdAt < minIntervalMs) return null;
+  return saveSnapshot(doc, "авто");
 }

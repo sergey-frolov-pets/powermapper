@@ -15,7 +15,9 @@ import type { PowerMapDoc } from "@/core/model/doc";
 import type { CardView } from "@/core/layout";
 import { photoHref } from "@/core/render/avatar";
 import type { Selection } from "@/core/selection";
+import { computed } from "vue";
 import { usePowerCanvas } from "@/composables/usePowerCanvas";
+import { canvasAriaLabel } from "@/core/a11y/announce";
 
 const props = defineProps<{
   doc: PowerMapDoc;
@@ -26,6 +28,8 @@ const props = defineProps<{
   picked?: { edge: string; index: number } | null;
   panel?: PanelSpec | null;
 }>();
+
+const hostAriaLabel = computed(() => canvasAriaLabel(props.doc));
 
 const emit = defineEmits<{
   pick: [target: import("@/core/selection").Target | null, additive: boolean];
@@ -67,16 +71,25 @@ defineExpose({
   getCamera,
   setPresentationLock,
   viewSize: () => ({ w: size.value.w, h: size.value.h }),
+  focusHost: () => host.value?.focus({ preventScroll: true }),
 });
 </script>
 
 <template>
-  <div ref="host" class="canvas-host">
+  <div
+    ref="host"
+    class="canvas-host"
+    tabindex="0"
+    role="application"
+    :aria-label="hostAriaLabel"
+    data-testid="power-canvas"
+  >
     <svg
       ref="svg"
       :width="size.w"
       :height="size.h"
       :class="{ grab: spaceDown }"
+      aria-hidden="true"
       @wheel="onWheel"
       @pointerdown.capture="onCanvasTouchDown"
       @contextmenu.prevent="onContextMenu"

@@ -134,12 +134,20 @@ const compactStyle = computed(() => {
   return Object.keys(style).length ? style : undefined;
 });
 const compactInitials = computed(() => initials(props.card.person.name));
+const ariaLabel = computed(() => {
+  const p = props.card.person;
+  const base = p.title ? `${p.name}, ${p.title}` : p.name;
+  return props.selected ? `${base}, выбрано` : base;
+});
 </script>
 
 <template>
   <g
     :transform="`translate(${card.x + (drag?.x ?? 0)} ${card.y + (drag?.y ?? 0)})`"
     class="card"
+    role="img"
+    :aria-label="ariaLabel"
+    :aria-selected="selected ? 'true' : 'false'"
     :class="{
       selected,
       dragging: Boolean(drag),
