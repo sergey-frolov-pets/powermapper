@@ -237,3 +237,345 @@ export function validatePerson(
 export function relationsOf(doc: PowerMapDoc, id: string): Relation[] {
   return doc.relations.filter((r) => r.from === id || r.to === id);
 }
+// ─── Команды: создание, дублирование, роспуск (BL-166) ──────────────────────
+
+/** Свободный id команды: `sales`, `sales-2`, … */
+export function uniqueTeamId(doc: PowerMapDoc, base: string): string {
+  return freeTeamId(new Set(doc.teams.map((t) => t.id)), base);
+}
+
+function freeTeamId(taken: Set<string>, base: string): string {
+  // Имя группы может быть любым («Отдел продаж») — id делаем транслитом.
+  const root = base.trim() ? idFromName(base) : "team";
+  if (!taken.has(root)) return root;
+  for (let n = 2; n < 1000; n += 1) {
+    const candidate = `${root}-${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${root}-${Date.now().toString(36)}`;
+}
+
+export function createTeam(
+  doc: PowerMapDoc,
+  input: { label?: string; parent?: string; id?: string } = {},
+): { doc: PowerMapDoc; id: string } {
+  const label = (input.label ?? "Новая группа").trim() || "Новая группа";
+  const id = uniqueTeamId(doc, input.id ?? idFromName(label));
+  const team: PowerMapDoc["teams"][number] = { id, label };
+  if (input.parent) team.parent = input.parent;
+  return { doc: { ...doc, teams: [...doc.teams, team] }, id };
+}
+
+/** Группа из выделенных карточек: новая команда, все карточки переезжают в неё. */
+export function groupCards(
+  doc: PowerMapDoc,
+  ids: string[],
+  input: { label?: string; parent?: string } = {},
+): { doc: PowerMapDoc; id: string } {
+  if (!ids.length) return { doc, id: "" };
+  const res = createTeam(doc, input);
+  return { doc: assignTeam(res.doc, ids, res.id), id: res.id };
+}
+
+export function updateTeam(
+  doc: PowerMapDoc,
+  id: string,
+  patch: { label?: string; parent?: string },
+): PowerMapDoc {
+  const index = doc.teams.findIndex((t) => t.id === id);
+  if (index < 0) return doc;
+  const teams = doc.teams.slice();
+  const next: PowerMapDoc["teams"][number] = { ...teams[index], ...patch };
+  if (!next.parent) delete next.parent;
+  teams[index] = next;
+  return { ...doc, teams };
+}
+
+/** Все команды поддерева, начиная с корня. */
+function teamSubtree(doc: PowerMapDoc, teamId: string): string[] {
+  const out = [teamId];
+  for (let i = 0; i < out.length; i += 1) {
+    for (const t of doc.teams) {
+      if (t.parent === out[i] && !out.includes(t.id)) out.push(t.id);
+    }
+  }
+  return out;
+}
+
+/** Дублирование команды: поддерево команд, участники и связи внутри копии. */
+export function duplicateTeam(
+  doc: PowerMapDoc,
+  teamId: string,
+  options: { positions?: Record<string, Point>; offset?: Point } = {},
+): { doc: PowerMapDoc; teamId: string; ids: string[] } {
+  const source = doc.teams.find((t) => t.id === teamId);
+  if (!source) return { doc, teamId: "", ids: [] };
+  const subtree = teamSubtree(doc, teamId);
+  const offset = options.offset ?? { x: 60, y: 60 };
+  const used = new Set(doc.teams.map((t) => t.id));
+  const teamMap = new Map<string, string>();
+
+  const teams = doc.teams.slice();
+  for (const id of subtree) {
+    const team = doc.teams.find((t) => t.id === id);
+    if (!team) continue;
+    const label = `${team.label || team.id} (копия)`;
+    const nextId = freeTeamId(used, idFromName(label));
+    used.add(nextId);
+    teamMap.set(id, nextId);
+    const copy: PowerMapDoc["teams"][number] = { ...team, id: nextId, label };
+    if (team.parent && teamMap.has(team.parent)) copy.parent = teamMap.get(team.parent);
+    teams.push(copy);
+  }
+
+  const people = doc.people.slice();
+  const positions = { ...doc.positions };
+  const idMap = new Map<string, string>();
+  const created: string[] = [];
+  for (const person of doc.people) {
+    if (!person.team || !teamMap.has(person.team)) continue;
+    const id = uniqueId({ ...doc, people }, idFromName(person.name));
+    idMap.set(person.id, id);
+    people.push({ ...person, id, name: `${person.name} (копия)`, team: teamMap.get(person.team) });
+    const base = options.positions?.[person.id] ?? doc.positions[person.id];
+    if (base) {
+      positions[id] = { x: Math.round(base.x + offset.x), y: Math.round(base.y + offset.y), pinned: true };
+    }
+    created.push(id);
+  }
+
+  const relations = doc.relations.slice();
+  for (const relation of doc.relations) {
+    const from = idMap.get(relation.from);
+    const to = idMap.get(relation.to);
+    if (!from || !to) continue;
+    relations.push({ ...relation, id: relationId({ ...doc, relations }, from, to, relation.kind), from, to });
+  }
+
+  const rootId = teamMap.get(teamId) ?? "";
+  return { doc: { ...doc, teams, people, positions, relations }, teamId: rootId, ids: created };
+}
+
+/**
+ * Роспуск группы. `keep` — люди остаются на карте, `people` — удаляются вместе с группой.
+ * Вложенные команды поднимаются к родителю распущенной.
+ */
+export function dissolveTeam(
+  doc: PowerMapDoc,
+  teamId: string,
+  mode: "keep" | "people",
+): PowerMapDoc {
+  const team = doc.teams.find((t) => t.id === teamId);
+  if (!team) return doc;
+  const parent = team.parent;
+  let next: PowerMapDoc = {
+    ...doc,
+    teams: doc.teams
+      .filter((t) => t.id !== teamId)
+      .map((t) => (t.parent === teamId ? { ...t, parent } : t)),
+  };
+  if (mode === "people") {
+    const members = doc.people.filter((p) => p.team === teamId).map((p) => p.id);
+    next = removePeople(next, members);
+  } else {
+    const members = doc.people.filter((p) => p.team === teamId).map((p) => p.id);
+    next = assignTeam(next, members, undefined);
+  }
+  return next;
+}
+
+// ─── Родственники на карте: начальник, коллега, подчинённый (BL-166) ────────
+
+export type RelativeKind = "boss" | "colleague" | "subordinate";
+
+export interface CardBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const RELATIVE_GAP = 48;
+
+/**
+ * Новая карточка рядом с текущей и связь `reports` по смыслу:
+ * начальник — над (и встаёт между прежним руководителем и карточкой),
+ * коллега — справа (к тому же руководителю), подчинённый — под.
+ */
+export function addRelative(
+  doc: PowerMapDoc,
+  id: string,
+  kind: RelativeKind,
+  box: CardBox,
+  name = "Новая карточка",
+): { doc: PowerMapDoc; id: string } | null {
+  const source = doc.people.find((p) => p.id === id);
+  if (!source) return null;
+
+  const at: Point =
+    kind === "boss"
+      ? { x: box.x, y: box.y - box.height - RELATIVE_GAP }
+      : kind === "colleague"
+        ? { x: box.x + box.width + RELATIVE_GAP, y: box.y }
+        : { x: box.x, y: box.y + box.height + RELATIVE_GAP };
+
+  const added = addPerson(doc, { name, at, team: source.team });
+  let next = added.doc;
+  const managers = doc.relations.filter((r) => r.kind === "reports" && r.to === id);
+
+  if (kind === "boss" && managers.length === 1) {
+    // Начальник встаёт на место руководителя: прежняя связь переезжает на новую карточку.
+    next = updateRelation(next, managers[0].id, { to: added.id });
+  }
+  if (kind === "boss") {
+    next = addRelation(next, { from: added.id, to: id, kind: "reports" })?.doc ?? next;
+  }
+  if (kind === "colleague" && managers.length === 1) {
+    next = addRelation(next, { from: added.id, to: managers[0].from, kind: "reports" })?.doc ?? next;
+  }
+  if (kind === "subordinate") {
+    next = addRelation(next, { from: id, to: added.id, kind: "reports" })?.doc ?? next;
+  }
+  return { doc: next, id: added.id };
+}
+
+// ─── Буфер обмена: копировать / вставить (BL-166) ───────────────────────────
+
+export interface ClipboardPayload {
+  people: Person[];
+  relations: Relation[];
+  positions: Record<string, Point>;
+}
+
+/** Снимок выделенного: карточки и связи, у которых оба конца внутри выделения. */
+export function copySelection(doc: PowerMapDoc, ids: string[]): ClipboardPayload {
+  const inside = new Set(ids);
+  const people = doc.people.filter((p) => inside.has(p.id)).map((p) => ({ ...p }));
+  const relations = doc.relations
+    .filter((r) => inside.has(r.from) && inside.has(r.to))
+    .map((r) => ({ ...r }));
+  const positions: Record<string, Point> = {};
+  for (const id of ids) {
+    const p = doc.positions[id];
+    if (p) positions[id] = { x: p.x, y: p.y };
+  }
+  return { people, relations, positions };
+}
+
+/** Вставка: новые id, сохранённая геометрия относительно точки вставки. */
+export function pasteClipboard(
+  doc: PowerMapDoc,
+  payload: ClipboardPayload,
+  at: Point,
+): { doc: PowerMapDoc; ids: string[] } {
+  if (!payload.people.length) return { doc, ids: [] };
+  const known = Object.values(payload.positions);
+  const minX = known.length ? Math.min(...known.map((p) => p.x)) : 0;
+  const minY = known.length ? Math.min(...known.map((p) => p.y)) : 0;
+
+  const people = doc.people.slice();
+  const positions = { ...doc.positions };
+  const idMap = new Map<string, string>();
+  const created: string[] = [];
+
+  for (const person of payload.people) {
+    const id = uniqueId({ ...doc, people }, idFromName(person.name));
+    idMap.set(person.id, id);
+    people.push({ ...person, id, name: person.name });
+    const base = payload.positions[person.id];
+    positions[id] = {
+      x: Math.round(at.x + (base ? base.x - minX : 0)),
+      y: Math.round(at.y + (base ? base.y - minY : 0)),
+      pinned: true,
+    };
+    created.push(id);
+  }
+
+  const relations = doc.relations.slice();
+  for (const relation of payload.relations) {
+    const from = idMap.get(relation.from);
+    const to = idMap.get(relation.to);
+    if (!from || !to) continue;
+    relations.push({ ...relation, id: relationId({ ...doc, relations }, from, to, relation.kind), from, to });
+  }
+  return { doc: { ...doc, people, positions, relations }, ids: created };
+}
+
+// ─── Импорт групп из .mmd (BL-166) ──────────────────────────────────────────
+
+/**
+ * Вставка выбранных команд из разобранной схемы: команды с людьми и связями,
+ * у которых оба конца внутри выбранного. id при конфликте получают суффикс.
+ */
+export function importGroups(
+  doc: PowerMapDoc,
+  parsed: PowerMapDoc,
+  teamIds: string[],
+  at: Point,
+): { doc: PowerMapDoc; teamId: string; ids: string[]; teams: number } {
+  const picked = new Set(teamIds);
+  if (!picked.size) return { doc, teamId: "", ids: [], teams: 0 };
+  // Дочерние команды выбранной родительской берём вместе с ней.
+  for (const t of parsed.teams) {
+    if (t.parent && picked.has(t.parent)) picked.add(t.id);
+  }
+
+  const usedTeams = new Set(doc.teams.map((t) => t.id));
+  const teamMap = new Map<string, string>();
+  const teams = doc.teams.slice();
+  for (const team of parsed.teams) {
+    if (!picked.has(team.id)) continue;
+    const label = team.label || team.id;
+    const id = freeTeamId(usedTeams, idFromName(label));
+    usedTeams.add(id);
+    teamMap.set(team.id, id);
+    const copy: PowerMapDoc["teams"][number] = { ...team, id, label };
+    delete copy.parent;
+    if (team.parent && picked.has(team.parent)) copy.parent = teamMap.get(team.parent) ?? team.parent;
+    teams.push(copy);
+  }
+
+  const people = doc.people.slice();
+  const positions = { ...doc.positions };
+  const idMap = new Map<string, string>();
+  const created: string[] = [];
+  for (const person of parsed.people) {
+    if (!person.team || !teamMap.has(person.team)) continue;
+    const id = uniqueId({ ...doc, people }, idFromName(person.name));
+    idMap.set(person.id, id);
+    people.push({ ...person, id, team: teamMap.get(person.team) });
+    created.push(id);
+  }
+
+  // Раскладка вставки: сохраняем взаимное расположение, если оно было; иначе сеткой.
+  const src = Object.entries(parsed.positions).filter(([id]) => idMap.has(id));
+  if (src.length) {
+    const minX = Math.min(...src.map(([, p]) => p.x));
+    const minY = Math.min(...src.map(([, p]) => p.y));
+    for (const [oldId, p] of src) {
+      const id = idMap.get(oldId);
+      if (!id) continue;
+      positions[id] = { x: Math.round(at.x + p.x - minX), y: Math.round(at.y + p.y - minY), pinned: true };
+    }
+  } else {
+    created.forEach((id, i) => {
+      positions[id] = { x: Math.round(at.x + (i % 4) * 180), y: Math.round(at.y + Math.floor(i / 4) * 120), pinned: true };
+    });
+  }
+
+  const relations = doc.relations.slice();
+  for (const relation of parsed.relations) {
+    const from = idMap.get(relation.from);
+    const to = idMap.get(relation.to);
+    if (!from || !to) continue;
+    relations.push({ ...relation, id: relationId({ ...doc, relations }, from, to, relation.kind), from, to });
+  }
+
+  const root = teamMap.get(teamIds[0]) ?? "";
+  return {
+    doc: { ...doc, teams, people, positions, relations },
+    teamId: root,
+    ids: created,
+    teams: teamMap.size,
+  };
+}
