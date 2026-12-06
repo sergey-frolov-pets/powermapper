@@ -21,6 +21,9 @@ export interface EdgeDragModel {
   end: "from" | "to";
   fromSide: Side;
   toSide: Side;
+  /** Предпочтительная координата вдоль грани (для порядка even-slots). */
+  fromAlong?: number;
+  toAlong?: number;
   via: Pt[];
   viaIndex: number;
   /** Явная прямая: via не добавляем, тип не меняем. */
@@ -59,17 +62,31 @@ export function inVisibilitySector(box: Box, side: Side, point: Pt): boolean {
   return cross <= half + along;
 }
 
-/** Ближайшая грань карточки к точке (для смены якоря). */
-export function nearestSide(box: Box, point: Pt): Side {
-  const dTop = Math.abs(point.y - box.y);
-  const dBottom = Math.abs(point.y - (box.y + box.height));
-  const dLeft = Math.abs(point.x - box.x);
-  const dRight = Math.abs(point.x - (box.x + box.width));
-  const best = Math.min(dTop, dBottom, dLeft, dRight);
-  if (best === dTop) return "top";
-  if (best === dBottom) return "bottom";
-  if (best === dLeft) return "left";
-  return "right";
+/**
+ * Грань по направлению от центра карточки к указателю (4 конуса).
+ * Иначе «ближайшая кромка» прыгает низ→верх через середину, минуя бок.
+ */
+export function nearestSide(box: Box, point: Pt, current?: Side): Side {
+  const c = centerOf(box);
+  const dx = point.x - c.x;
+  const dy = point.y - c.y;
+  const absDx = Math.abs(dx);
+  const absDy = Math.abs(dy);
+  // Гистерезис: чуть расширяем текущий конус, чтобы не дрожало на границе.
+  const bias = 0.82;
+  const bx = current === "left" || current === "right" ? absDx * bias : absDx;
+  const by = current === "top" || current === "bottom" ? absDy * bias : absDy;
+  if (bx * box.height >= by * box.width) {
+    return dx >= 0 ? "right" : "left";
+  }
+  return dy >= 0 ? "bottom" : "top";
+}
+
+/** Проекция точки на usable-диапазон грани (для порядка якорей). */
+export function alongOnSide(box: Box, side: Side, point: Pt): number {
+  const { lo, hi } = edgeUsableRange(box, side);
+  const raw = side === "top" || side === "bottom" ? point.x : point.y;
+  return Math.min(hi, Math.max(lo, raw));
 }
 
 /** Грань, допустимая для прямой: peer должен быть в секторе видимости. */
@@ -88,7 +105,7 @@ export function pickSideForDrag(
   straight: boolean,
   current: Side,
 ): Side {
-  const nearest = nearestSide(box, pointer);
+  const nearest = nearestSide(box, pointer, current);
   if (!straight) return nearest;
   const allowed = allowedSidesForStraight(box, peer, peerSide);
   if (allowed.includes(nearest)) return nearest;
@@ -107,6 +124,8 @@ export function startEdgeDrag(input: {
   via: readonly Pt[];
   fromSide: Side;
   toSide: Side;
+  fromAlong?: number;
+  toAlong?: number;
   straight: boolean;
   /** Если задан — тянем существующий via. */
   existingViaIndex?: number;
@@ -117,6 +136,8 @@ export function startEdgeDrag(input: {
       end: "from",
       fromSide: input.fromSide,
       toSide: input.toSide,
+      fromAlong: input.fromAlong,
+      toAlong: input.toAlong,
       via: input.via.map((p) => ({ ...p })),
       viaIndex: input.existingViaIndex,
       straight: input.straight,
@@ -129,6 +150,8 @@ export function startEdgeDrag(input: {
     end: dFrom <= dTo ? "from" : "to",
     fromSide: input.fromSide,
     toSide: input.toSide,
+    fromAlong: input.fromAlong,
+    toAlong: input.toAlong,
     via: input.via.map((p) => ({ ...p })),
     viaIndex: 0,
     straight: input.straight,
@@ -137,6 +160,7 @@ export function startEdgeDrag(input: {
 
 /**
  * Шаг драга: якорь/грани или существующий via.
+ * Тянем только схваченный конец — второй не перескакивает сам.
  * Новые узлы автоматически не вставляем — только кнопкой «добавить узел».
  */
 export function stepEdgeDrag(
@@ -154,7 +178,6 @@ export function stepEdgeDrag(
     return next;
   }
 
-  // Фаза якоря: меняем грань у ближайшего конца (и при необходимости у второго).
   if (next.end === "from") {
     next.fromSide = pickSideForDrag(
       cards.from,
@@ -164,17 +187,8 @@ export function stepEdgeDrag(
       next.straight,
       next.fromSide,
     );
-    // Симметрично подобрать грань второй карточки, чтобы укоротить путь.
-    if (!next.straight) {
-      next.toSide = pickSideForDrag(
-        cards.to,
-        cards.from,
-        next.fromSide,
-        centerOf(cards.from),
-        false,
-        next.toSide,
-      );
-    } else {
+    next.fromAlong = alongOnSide(cards.from, next.fromSide, pointer);
+    if (next.straight) {
       const allowed = allowedSidesForStraight(cards.to, cards.from, next.fromSide);
       if (!allowed.includes(next.toSide) && allowed.length) next.toSide = allowed[0];
     }
@@ -187,16 +201,8 @@ export function stepEdgeDrag(
       next.straight,
       next.toSide,
     );
-    if (!next.straight) {
-      next.fromSide = pickSideForDrag(
-        cards.from,
-        cards.to,
-        next.toSide,
-        centerOf(cards.to),
-        false,
-        next.fromSide,
-      );
-    } else {
+    next.toAlong = alongOnSide(cards.to, next.toSide, pointer);
+    if (next.straight) {
       const allowed = allowedSidesForStraight(cards.from, cards.to, next.toSide);
       if (!allowed.includes(next.fromSide) && allowed.length) next.fromSide = allowed[0];
     }

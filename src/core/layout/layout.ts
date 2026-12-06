@@ -192,6 +192,8 @@ function portsForCards(
       via: r.via,
       fromSide: r.fromSide,
       toSide: r.toSide,
+      fromAlong: r.fromAlong,
+      toAlong: r.toAlong,
     })),
     cards,
   );

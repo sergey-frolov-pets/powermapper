@@ -60,7 +60,7 @@ export type PowerCanvasEmit = {
     e: "route",
     id: string,
     via: Point[],
-    sides?: { fromSide?: Side; toSide?: Side },
+    sides?: { fromSide?: Side; toSide?: Side; fromAlong?: number; toAlong?: number },
   ): void;
   (e: "waypoint", id: string, index: number): void;
   (e: "waypointRemove", id: string, index: number): void;
@@ -381,6 +381,8 @@ const routeDoc = computed(() => {
             via: r.line === "straight" ? undefined : m.via.length ? m.via : undefined,
             fromSide: m.fromSide,
             toSide: m.toSide,
+            fromAlong: m.fromAlong,
+            toAlong: m.toAlong,
           }
         : r,
     ),
@@ -682,6 +684,8 @@ function beginEdgeDrag(e: PointerEvent, id: string, index?: number): void {
     via: relation.via ?? [],
     fromSide: relation.fromSide ?? auto[0],
     toSide: relation.toSide ?? auto[1],
+    fromAlong: relation.fromAlong,
+    toAlong: relation.toAlong,
     straight: relation.line === "straight",
     existingViaIndex: index,
   });
@@ -909,6 +913,8 @@ function onPointerUp(e?: PointerEvent): void {
       emit("route", edgeRoute.id, edgeRoute.model.via, {
         fromSide: edgeRoute.model.fromSide,
         toSide: edgeRoute.model.toSide,
+        fromAlong: edgeRoute.model.fromAlong,
+        toAlong: edgeRoute.model.toAlong,
       });
     }
   }

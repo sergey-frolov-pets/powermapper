@@ -44,6 +44,9 @@ export interface PortLink {
   /** Явно заданные грани (после драга якоря). */
   fromSide?: Side;
   toSide?: Side;
+  /** Предпочтительная координата вдоль грани — порядок even-slots при драге. */
+  fromAlong?: number;
+  toAlong?: number;
 }
 
 export interface PortEnds {
@@ -243,18 +246,23 @@ export function assignPorts(
     const from = cards.get(link.fromId);
     const to = cards.get(link.toId);
     if (!from || !to) continue;
+    const fromPrefer =
+      link.fromAlong !== undefined ? link.fromAlong : alongKey(side.fromSide, to) || along;
+    const toPrefer =
+      link.toAlong !== undefined ? link.toAlong : alongKey(side.toSide, from) || along;
     edgeSlots.set(`${link.fromId}|${side.fromSide}`, [
       ...(edgeSlots.get(`${link.fromId}|${side.fromSide}`) ?? []),
-      { linkId: link.id, end: "from", prefer: alongKey(side.fromSide, to) || along },
+      { linkId: link.id, end: "from", prefer: fromPrefer },
     ]);
     edgeSlots.set(`${link.toId}|${side.toSide}`, [
       ...(edgeSlots.get(`${link.toId}|${side.toSide}`) ?? []),
-      { linkId: link.id, end: "to", prefer: alongKey(side.toSide, from) || along },
+      { linkId: link.id, end: "to", prefer: toPrefer },
     ]);
   }
 
   // Слоты на грани: сортируем по prefer, ставим равномерно i/(n+1).
   const adjusted = new Map<string, { fromAlong?: number; toAlong?: number }>();
+  const edgeCount = new Map<string, number>();
   for (const [key, slots] of edgeSlots) {
     const [cardId, side] = key.split("|") as [string, Side];
     const card = cards.get(cardId);
@@ -273,6 +281,7 @@ export function assignPorts(
       seen.add(id);
       unique.push(s);
     }
+    edgeCount.set(key, unique.length);
     const positions = evenEdgeSlots(unique.length, lo, hi);
     for (let i = 0; i < unique.length; i += 1) {
       const slot = unique[i];
@@ -283,8 +292,8 @@ export function assignPorts(
     }
   }
 
-  // Параллельные грани: to клеим к from, если fromAlong лежит в usable to.
-  // from не двигаем — even-slot / одиночная середина остаются на своей карточке.
+  // Один якорь на каждой грани — общий коридор (без микро-Z).
+  // На многолюдной грани even-slots не трогаем — иначе куча слева.
   for (const link of links) {
     const side = sides.get(link.id);
     const bucket = adjusted.get(link.id);
@@ -292,6 +301,9 @@ export function assignPorts(
     if (!side || !bucket || !to) continue;
     if (bucket.fromAlong === undefined || bucket.toAlong === undefined) continue;
     if (isHorizontal(side.fromSide) !== isHorizontal(side.toSide)) continue;
+    const fromKey = `${link.fromId}|${side.fromSide}`;
+    const toKey = `${link.toId}|${side.toSide}`;
+    if ((edgeCount.get(fromKey) ?? 0) > 1 || (edgeCount.get(toKey) ?? 0) > 1) continue;
     const bt = usableRange(to, side.toSide);
     if (bucket.fromAlong < bt.lo || bucket.fromAlong > bt.hi) continue;
     bucket.toAlong = bucket.fromAlong;

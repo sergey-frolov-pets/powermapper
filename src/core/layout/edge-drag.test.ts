@@ -139,8 +139,32 @@ describe("edge-drag: якорь до via", () => {
     expect(next.fromSide).toBe("right");
   });
 
-  it("nearestSide выбирает ближайшую кромку", () => {
+  it("nearestSide — конусы от центра (обход без прыжка низ→верх)", () => {
     expect(nearestSide(from, { x: 60, y: -5 })).toBe("top");
     expect(nearestSide(from, { x: 130, y: 40 })).toBe("right");
+    expect(nearestSide(from, { x: 60, y: 100 })).toBe("bottom");
+    // Через середину карточки вверх — сначала бок, не сразу top.
+    expect(nearestSide(from, { x: 60, y: 90 }, "bottom")).toBe("bottom");
+    expect(nearestSide(from, { x: 140, y: 40 }, "bottom")).toBe("right");
+    // Ещё на правом конусе (не у верха).
+    expect(nearestSide(from, { x: 160, y: 20 }, "right")).toBe("right");
+    expect(nearestSide(from, { x: 60, y: -20 }, "right")).toBe("top");
+  });
+
+  it("драг с низа на бок не прыгает на верх", () => {
+    const tall = { id: "a", x: 0, y: 0, width: 120, height: 144 };
+    const peer = { id: "b", x: 0, y: 200, width: 120, height: 80 };
+    const start = startEdgeDrag({
+      pointer: { x: 60, y: 144 },
+      from: { x: 60, y: 144 },
+      to: { x: 60, y: 200 },
+      via: [],
+      fromSide: "bottom",
+      toSide: "top",
+      straight: false,
+    });
+    const onRight = stepEdgeDrag(start, { from: tall, to: peer }, { x: 150, y: 72 });
+    expect(onRight.fromSide).toBe("right");
+    expect(onRight.fromAlong).toBeDefined();
   });
 });
