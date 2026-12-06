@@ -106,8 +106,29 @@ describe("edge-drag: якорь до via", () => {
     expect(model.via).toEqual([{ x: 210, y: 40 }]);
   });
 
+  it("короткий релиз: mid-grab и увод влево дают via", () => {
+    const tall = { id: "ops", x: 144, y: 208, width: 137, height: 144 };
+    const low = { id: "dev", x: 135, y: 416, width: 148, height: 144 };
+    const fromPt = { x: 190, y: 416 };
+    const toPt = { x: 194, y: 352 };
+    const mid = { x: 192, y: 384 };
+    const start = startEdgeDrag({
+      pointer: mid,
+      from: fromPt,
+      to: toPt,
+      via: [],
+      fromSide: "top",
+      toSide: "bottom",
+      straight: false,
+    });
+    expect(start.phase).toBe("via");
+    const left = stepEdgeDrag(start, { from: low, to: tall }, { x: mid.x - 40, y: mid.y });
+    expect(left.phase).toBe("via");
+    expect(left.via[0].x).toBeLessThan(mid.x);
+  });
+
   it("увод от хорды вставляет via — кривая выгибается вслед", () => {
-    // Старт у конца (якорь), затем увод вниз далеко от карточек и хорды.
+    // Старт у конца (якорь), затем поперечный увод на теле связи.
     const start = startEdgeDrag({
       pointer: { x: 125, y: 40 },
       from: { x: 120, y: 40 },

@@ -31,13 +31,15 @@ export interface EdgeDragModel {
   straight: boolean;
 }
 
-/** Порог: далеко от карточек/хорды → вставляем via. */
-const VIA_INSERT_GAP = 28;
-/** Пока указатель у схваченной карточки — только якорь (обход углов). */
-const ANCHOR_BAND = 48;
-/** Хват «середины»: конец дальше этого и ближе к хорде — сразу via. */
-const MID_GRAB_END = 36;
-const MID_GRAB_BIAS = 12;
+/** Порог увода от хорды / поперечный сдвиг → via (как drag section в draw.io). */
+const VIA_INSERT_GAP = 20;
+/** Пока указатель у периметра схваченной карточки — обход углов, не via. */
+const ANCHOR_BAND = 22;
+/** Доля длины хорды: хват «тела» связи, не конца. */
+const MID_GRAB_FRAC = 0.28;
+const MID_GRAB_MIN = 12;
+const MID_GRAB_MAX = 36;
+const MID_GRAB_BIAS = 8;
 
 const SIDES: Side[] = ["top", "right", "bottom", "left"];
 
@@ -252,7 +254,21 @@ function portPoint(box: Box, side: Side, along?: number): Pt {
   return portAt(box, side, clamp(at, range.lo, range.hi)).point;
 }
 
-/** Вставка via при уводе от хорды и обеих карточек (не для прямой). */
+function chordCross(a: Pt, b: Pt, p: Pt): { len: number; along: number; cross: number } {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const tx = dx / len;
+  const ty = dy / len;
+  const along = (p.x - a.x) * tx + (p.y - a.y) * ty;
+  const cross = (p.x - a.x) * -ty + (p.y - a.y) * tx;
+  return { len, along, cross };
+}
+
+/**
+ * Вставка via: поперечный увод от хорды на теле связи (draw.io / yFiles).
+ * В узком зазоре «релиз» нельзя требовать «далеко от обеих карточек».
+ */
 function tryInsertVia(
   model: EdgeDragModel,
   cards: EdgeDragCards,
@@ -261,10 +277,10 @@ function tryInsertVia(
   if (model.straight) return null;
   const fromPort = portPoint(cards.from, model.fromSide, model.fromAlong);
   const toPort = portPoint(cards.to, model.toSide, model.toAlong);
-  const awayCards =
-    distToBox(cards.from, pointer) > VIA_INSERT_GAP && distToBox(cards.to, pointer) > VIA_INSERT_GAP;
-  const awayChord = distToSegment(fromPort, toPort, pointer) > VIA_INSERT_GAP;
-  if (!awayCards || !awayChord) return null;
+  const { len, along, cross } = chordCross(fromPort, toPort, pointer);
+  const margin = Math.min(24, len * 0.18);
+  const onBody = along > margin && along < len - margin;
+  if (!onBody || Math.abs(cross) < VIA_INSERT_GAP) return null;
   const via = model.via.map((p) => ({ ...p }));
   const slot = bestViaSlot([fromPort, ...via, toPort], pointer);
   via.splice(slot, 0, { x: Math.round(pointer.x), y: Math.round(pointer.y) });
@@ -308,8 +324,11 @@ export function startEdgeDrag(input: {
   const dFrom = Math.hypot(input.pointer.x - input.from.x, input.pointer.y - input.from.y);
   const dTo = Math.hypot(input.pointer.x - input.to.x, input.pointer.y - input.to.y);
   const nearEnd = Math.min(dFrom, dTo);
+  const chordLen = Math.hypot(input.to.x - input.from.x, input.to.y - input.from.y) || 1;
+  // Порог от длины: короткий «релиз» (~64px) иначе никогда не попадает в mid-grab.
+  const midGrabEnd = Math.min(MID_GRAB_MAX, Math.max(MID_GRAB_MIN, chordLen * MID_GRAB_FRAC));
   // Середина непрямой: сразу via, якоря не трогаем — иначе дуга не выгнется обратно.
-  if (!input.straight && nearEnd > MID_GRAB_END) {
+  if (!input.straight && nearEnd > midGrabEnd) {
     const chain = [input.from, ...input.via, input.to];
     const chordDist = distToSegment(input.from, input.to, input.pointer);
     if (chordDist < nearEnd - MID_GRAB_BIAS) {
@@ -363,9 +382,11 @@ export function stepEdgeDrag(
     return next;
   }
 
-  // У схваченной карточки — якорь (обход углов). Дальше от неё — via без дёрганья граней.
+  // У периметра схваченной карточки — якорь (обход углов).
+  // Поперечный увод на теле связи — via даже в узком зазоре между карточками.
   const active = next.end === "from" ? cards.from : cards.to;
-  if (distToBox(active, pointer) > ANCHOR_BAND) {
+  const nearPerimeter = distToBox(active, pointer) <= ANCHOR_BAND;
+  if (!nearPerimeter) {
     const inserted = tryInsertVia(next, cards, pointer);
     if (inserted) return inserted;
   }
