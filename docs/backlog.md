@@ -67,10 +67,10 @@ _Оптимизация 06.12.2026: закрыты фактически сдел
 - [x] R · План рефакторинга зафиксирован (`docs/refactor.md`) — BL-169
 - [x] R1 · Разбор `App.vue` → composables + shell (≤350 строк; факт ~238) — BL-170
 - [x] R2 · Разбор `PowerCanvas.vue` → `usePowerCanvas` + `styles/canvas.css` (≤500; факт ~230) — BL-171
+- [x] R3 · Разбор `InspectorPanel.vue` → Person/Relation fields + `usePersonDraft` + `styles/inspector.css` (оболочка ≤250; факт ~212) — BL-172
 
 ## В работе
 
-- [ ] R3 · Разбор `InspectorPanel.vue` → Person/Relation/Team fields (цель ≤250 строк оболочки) — BL-172
 - [ ] M5 · Сохранение `.mmd` в файл: UI выбора профиля (code2graph / coords) + `showSaveFilePicker` / download fallback (экспортёр уже умеет `coordinates`) — BL-144
 
 ## Предстоит
