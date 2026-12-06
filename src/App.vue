@@ -12,6 +12,7 @@ import { usePhotoImport } from "@/composables/usePhotoImport";
 import { usePresentationMode } from "@/composables/usePresentationMode";
 import { usePresentationExport } from "@/composables/usePresentationExport";
 import { useFileIo } from "@/composables/useFileIo";
+import { useLibraryBackup } from "@/composables/useLibraryBackup";
 import { useMapExport } from "@/composables/useMapExport";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
@@ -84,6 +85,10 @@ const files = useFileIo({ doc, replaceDoc, clearSelection, say });
 const {
   mmdDialogOpen, mmdProfile, openMmdDialog, saveMmd, savePowermapJson, openPowermapJson,
 } = files;
+const library = useLibraryBackup({ doc, replaceDoc, clearSelection, refreshDocs: session.refreshDocs, say });
+const {
+  snapshots, backupLibraryZip, restoreLibraryZip, createSnapshot, restoreSnapshot,
+} = library;
 const mapExport = useMapExport({ doc, layout, themeTokens, cardView, say });
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
@@ -260,7 +265,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
     <div v-if="drawerOpen" class="scrim" @click="drawerOpen = false" />
 
     <AppSidebar
-      :doc="doc" :docs="docs" :theme="theme" :card-view="cardView" :save-state="saveState"
+      :doc="doc" :docs="docs" :snapshots="snapshots" :theme="theme" :card-view="cardView" :save-state="saveState"
       :can-undo="canUndo" :can-redo="canRedo" :undo-label="undoLabel" :redo-label="redoLabel"
       :undo-title="undoTitle" :redo-title="redoTitle" :pinned-now="pinnedNow" :shortcuts="shortcuts.list()"
       :app-version="appVersion" :app-version-title="appVersionTitle"
@@ -269,7 +274,10 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
       @download-svg="downloadSvg" @download-png="downloadPng" @present="present.start(); drawerOpen = false"
       @save-mmd="openMmdDialog(); drawerOpen = false" @save-json="savePowermapJson(); drawerOpen = false"
-      @open-json="openPowermapJson(); drawerOpen = false" @undo="undo" @redo="redo"
+      @open-json="openPowermapJson(); drawerOpen = false"
+      @backup-zip="backupLibraryZip()" @restore-zip="restoreLibraryZip()"
+      @snapshot="createSnapshot()" @restore-snapshot="restoreSnapshot"
+      @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"

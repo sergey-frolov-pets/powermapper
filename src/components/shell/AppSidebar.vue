@@ -4,10 +4,12 @@ import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout";
 import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
 import { THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
 import type { DocListItem, SaveState } from "@/composables/useDocumentSession";
+import type { SnapshotListItem } from "@/composables/useLibraryBackup";
 
 defineProps<{
   doc: PowerMapDoc | null;
   docs: DocListItem[];
+  snapshots: SnapshotListItem[];
   theme: ThemeName;
   cardView: CardView;
   saveState: SaveState;
@@ -38,6 +40,10 @@ const emit = defineEmits<{
   saveMmd: [];
   saveJson: [];
   openJson: [];
+  backupZip: [];
+  restoreZip: [];
+  snapshot: [];
+  restoreSnapshot: [id: string];
   undo: [];
   redo: [];
   "update:theme": [name: ThemeName];
@@ -52,6 +58,19 @@ const emit = defineEmits<{
   installPwa: [];
   dismissIosTip: [];
 }>();
+
+function formatSnap(ts: number): string {
+  try {
+    return new Date(ts).toLocaleString("ru-RU", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return String(ts);
+  }
+}
 </script>
 
 <template>
@@ -87,6 +106,9 @@ const emit = defineEmits<{
           <button type="button" class="btn" data-testid="save-mmd" :disabled="!doc" @click="emit('saveMmd')">.mmd</button>
           <button type="button" class="btn" data-testid="save-json" :disabled="!doc" @click="emit('saveJson')">JSON</button>
           <button type="button" class="btn" data-testid="open-json" @click="emit('openJson')">Открыть JSON</button>
+          <button type="button" class="btn" data-testid="backup-zip" @click="emit('backupZip')">Бэкап ZIP</button>
+          <button type="button" class="btn" data-testid="restore-zip" @click="emit('restoreZip')">Из ZIP</button>
+          <button type="button" class="btn" data-testid="save-snapshot" :disabled="!doc" @click="emit('snapshot')">Снапшот</button>
         </div>
       </div>
       <div v-if="doc" class="actions-history" role="group" aria-label="История">
@@ -163,6 +185,22 @@ const emit = defineEmits<{
       <div class="doc-list">
         <button v-for="d in docs" :key="d.id" type="button" class="doc" @click="emit('openDoc', d.id)">
           {{ d.title }}
+        </button>
+      </div>
+    </section>
+
+    <section v-if="doc && snapshots.length" class="panel">
+      <h2 class="panel-title">Снапшоты</h2>
+      <div class="doc-list">
+        <button
+          v-for="s in snapshots"
+          :key="s.id"
+          type="button"
+          class="doc"
+          :title="s.label"
+          @click="emit('restoreSnapshot', s.id)"
+        >
+          {{ formatSnap(s.createdAt) }} · {{ s.label }}
         </button>
       </div>
     </section>

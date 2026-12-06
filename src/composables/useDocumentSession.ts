@@ -5,7 +5,7 @@
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref, type ShallowRef } from "vue";
 import { DocHistory } from "@/core/history";
 import type { PowerMapDoc } from "@/core/model/doc";
-import { listDocs, loadDoc, saveDoc } from "@/data/idb/store";
+import { listDocs, loadDoc, maybeAutoSnapshot, saveDoc } from "@/data/idb/store";
 
 export type SaveState = "idle" | "saving" | "saved";
 
@@ -106,6 +106,7 @@ export function useDocumentSession(options: { autosaveMs?: number; historyLimit?
         await saveDoc(next);
         saveState.value = "saved";
         void refreshDocs();
+        void maybeAutoSnapshot(next).catch(() => undefined);
       }, autosaveMs);
     },
     { flush: "post" },

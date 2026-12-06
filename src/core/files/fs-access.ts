@@ -37,6 +37,11 @@ function acceptMap(mimeType: string, extensions: string[]): Record<string, strin
 /** Скачивание через `<a download>` — fallback без File System Access. */
 export function downloadText(text: string, fileName: string, mimeType: string): void {
   const blob = new Blob([text], { type: `${mimeType};charset=utf-8` });
+  downloadBlob(blob, fileName);
+}
+
+/** Скачивание Blob (ZIP, PNG и т.п.). */
+export function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -124,4 +129,46 @@ export async function openTextFile(options: OpenTextOptions): Promise<File | nul
 export function safeFileBase(title: string, fallback: string): string {
   const cleaned = title.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
   return cleaned || fallback;
+}
+
+/** Открыть произвольный файл (ZIP и др.): picker или input. */
+export async function openBinaryFile(options: {
+  extensions: string[];
+  description: string;
+  mimeTypes?: string[];
+}): Promise<File | null> {
+  return openTextFile({
+    extensions: options.extensions,
+    description: options.description,
+    mimeTypes: options.mimeTypes ?? ["application/zip", "application/octet-stream"],
+  });
+}
+
+/** Сохранить Blob: showSaveFilePicker, иначе download. */
+export async function saveBlobFile(
+  blob: Blob,
+  options: { suggestedName: string; mimeType: string; extensions: string[]; description: string },
+): Promise<"picker" | "download"> {
+  const w = window as SavePickerWindow;
+  if (typeof w.showSaveFilePicker === "function") {
+    try {
+      const handle = await w.showSaveFilePicker({
+        suggestedName: options.suggestedName,
+        types: [
+          {
+            description: options.description,
+            accept: acceptMap(options.mimeType, options.extensions),
+          },
+        ],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return "picker";
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") throw err;
+    }
+  }
+  downloadBlob(blob, options.suggestedName);
+  return "download";
 }

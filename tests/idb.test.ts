@@ -9,9 +9,13 @@ import {
   getAsset,
   importLibrary,
   listDocs,
+  listSnapshots,
   loadDoc,
+  loadSnapshot,
+  maybeAutoSnapshot,
   putAsset,
   saveDoc,
+  saveSnapshot,
 } from "@/data/idb/store";
 import { newDoc } from "@/core/model/doc";
 
@@ -80,5 +84,22 @@ describe("IndexedDB store", () => {
     await importLibrary(lib);
     expect((await loadDoc(doc.meta.id))?.title).toBe("Библиотека");
     expect(collectAssetIds(lib.docs).has("x")).toBe(true);
+  });
+
+  it("хранит и читает снапшоты версий", async () => {
+    const doc = newDoc("Версии");
+    await saveDoc(doc);
+    const snap = await saveSnapshot(doc, "ручной");
+    const listed = await listSnapshots(doc.meta.id);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.label).toBe("ручной");
+    const loaded = await loadSnapshot(snap.id);
+    expect(loaded?.doc.meta.title).toBe("Версии");
+
+    const skipped = await maybeAutoSnapshot(doc, { minIntervalMs: 60_000 });
+    expect(skipped).toBeNull();
+    const forced = await maybeAutoSnapshot(doc, { minIntervalMs: 0 });
+    expect(forced).not.toBeNull();
+    expect((await listSnapshots(doc.meta.id)).length).toBeGreaterThanOrEqual(2);
   });
 });
