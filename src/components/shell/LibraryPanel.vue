@@ -85,7 +85,7 @@ function onMoveFolder(folder: LibraryFolder): void {
 </script>
 
 <template>
-  <section class="panel library">
+  <section class="panel library" data-keep-drawer>
     <div class="library-head">
       <h2 class="panel-title">Библиотека</h2>
       <button
@@ -99,7 +99,7 @@ function onMoveFolder(folder: LibraryFolder): void {
       </button>
     </div>
 
-    <div class="library-tree" role="tree" aria-label="Библиотека карт" data-keep-drawer>
+    <div class="library-tree" role="tree" aria-label="Библиотека карт">
       <LibraryFolderNode
         v-for="node in tree"
         :key="node.folder.id"
@@ -182,13 +182,17 @@ function onMoveFolder(folder: LibraryFolder): void {
   flex-direction: column;
   gap: 1px;
   max-height: 240px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .lib-doc {
   display: flex;
   align-items: center;
   gap: 4px;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   color: var(--ui-ink);
   padding: 2px 4px;
   border-radius: var(--ui-r-sm);

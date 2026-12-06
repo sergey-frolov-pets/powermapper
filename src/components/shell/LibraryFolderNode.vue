@@ -114,6 +114,8 @@ const emit = defineEmits<{
   align-items: center;
   gap: 2px;
   min-height: 26px;
+  max-width: 100%;
+  min-width: 0;
 }
 .folder-toggle {
   flex: none;
@@ -186,6 +188,9 @@ const emit = defineEmits<{
   align-items: center;
   gap: 4px;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   color: var(--ui-ink);
   padding: 2px 4px 2px 0;
   border-radius: var(--ui-r-sm);
