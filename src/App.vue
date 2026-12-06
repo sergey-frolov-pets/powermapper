@@ -11,6 +11,7 @@ import { usePwaInstall } from "@/composables/usePwaInstall";
 import { usePhotoImport } from "@/composables/usePhotoImport";
 import { usePresentationMode } from "@/composables/usePresentationMode";
 import { usePresentationExport } from "@/composables/usePresentationExport";
+import { useFileIo } from "@/composables/useFileIo";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout } from "@/core/layout";
@@ -79,6 +80,10 @@ const presentExport = usePresentationExport({
   doc, layout, themeTokens, cardView, say,
   viewSize: () => stageRef.value?.viewSize() ?? { w: 0, h: 0 },
 });
+const files = useFileIo({ doc, replaceDoc, clearSelection, say });
+const {
+  mmdDialogOpen, mmdProfile, openMmdDialog, saveMmd, savePowermapJson, openPowermapJson,
+} = files;
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 
 watch(doc, async (next) => {
@@ -219,6 +224,7 @@ shortcuts.register({
     if (photoMatchOpen.value) { photoMatchOpen.value = false; return; }
     if (photosOpen.value) { photosOpen.value = false; return; }
     if (present.open.value) { present.stop(); return; }
+    if (mmdDialogOpen.value) { mmdDialogOpen.value = false; return; }
     if (pendingDelete.value) { pendingDelete.value = null; return; }
     setSelection(emptySelection());
   },
@@ -266,7 +272,9 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
-      @download-svg="downloadSvg" @present="present.start(); drawerOpen = false" @undo="undo" @redo="redo"
+      @download-svg="downloadSvg" @present="present.start(); drawerOpen = false"
+      @save-mmd="openMmdDialog(); drawerOpen = false" @save-json="savePowermapJson(); drawerOpen = false"
+      @open-json="openPowermapJson(); drawerOpen = false" @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event" @toggle-comms="toggleComms"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
@@ -310,6 +318,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :pending-groups="pendingGroups" :doc="doc" :import-open="importOpen" :import-text="importText"
       :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen" :excel-open="excelOpen" :photos-open="photosOpen"
       :photo-match-open="photoMatchOpen" :photo-index="photoIndex"
+      :mmd-dialog-open="mmdDialogOpen" :mmd-profile="mmdProfile"
       @ctx-pick="onCtxPick" @close-ctx="ctxMenu = null" @group-file="onGroupFile"
       @set-group-file="setGroupFile" @save-team="saveTeam" @close-team="teamDialog = null"
       @confirm-groups="insertGroups" @close-groups="pendingGroups = null" @delete-group="deleteGroup"
@@ -320,6 +329,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @close-photos="photosOpen = false" @photos-indexed="onPhotosIndexed"
       @close-photo-match="photoMatchOpen = false" @back-photo-match="backPhotoMatch"
       @photo-match-apply="onPhotoMatchApply"
+      @close-mmd="mmdDialogOpen = false" @update:mmd-profile="mmdProfile = $event" @save-mmd="saveMmd"
     />
   </main>
 </template>

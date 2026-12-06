@@ -34,6 +34,9 @@ const emit = defineEmits<{
   openPhotos: [];
   downloadSvg: [];
   present: [];
+  saveMmd: [];
+  saveJson: [];
+  openJson: [];
   undo: [];
   redo: [];
   "update:theme": [name: ThemeName];
@@ -79,6 +82,9 @@ const emit = defineEmits<{
           <button type="button" class="btn" data-testid="open-photos" @click="emit('openPhotos')">Фото</button>
           <button type="button" class="btn" :disabled="!doc" @click="emit('downloadSvg')">SVG</button>
           <button type="button" class="btn" data-testid="open-present" :disabled="!doc" @click="emit('present')">Презентация</button>
+          <button type="button" class="btn" data-testid="save-mmd" :disabled="!doc" @click="emit('saveMmd')">.mmd</button>
+          <button type="button" class="btn" data-testid="save-json" :disabled="!doc" @click="emit('saveJson')">JSON</button>
+          <button type="button" class="btn" data-testid="open-json" @click="emit('openJson')">Открыть JSON</button>
         </div>
       </div>
       <div v-if="doc" class="actions-history" role="group" aria-label="История">
