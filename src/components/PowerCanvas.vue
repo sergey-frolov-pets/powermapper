@@ -14,6 +14,7 @@ import type { LayoutResult } from "@/core/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
 import type { CardView } from "@/core/layout";
 import { photoHref } from "@/core/render/avatar";
+import { COMMS_DRAG_ID, LEGEND_DRAG_ID } from "@/core/render/legend";
 import type { Selection } from "@/core/selection";
 import { computed } from "vue";
 import { usePowerCanvas } from "@/composables/usePowerCanvas";
@@ -54,13 +55,13 @@ const emit = defineEmits<{
 }>();
 
 const {
-  host, svg, size, pan, locked, toggleLock, legendVisible, selectedCards, selectedEdges, selectedTeams,
-  waypointEdges, linkEdges, comms, commsY, marqueeRect, orderedFrames, orderedCards,
+  host, svg, size, pan, locked, toggleLock, scoreLegend, legendAt, selectedCards, selectedEdges, selectedTeams,
+  waypointEdges, linkEdges, comms, commsAt, marqueeRect, orderedFrames, orderedCards,
   linking, linkTarget, spaceDown, dragging, panelPos, fit, applyCamera, getCamera, setPresentationLock,
-  isDragging, pointerWorld,
+  isDragging, pointerWorld, overlayDragOffset,
   onWheel, onMiniNavigate, onContextMenu, onCanvasTouchDown, onBackgroundDown, onLinkStart,
-  onCardDown, onEdgeDown, onFrameDown, onLabelGrab, onWaypointGrab, onWaypointRemove, onPointerMove,
-  onPointerUp, onPointerCancel,
+  onCardDown, onLegendDown, onCommsDown, onEdgeDown, onFrameDown, onLabelGrab, onWaypointGrab,
+  onWaypointRemove, onPointerMove, onPointerUp, onPointerCancel,
 } = usePowerCanvas(props, emit);
 
 defineExpose({
@@ -158,7 +159,22 @@ defineExpose({
           @grab="onWaypointGrab"
           @remove="onWaypointRemove"
         />
-        <CommsTable v-if="comms" :block="comms" :y="commsY" />
+        <CanvasLegend
+          v-if="scoreLegend && legendAt"
+          :box="scoreLegend"
+          :x="legendAt.x"
+          :y="legendAt.y"
+          :drag="overlayDragOffset(LEGEND_DRAG_ID)"
+          @press="onLegendDown"
+        />
+        <CommsTable
+          v-if="comms && commsAt"
+          :block="comms"
+          :x="commsAt.x"
+          :y="commsAt.y"
+          :drag="overlayDragOffset(COMMS_DRAG_ID)"
+          @press="onCommsDown"
+        />
         <g v-if="dragging && dragging.guides.length" class="guides" aria-hidden="true">
           <line
             v-for="g in dragging.guides"
@@ -219,7 +235,6 @@ defineExpose({
       :actions="panel.actions"
       @action="(id) => emit('panelAction', id)"
     />
-    <CanvasLegend :visible="legendVisible" :sections="doc.strip.sections" />
     <MiniMap
       :layout="layout"
       :scale="pan.scale.value"

@@ -84,7 +84,8 @@ describe("таблица коммуникаций", () => {
     expect(svg).toContain("Сотрудник");
     expect(svg).toContain("→ Глеб Орлов (Продажи): сторонник");
     const height = Number(/height="([\d.]+)"/.exec(svg)![1]);
-    expect(height).toBeGreaterThanOrEqual(layout.height + 28 + block.height);
+    // Отступ до таблицы — LEGEND_MAP_GAP (16), если позиция не сохранена.
+    expect(height).toBeGreaterThanOrEqual(layout.height + 16 + block.height);
     const width = Number(/width="([\d.]+)"/.exec(svg)![1]);
     expect(width).toBeGreaterThanOrEqual(block.width);
   });

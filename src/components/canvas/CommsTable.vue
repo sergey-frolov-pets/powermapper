@@ -1,13 +1,28 @@
 <script setup lang="ts">
+import type { Point } from "@/core/layout";
 import type { CommsBlock } from "@/core/render/comms";
 import { COMMS_HEADERS, COMMS_LINE, COMMS_PAD_Y } from "@/core/render/comms";
 
-/** Таблица коммуникаций в мировых координатах карты: масштабируется и панорамируется вместе с ней. */
-defineProps<{ block: CommsBlock; y: number }>();
+/** Таблица коммуникаций в мировых координатах карты: масштабируется, панорамируется и таскается как карточка. */
+defineProps<{
+  block: CommsBlock;
+  x: number;
+  y: number;
+  drag?: Point | null;
+}>();
+
+const emit = defineEmits<{
+  press: [event: PointerEvent];
+}>();
 </script>
 
 <template>
-  <g class="comms" :transform="`translate(0 ${y})`" data-comms="powermap">
+  <g
+    class="comms"
+    :transform="`translate(${x + (drag?.x ?? 0)} ${y + (drag?.y ?? 0)})`"
+    data-comms="powermap"
+    @pointerdown="emit('press', $event)"
+  >
     <text class="comms-title" x="0" y="14">{{ block.title }}</text>
     <g
       v-for="(group, gi) in block.groups"
@@ -74,6 +89,12 @@ defineProps<{ block: CommsBlock; y: number }>();
 </template>
 
 <style scoped>
+.comms {
+  cursor: grab;
+}
+.comms:active {
+  cursor: grabbing;
+}
 .comms-title {
   font-size: 13px;
   font-weight: 700;
@@ -85,17 +106,16 @@ defineProps<{ block: CommsBlock; y: number }>();
   fill: var(--pm-ink-muted, #57606a);
 }
 .comms-paper {
-  fill: var(--pm-card, #fff);
+  fill: var(--pm-surface, #ffffff);
   stroke: var(--pm-card-stroke, #d0d7de);
-  stroke-width: 1;
 }
 .comms-head {
   fill: var(--pm-comms-head, #f6f8fa);
 }
 .comms-th {
   font-size: 11px;
-  font-weight: 700;
-  fill: var(--pm-ink, #1f2328);
+  font-weight: 600;
+  fill: var(--pm-ink-muted, #57606a);
 }
 .comms-td {
   font-size: 11px;

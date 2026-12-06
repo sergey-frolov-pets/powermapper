@@ -164,7 +164,7 @@ describe("полоса свойств", () => {
     ]);
   });
 
-  it("печать/экспорт: легенда в SVG, выключена в тестах по умолчанию", () => {
+  it("печать/экспорт: легенда оценок в SVG, выключена в тестах по умолчанию", () => {
     const doc: PowerMapDoc = {
       ...base,
       strip: numberStrip(),
@@ -178,9 +178,10 @@ describe("полоса свойств", () => {
 
     const svg = renderSvg(doc, layout, { theme: THEMES.light, legend: true });
     expect(svg).toContain('class="legend"');
-    expect(svg).toContain("<linearGradient");
-    expect(svg).toContain("Влияние, 0–100");
-    expect(svg).toContain("0…100");
+    expect(svg).toContain('data-legend="powermap"');
+    expect(svg).toContain("Роли");
+    expect(svg).toContain("Влияние");
+    expect(svg).toContain(">E<");
   });
 
   it("печать/экспорт: выключенная легенда документа не рисуется", () => {

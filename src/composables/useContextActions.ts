@@ -31,6 +31,7 @@ import {
   type RelativeKind,
 } from "@/core/edit/ops";
 import type { ImportGroupOption, PanelAction, PanelSpec } from "@/core/edit/panel";
+import { COMMS_DRAG_ID, LEGEND_DRAG_ID } from "@/core/render/legend";
 import {
   withPinned,
   withUnpinned,
@@ -199,13 +200,38 @@ export function useContextActions(deps: ContextActionsDeps) {
 
   function onMove(id: string, x: number, y: number): void {
     if (!deps.doc.value) return;
-    deps.applyDoc(withPinned(deps.doc.value, id, x, y), "перемещение карточки");
+    const doc = deps.doc.value;
+    if (id === LEGEND_DRAG_ID) {
+      deps.applyDoc(
+        { ...doc, legend: { ...doc.legend, x: Math.round(x), y: Math.round(y) } },
+        "перемещение легенды",
+      );
+      return;
+    }
+    if (id === COMMS_DRAG_ID) {
+      deps.applyDoc(
+        { ...doc, commsAt: { x: Math.round(x), y: Math.round(y) } },
+        "перемещение таблицы",
+      );
+      return;
+    }
+    deps.applyDoc(withPinned(doc, id, x, y), "перемещение карточки");
   }
 
   function onMoveMany(moves: { id: string; x: number; y: number }[]): void {
     if (!deps.doc.value) return;
     let next = deps.doc.value;
-    for (const m of moves) next = withPinned(next, m.id, m.x, m.y);
+    for (const m of moves) {
+      if (m.id === LEGEND_DRAG_ID) {
+        next = { ...next, legend: { ...next.legend, x: Math.round(m.x), y: Math.round(m.y) } };
+        continue;
+      }
+      if (m.id === COMMS_DRAG_ID) {
+        next = { ...next, commsAt: { x: Math.round(m.x), y: Math.round(m.y) } };
+        continue;
+      }
+      next = withPinned(next, m.id, m.x, m.y);
+    }
     deps.applyDoc(next, `перемещение команды (${moves.length})`);
   }
 
@@ -707,7 +733,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     if (!deps.doc.value) return;
     const on = !deps.doc.value.legend.on;
     deps.applyDoc(
-      { ...deps.doc.value, legend: { on } },
+      { ...deps.doc.value, legend: { ...deps.doc.value.legend, on } },
       on ? "показать легенду" : "скрыть легенду",
     );
   }

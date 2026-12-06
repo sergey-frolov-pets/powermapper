@@ -95,10 +95,19 @@ export const docSchema = z
     people: z.array(personSchema),
     relations: z.array(relationSchema),
     teams: z.array(teamSchema).default([]),
-    legend: z.object({ on: z.boolean() }).default({ on: true }),
+    legend: z
+      .object({
+        on: z.boolean(),
+        /** Мировые координаты коробки легенды; пусто — под картой. */
+        x: z.number().optional(),
+        y: z.number().optional(),
+      })
+      .default({ on: true }),
     /** Полоса свойств карточки: состав секций и полоса визави (BL-167). */
     strip: stripSchema.default({}),
     comms: z.boolean().default(false),
+    /** Мировая позиция таблицы коммуникаций; пусто — под картой/легендой. */
+    commsAt: z.object({ x: z.number(), y: z.number() }).optional(),
     linkStyles: z.array(linkStyleSchema).default([]),
     positions: z
       .record(z.object({ x: z.number(), y: z.number(), pinned: z.boolean().optional() }))
