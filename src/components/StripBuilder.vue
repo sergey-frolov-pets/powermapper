@@ -224,7 +224,7 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
       </header>
 
       <div class="body">
-        <label class="toggle">
+        <label class="builder-toggle">
           <input
             type="checkbox"
             :checked="model.counterpart"
@@ -500,12 +500,20 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
   background: var(--ui-accent-hover);
   border-color: var(--ui-accent-hover);
 }
-.toggle {
-  display: flex;
+.builder-toggle {
+  display: inline-flex;
   gap: 8px;
   align-items: center;
-  font-size: var(--ui-text-sm);
+  width: fit-content;
+  max-width: 100%;
   margin-bottom: var(--ui-s3);
+  font-size: var(--ui-text-sm);
+  color: var(--ui-ink);
+  cursor: pointer;
+}
+.builder-toggle input {
+  flex: none;
+  accent-color: var(--ui-accent);
 }
 .presets {
   display: flex;
