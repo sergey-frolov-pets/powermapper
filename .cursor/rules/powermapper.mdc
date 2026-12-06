@@ -1,0 +1,16 @@
+---
+description: PowerMapper — правила проекта (Vue 3.5 + TS strict, карты влияния)
+globs: ["**/*.ts", "**/*.vue", "**/*.md"]
+alwaysApply: true
+---
+
+# PowerMapper
+
+Полные инструкции — `AGENTS.md` в корне репозитория. Ключевое:
+
+- Логика — в `src/core/` без DOM; компонент только рисует и пробрасывает события.
+  `any` не добавлять, TS strict.
+- Стили — переменные `--pm-*`; темы светлая / тёмная / mono.
+- Перед «готово»: `npm run typecheck && npm test`. Менял раскладку — обнови `tests/golden/*`.
+- `src/vendor/code2graph/` не править, соседний code2graph не трогать.
+- Беклог — `docs/backlog.md`: секции Сделано / В работе / Предстоит, `— BL-<id>` в конце строки.
