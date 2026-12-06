@@ -241,7 +241,7 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
             Применить
           </button>
         </div>
-        <p class="hint">{{ presetHint }}</p>
+        <p class="builder-hint">{{ presetHint }}</p>
 
         <div class="presets">
           <button type="button" class="mini" @click="pickFile">Импорт из документа…</button>
@@ -544,10 +544,17 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
 .mini.danger {
   color: var(--ui-danger);
 }
-.hint {
+.builder-hint {
   font-size: var(--ui-text-xs);
   color: var(--ui-ink-2);
   margin: 0 0 var(--ui-s2);
+  position: static;
+  transform: none;
+  white-space: normal;
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  padding: 0;
 }
 .err {
   font-size: var(--ui-text-xs);
