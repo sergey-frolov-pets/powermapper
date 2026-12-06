@@ -6,7 +6,7 @@
  * сохранить в файл и открыть в браузере отдельно от приложения).
  */
 
-import type { LayoutResult, PlacedCard } from "@/core/layout/layout";
+import { frameLabelBaseline, type LayoutResult, type PlacedCard } from "@/core/layout/layout";
 import { DEFAULT_STRIP, type Strip, type StripSection } from "@/core/model/strip";
 import {
   CHIP_H,
@@ -222,6 +222,8 @@ export interface SvgParts {
   frames: string;
   edges: string;
   cards: string;
+  /** Подписи рамок поверх карточек (BL-151). */
+  frameLabels: string;
   /** Таблица коммуникаций; пустая строка, если `comms` выключен. */
   comms: string;
 }
@@ -281,11 +283,20 @@ export function renderFrames(layout: LayoutResult, theme: Theme, selection?: Sel
     return [
       `<g class="frame${selected ? " selected" : ""}">`,
       `<rect x="${n(f.x)}" y="${n(f.y)}" width="${n(f.width)}" height="${n(f.height)}" rx="14" ${attrs}/>`,
-      `<text class="frame-label" x="${n(f.x + 12)}" y="${n(f.y - 6)}" fill="${f.stroke}">${escapeXml(f.label)}</text>`,
       "</g>",
     ].join("");
   });
   return `<g class="frames">${parts.join("")}</g>`;
+}
+
+/** Подписи рамок — отдельный слой поверх карточек (BL-151). */
+export function renderFrameLabels(layout: LayoutResult, selection?: Selection): string {
+  const chosen = selection ?? emptySelection();
+  const parts = layout.frames.map((f) => {
+    const selected = chosen.teams.includes(f.id);
+    return `<text class="frame-label${selected ? " selected" : ""}" x="${n(f.x + 12)}" y="${n(frameLabelBaseline(f.y))}" fill="${f.stroke}">${escapeXml(f.label)}</text>`;
+  });
+  return `<g class="frame-labels">${parts.join("")}</g>`;
 }
 
 export function renderEdges(
@@ -569,6 +580,7 @@ export function renderParts(
     frames: renderFrames(layout, theme, selection),
     edges: renderEdges(doc, layout, theme, selection),
     cards: renderCards(doc, layout, theme, selection, options.view ?? "full"),
+    frameLabels: renderFrameLabels(layout, selection),
     comms: renderComms(comms, theme),
   };
 }
@@ -595,7 +607,7 @@ export function renderSvg(
   const legendSvg = legend
     ? legend.svg(origin.x + 12, origin.y + layout.height + LEGEND_GAP)
     : "";
-  const content = [parts.frames, parts.edges, parts.cards, table, legendSvg].join("");
+  const content = [parts.frames, parts.edges, parts.cards, parts.frameLabels, table, legendSvg].join("");
   const viewBox = `${n(origin.x - padding)} ${n(origin.y - padding)} ${n(width)} ${n(height)}`;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(width)}" height="${n(height)}" viewBox="${viewBox}" data-theme="${theme.name}">`,
