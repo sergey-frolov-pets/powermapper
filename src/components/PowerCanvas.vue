@@ -208,7 +208,7 @@ defineExpose({ fit, isDragging, locked, toggleLock, pointerWorld });
         "
         @click="toggleLock"
       >
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
+        <svg class="lock-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
           <rect x="3.2" y="7" width="9.6" height="6.6" rx="1.4" />
           <path
             :d="locked ? 'M5.6 7V5.1a2.4 2.4 0 0 1 4.8 0V7' : 'M6.6 7V5.1a2.4 2.4 0 0 1 4.8 0'"

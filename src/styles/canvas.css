@@ -103,7 +103,14 @@ svg.grab {
 .tools button.lock {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 5px;
+}
+/* Значок побольше текста: иначе 13px теряется рядом с подписью и в квадрате 48×44. */
+.tools button.lock .lock-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 /* Включённый замок видно сразу: цвет выделения и лёгкая заливка. */
 .tools button.lock.on {
@@ -185,6 +192,15 @@ button {
   /* На телефоне замок — только значок: места на панели мало. */
   .lock-text {
     display: none;
+  }
+  /* Без подписи иконка центрируется в квадрате; чуть крупнее, чтобы читалась. */
+  .tools button.lock {
+    padding: 0;
+    gap: 0;
+  }
+  .tools button.lock .lock-icon {
+    width: 20px;
+    height: 20px;
   }
   /* Подсказка под палец: короткая и переносимая, внизу над тулбаром. */
   .hint-mouse {
