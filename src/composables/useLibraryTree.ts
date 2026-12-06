@@ -1,5 +1,5 @@
 /**
- * Библиотека карт: папки, перенос, уникальные имена (BL-185).
+ * Библиотека карт: папки, перенос, удаление, уникальные имена (BL-191/193).
  */
 import { computed, ref, type Ref } from "vue";
 import {
@@ -12,6 +12,7 @@ import { isTitleTaken, normalizeTitle, uniqueTitle } from "@/core/library/titles
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
   createFolder,
+  deleteDoc,
   deleteFolder as idbDeleteFolder,
   listDocs,
   listFolders,
@@ -32,6 +33,8 @@ export interface LibraryTreeApi {
   removeFolder: (id: string) => Promise<void>;
   moveFolderItem: (id: string, parentId: string | null) => Promise<boolean>;
   moveMap: (docId: string, folderId: string | null) => Promise<void>;
+  moveMaps: (docIds: string[], folderId: string | null) => Promise<void>;
+  removeMaps: (docIds: string[]) => Promise<string[]>;
   renameMap: (doc: PowerMapDoc, title: string) => Promise<PowerMapDoc | null>;
 }
 
@@ -41,6 +44,9 @@ export function useLibraryTree(
     refreshDocs: () => Promise<void>;
     say: (text: string) => void;
     applyDoc?: (next: PowerMapDoc, label: string) => void;
+    /** Текущая открытая карта — при удалении сбрасываем. */
+    activeDocId?: Ref<string | null | undefined>;
+    clearActiveDoc?: () => void;
   },
 ): LibraryTreeApi {
   const folders = ref<LibraryFolder[]>([]);
@@ -120,6 +126,41 @@ export function useLibraryTree(
     }
   }
 
+  async function moveMaps(docIds: string[], folderId: string | null): Promise<void> {
+    const ids = [...new Set(docIds.filter(Boolean))];
+    if (!ids.length) return;
+    try {
+      for (const id of ids) await moveDoc(id, folderId);
+      await refresh();
+      options.say(ids.length === 1 ? "Карта перенесена" : `Перенесено карт: ${ids.length}`);
+    } catch {
+      options.say("Не удалось перенести карты");
+    }
+  }
+
+  async function removeMaps(docIds: string[]): Promise<string[]> {
+    const ids = [...new Set(docIds.filter(Boolean))];
+    if (!ids.length) return [];
+    const deleted: string[] = [];
+    try {
+      for (const id of ids) {
+        await deleteDoc(id);
+        deleted.push(id);
+      }
+      const active = options.activeDocId?.value;
+      if (active && deleted.includes(active)) {
+        options.clearActiveDoc?.();
+      }
+      await refresh();
+      options.say(deleted.length === 1 ? "Карта удалена" : `Удалено карт: ${deleted.length}`);
+      return deleted;
+    } catch {
+      options.say("Не удалось удалить карты");
+      await refresh();
+      return deleted;
+    }
+  }
+
   async function renameMap(doc: PowerMapDoc, title: string): Promise<PowerMapDoc | null> {
     const desired = normalizeTitle(title);
     if (!desired) {
@@ -155,6 +196,8 @@ export function useLibraryTree(
     removeFolder,
     moveFolderItem,
     moveMap,
+    moveMaps,
+    removeMaps,
     renameMap,
   };
 }
