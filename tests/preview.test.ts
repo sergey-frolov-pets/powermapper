@@ -31,7 +31,8 @@ describe("previewBridge", () => {
     // previewBridge считает поток подчинения; при сильном dx всё равно
     // низ→верх, но якоря не на углах.
     const r = previewBridge(edge(), fromBox, toBox);
-    const inset = cornerInset(180);
+    // portAt: мягкий inset 4 (crawl у угла), не even-slot 12.
+    const inset = Math.min(4, cornerInset(180));
     expect(r.points[0].x).toBeGreaterThanOrEqual(fromBox.x + inset - 0.1);
     expect(r.points[0].x).toBeLessThanOrEqual(fromBox.x + fromBox.width - inset + 0.1);
     expect(r.points[r.points.length - 1].x).toBeGreaterThanOrEqual(toBox.x + inset - 0.1);

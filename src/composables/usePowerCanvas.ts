@@ -132,6 +132,8 @@ interface DragState {
 }
 
 const DRAG_THRESHOLD = 3;
+/** На таче порог выше — иначе микродрожание пальца сразу включает драг связи. */
+const TOUCH_DRAG_THRESHOLD = 12;
 /**
  * Тач (BL-122, правка UX): карточка тянется сразу, с первого касания — как в Figma/Miro.
  * Долгое нажатие без сдвига открывает контекстное меню, а не начинает драг.
@@ -893,7 +895,8 @@ function onPointerMove(e: PointerEvent): void {
   if (edgeDrag.value) {
     const drag = edgeDrag.value;
     if (!drag.moved) {
-      if (Math.hypot(e.clientX - drag.start.x, e.clientY - drag.start.y) < DRAG_THRESHOLD) return;
+      const threshold = isDirectPointer(e) ? TOUCH_DRAG_THRESHOLD : DRAG_THRESHOLD;
+      if (Math.hypot(e.clientX - drag.start.x, e.clientY - drag.start.y) < threshold) return;
       drag.moved = true;
     }
     const relation = props.doc.relations.find((r) => r.id === drag.id);

@@ -182,6 +182,21 @@ export function allowedSidesForStraight(box: Box, peer: Box, peerSide: Side): Si
   return SIDES.filter((side) => inVisibilitySector(box, side, peerPort.point));
 }
 
+/** Расстояние до линии грани (для гистерезиса смены стороны). */
+function distToSideLine(box: Box, side: Side, point: Pt): number {
+  const l = box.x;
+  const r = box.x + box.width;
+  const t = box.y;
+  const b = box.y + box.height;
+  if (side === "top") return Math.hypot(point.x - clamp(point.x, l, r), point.y - t);
+  if (side === "bottom") return Math.hypot(point.x - clamp(point.x, l, r), point.y - b);
+  if (side === "left") return Math.hypot(point.x - l, point.y - clamp(point.y, t, b));
+  return Math.hypot(point.x - r, point.y - clamp(point.y, t, b));
+}
+
+/** Не прыгать на соседнюю грань у угла от дрожания пальца. */
+const SIDE_HYSTERESIS = 14;
+
 /**
  * Выбрать грань и along по указателю: периметр + правила видимости для прямой.
  */
@@ -192,24 +207,53 @@ export function pickAnchorOnPerimeter(
   pointer: Pt,
   straight: boolean,
   current: Side,
+  currentAlong?: number,
 ): { side: Side; along: number } {
   const hit = projectToPerimeter(box, pointer);
   let side = hit.side;
+  // Гистерезис у угла: тач иначе щёлкает низ↔бок. Явный уход на бок
+  // (dNew заметно меньше и не «оба у угла») — переключаем сразу.
+  if (side !== current) {
+    const dNew = distToSideLine(box, side, pointer);
+    const dCur = distToSideLine(box, current, pointer);
+    if (dCur + 4 < dNew) {
+      side = current;
+    } else if (Math.abs(dCur - dNew) < SIDE_HYSTERESIS && dCur < SIDE_HYSTERESIS) {
+      side = current;
+    }
+  }
   if (straight) {
     const allowed = allowedSidesForStraight(box, peer, peerSide);
     if (!allowed.includes(side)) {
       side = allowed.includes(current) ? current : (allowed[0] ?? current);
     }
   }
-  const { lo, hi } = edgeUsableRange(box, side);
-  // Если остались на текущей грани — along из указателя; при смене грани
-  // берём проекцию на новую (у угла — у края usable).
-  const raw =
-    side === hit.side
-      ? hit.along
-      : side === "top" || side === "bottom"
-        ? pointer.x
-        : pointer.y;
+  // Мягкий inset для драга: continuous crawl у угла (не 12px → скачок 19px).
+  const horizontal = side === "top" || side === "bottom";
+  const base = horizontal ? box.x : box.y;
+  const size = horizontal ? box.width : box.height;
+  const soft = 4;
+  const lo = base + soft;
+  const hi = base + size - soft;
+  let raw: number;
+  if (side === current) {
+    raw = side === hit.side ? hit.along : horizontal ? pointer.x : pointer.y;
+    // После смены грани along у угла: не скакать к pointer сразу на 40px.
+    if (currentAlong !== undefined) {
+      const maxStep = 14;
+      raw = clamp(raw, currentAlong - maxStep, currentAlong + maxStep);
+    }
+  } else if (currentAlong !== undefined) {
+    // Смена грани: ближайшая точка к предыдущему порту (без скачка ~19px).
+    const prev = portAt(box, current, currentAlong).point;
+    raw = horizontal ? prev.x : prev.y;
+  } else if (horizontal) {
+    raw =
+      current === "left" ? box.x : current === "right" ? box.x + box.width : pointer.x;
+  } else {
+    raw =
+      current === "top" ? box.y : current === "bottom" ? box.y + box.height : pointer.y;
+  }
   return { side, along: clamp(raw, lo, hi) };
 }
 
@@ -286,7 +330,7 @@ function tryInsertVia(
   if (!onBody || Math.abs(cross) < VIA_INSERT_GAP) return null;
   const via = model.via.map((p) => ({ ...p }));
   const slot = bestViaSlot([fromPort, ...via, toPort], pointer);
-  via.splice(slot, 0, { x: Math.round(pointer.x), y: Math.round(pointer.y) });
+  via.splice(slot, 0, { x: pointer.x, y: pointer.y });
   return {
     ...model,
     phase: "via",
@@ -396,7 +440,7 @@ export function stepEdgeDrag(
   };
 
   if (next.phase === "via") {
-    next.via[next.viaIndex] = { x: Math.round(pointer.x), y: Math.round(pointer.y) };
+    next.via[next.viaIndex] = { x: pointer.x, y: pointer.y };
     return next;
   }
 
@@ -416,6 +460,7 @@ export function stepEdgeDrag(
       pointer,
       next.straight,
       next.fromSide,
+      next.fromAlong,
     );
     next.fromSide = hit.side;
     next.fromAlong = hit.along;
@@ -431,6 +476,7 @@ export function stepEdgeDrag(
       pointer,
       next.straight,
       next.toSide,
+      next.toAlong,
     );
     next.toSide = hit.side;
     next.toAlong = hit.along;

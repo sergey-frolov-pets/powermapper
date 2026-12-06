@@ -38,16 +38,14 @@ describe("preferredSidePair", () => {
 });
 
 describe("portAt", () => {
-  it("жёстко держит якорь вне углов", () => {
+  it("держит якорь вне углов (мягкий inset 4 для crawl)", () => {
     const box = { x: 10, y: 20, width: 180, height: 60 };
-    const insetX = cornerInset(box.width);
-    const insetY = cornerInset(box.height);
     const top = portAt(box, "top", box.x);
-    expect(top.point.x).toBe(box.x + insetX);
+    expect(top.point.x).toBe(box.x + 4);
     expect(top.point.y).toBe(box.y);
     const left = portAt(box, "left", box.y + box.height);
     expect(left.point.x).toBe(box.x);
-    expect(left.point.y).toBe(box.y + box.height - insetY);
+    expect(left.point.y).toBe(box.y + box.height - 4);
   });
 });
 
