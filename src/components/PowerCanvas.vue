@@ -49,8 +49,8 @@ const emit = defineEmits<{
 
 const {
   host, svg, size, pan, locked, toggleLock, legendVisible, selectedCards, selectedEdges, selectedTeams,
-  waypointEdges, linkEdges, comms, commsY, marquee, marqueeRect, orderedFrames, orderedCards,
-  linking, linkTarget, spaceDown, dragging, panelPos, pathOf, fit, isDragging, pointerWorld,
+  waypointEdges, linkEdges, comms, commsY, marqueeRect, orderedFrames, orderedCards,
+  linking, linkTarget, spaceDown, dragging, panelPos, fit, isDragging, pointerWorld,
   onWheel, onMiniNavigate, onContextMenu, onCanvasTouchDown, onBackgroundDown, onLinkStart,
   onCardDown, onEdgeDown, onFrameDown, onWaypointGrab, onWaypointRemove, onPointerMove,
   onPointerUp, onPointerCancel,

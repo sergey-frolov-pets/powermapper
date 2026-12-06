@@ -147,6 +147,8 @@ const compactInitials = computed(() => initials(props.card.person.name));
       'card-full': view === 'full',
       'card-compact': view === 'compact',
     }"
+    data-testid="person-card"
+    :data-person-id="card.id"
     :data-view="view"
     :data-x="card.x"
     :data-y="card.y"

@@ -57,7 +57,7 @@ const emit = defineEmits<{
     <section class="panel">
       <h2 class="panel-title">Карта</h2>
       <div class="actions">
-        <button type="button" class="btn btn-primary" @click="emit('startSample')">Пример</button>
+        <button type="button" class="btn btn-primary" data-testid="open-sample" @click="emit('startSample')">Пример</button>
         <button type="button" class="btn" @click="emit('toggleImport')">Импорт</button>
         <button type="button" class="btn" :disabled="!doc" @click="emit('downloadSvg')">SVG</button>
       </div>

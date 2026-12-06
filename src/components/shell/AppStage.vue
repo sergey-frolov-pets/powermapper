@@ -125,7 +125,7 @@ defineExpose({
           <p class="empty-title">Карта не загружена</p>
           <p class="empty-note">Откройте пример или вставьте Mermaid-схему во вкладке импорта.</p>
           <div class="empty-actions">
-            <button type="button" class="btn btn-primary" @click="emit('startSample')">Открыть пример</button>
+            <button type="button" class="btn btn-primary" data-testid="open-sample" @click="emit('startSample')">Открыть пример</button>
             <button type="button" class="btn" @click="emit('openImport')">Импорт</button>
           </div>
         </div>

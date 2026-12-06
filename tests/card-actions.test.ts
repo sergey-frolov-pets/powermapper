@@ -4,7 +4,6 @@ import type { PowerMapDoc } from "@/core/model/doc";
 import {
   addRelative,
   copySelection,
-  createTeam,
   dissolveTeam,
   duplicateTeam,
   groupCards,

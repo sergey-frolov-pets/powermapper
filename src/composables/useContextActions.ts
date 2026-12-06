@@ -37,7 +37,7 @@ import {
 } from "@/core/layout";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import { parseMermaid } from "@/core/parse/adapter";
-import { commonTeam, emptySelection, type Selection, type Target } from "@/core/selection";
+import { commonTeam, type Selection, type Target } from "@/core/selection";
 import type { Theme } from "@/core/theme";
 
 const RELATIVE_TITLES: Record<RelativeKind, string> = {

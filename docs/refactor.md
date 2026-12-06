@@ -121,11 +121,11 @@ DoD: `rg "vendor/code2graph" src/components` пуст; typecheck чистый. *
 ### R5 · Инструменты качества — BL-174
 
 - ESLint flat config (`eslint.config.js`): vue + typescript, без `any`, запрет
-  `v-html` (поддержка BL-134). BL-82 обещал ESLint — закрываем долг.
-- Playwright: скелет e2e «открыть пример → выделить карточку» (не полный M2-набор).
-- Скрипт `npm run lint`; в CI — lint перед test (workflow).
+  `v-html` (поддержка BL-134). BL-82 обещал ESLint — закрываем долг. **Сделано.**
+- Playwright: `e2e/smoke.spec.ts` — «открыть пример → выделить карточку». **Сделано.**
+- Скрипты `npm run lint` / `npm run test:e2e`; CI workflow + lint в deploy. **Сделано.**
 
-DoD: `npm run lint` локально и в CI; один зелёный e2e smoke.
+DoD: `npm run lint` локально и в CI; один зелёный e2e smoke. **Закрыто.**
 
 ### R6 · Добивка UX/геометрии до редизайна — BL-151, BL-161, BL-177
 
@@ -210,6 +210,6 @@ src/
 - [x] `PowerCanvas.vue` ≤ 500 (~230 после R2, BL-171)
 - [x] `InspectorPanel.vue` ≤ 250 (~212 после R3, BL-172)
 - [x] Нет прямых импортов vendor из `components/` (BL-173)
-- [ ] ESLint в CI, e2e smoke есть
-- [ ] `npm run typecheck && npm test` зелёные; golden без неожиданных диффов
-- [ ] Беклог: BL-169…174 в «Сделано»; дальше только продуктовые M3–M6
+- [x] ESLint в CI, e2e smoke есть (BL-174)
+- [x] `npm run typecheck && npm test` зелёные; golden без неожиданных диффов
+- [x] Беклог: BL-169…174 в «Сделано»; дальше только продуктовые M3–M6

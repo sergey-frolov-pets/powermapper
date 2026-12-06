@@ -7,8 +7,7 @@ import {
 import { levelState } from "@/core/layout/levels";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import type { Theme } from "@/core/theme";
-import { orthogonalRoute, polylineMidpoint, polylinePath } from "./route";
-import { borderPoint, geometryPath, linkGeometry, linkShape, type LinkShape } from "./link";
+import { geometryPath, linkGeometry, linkShape, type LinkShape } from "./link";
 import { inflate, type Rect as ObstacleRect } from "./ortho";
 import { textWidth } from "./text";
 import { measureCard, type CardMeasure, type CardView } from "./card";
@@ -543,7 +542,6 @@ export function separateTeamBlocks(
   const frames = computeTeamFrames(doc, cards, theme);
   if (frames.length < 2) return { cards, frames };
 
-  const parentOf = new Map<string, string | null>(doc.teams.map((t) => [t.id, t.parent ?? null]));
   const childrenOf = new Map<string, string[]>();
   for (const t of doc.teams) {
     const parent = t.parent ?? null;

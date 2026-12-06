@@ -16,24 +16,25 @@ PowerMap Studio: веб-приложение для редактируемых �
 npm ci                       # зависимости, Node 20+
 npm run dev                  # Vite dev-сервер
 npm run typecheck            # vue-tsc --noEmit, 0 ошибок — обязательное условие
+npm run lint                 # ESLint flat (vue + TS, без any / v-html)
 npm test                     # vitest run, все тесты зелёные
+npm run test:e2e             # Playwright smoke (нужен chromium)
 npm test -- src/core/layout  # один каталог
 npm run build                # vue-tsc -b && vite build
 ```
 
-Перед ответом «готово»: `npm run typecheck && npm test`. `npm run build` — если правил сборку,
-стили или публичные ассеты.
+Перед ответом «готово»: `npm run typecheck && npm test` (и `npm run lint`, если трогали
+правила/CI). `npm run build` — если правил сборку, стили или публичные ассеты.
 
 ## Структура
 
 - `src/core/` — чистая логика без DOM и Vue: `model/` (zod-схема, миграции), `layout/`
   (дерево, ранги, команды, `link.ts` / `ortho.ts` — трассы связей), `render/` (SVG, comms),
   `edit/` (ops, panel, gestures), `selection.ts`, `theme.ts`, `history.ts` (undo/redo).
-- `src/components/` — Vue 3 SFC: `canvas/` (слои холста), `shell/` (сайдбар/сцена/диалоги),
-  панели, модалки. `PowerCanvas` / `InspectorPanel` — ещё разбираются (`docs/refactor.md`).
+- `src/components/` — Vue 3 SFC: `canvas/`, `shell/`, `inspector/`, панели, модалки.
 - `src/composables/` — сессия документа, chrome, выделение, контекстные действия, пан/зум.
 - `src/vendor/code2graph/` — форк, **не править** (см. «Границы»).
-- `tests/fixtures/*.powermap`, `tests/golden/*.json` — фикстуры и эталоны раскладки.
+- `tests/`, `e2e/` — unit (vitest) и smoke (Playwright).
 - `scripts/`, `docs/previews/` — генерация SVG-превью.
 
 ## Правила кода

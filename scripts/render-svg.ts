@@ -1,5 +1,4 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout, type PlacedCard } from "@/core/layout/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
