@@ -53,19 +53,29 @@ function quoteLabel(text: string): string {
   return /[\s"]/.test(text) ? `"${text.replace(/"/g, '\\"')}"` : text;
 }
 
+function routeAttrs(r: Relation): string[] {
+  const tail: string[] = [];
+  // Ручные настройки трассы — только когда заданы (профиль BL-144).
+  if (r.line) tail.push(`line=${r.line}`);
+  if (r.via?.length) tail.push(`via=${r.via.map((p) => `${coord(p.x)},${coord(p.y)}`).join(";")}`);
+  if (r.fromSide) tail.push(`fromSide=${r.fromSide}`);
+  if (r.toSide) tail.push(`toSide=${r.toSide}`);
+  if (r.fromAlong !== undefined) tail.push(`fromAlong=${coord(r.fromAlong)}`);
+  if (r.toAlong !== undefined) tail.push(`toAlong=${coord(r.toAlong)}`);
+  return tail;
+}
+
 function relationLine(r: Relation): string {
   if (r.kind === "reports") {
     const arrow = r.style === "dash" || r.style === "dot" || r.style === "dashdot" ? "-.->" : "->";
-    return `${r.from} ${arrow} ${r.to}`;
+    const tail = routeAttrs(r);
+    return `${r.from} ${arrow} ${r.to}${tail.length ? " " + tail.join(" ") : ""}`;
   }
   const name = r.linkType ?? "supporter";
   const arrow = r.both ? `<-${name}->` : `-${name}->`;
   const tail: string[] = [];
   if (r.label) tail.push(`label=${quoteLabel(r.label)}`);
-  // Ручные настройки трассы пишем только когда заданы: чистый файл остаётся
-  // совместимым с движками, которые `line=`/`via=` ещё не знают (профиль BL-144).
-  if (r.line) tail.push(`line=${r.line}`);
-  if (r.via?.length) tail.push(`via=${r.via.map((p) => `${coord(p.x)},${coord(p.y)}`).join(";")}`);
+  tail.push(...routeAttrs(r));
   return `${r.from} ${arrow} ${r.to}${tail.length ? " " + tail.join(" ") : ""}`;
 }
 

@@ -44,7 +44,16 @@ const emit = defineEmits<{
   ];
   link: [from: string, to: string];
   inspect: [target: import("@/core/selection").Target];
-  route: [id: string, via: { x: number; y: number }[]];
+  route: [
+    id: string,
+    via: { x: number; y: number }[],
+    sides?: {
+      fromSide?: "top" | "bottom" | "left" | "right";
+      toSide?: "top" | "bottom" | "left" | "right";
+      fromAlong?: number;
+      toAlong?: number;
+    },
+  ];
   waypoint: [id: string, index: number];
   waypointRemove: [id: string, index: number];
   panelAction: [id: string];
