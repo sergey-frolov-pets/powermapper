@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import StripBuilder from "@/components/StripBuilder.vue";
 import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
@@ -36,7 +35,7 @@ const emit = defineEmits<{
   "update:theme": [name: ThemeName];
   "update:cardView": [view: CardView];
   toggleComms: [e: Event];
-  stripUpdate: [strip: PowerMapDoc["strip"]];
+  openStripBuilder: [];
   relayout: [keepPins: boolean];
   openDoc: [id: string];
   installPwa: [];
@@ -124,10 +123,15 @@ const emit = defineEmits<{
         <input type="checkbox" :checked="doc.comms" @change="emit('toggleComms', $event)" />
         <span>Таблица коммуникаций</span>
       </label>
-      <details class="fold">
-        <summary>Полоса свойств</summary>
-        <StripBuilder :doc="doc" @update="emit('stripUpdate', $event)" />
-      </details>
+      <button
+        type="button"
+        class="btn"
+        data-testid="open-strip-builder"
+        title="Состав чипов на карточках и легенда"
+        @click="emit('openStripBuilder')"
+      >
+        Полоса свойств…
+      </button>
     </section>
 
     <section v-if="docs.length" class="panel">

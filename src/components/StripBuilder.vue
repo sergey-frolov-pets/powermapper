@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Конструктор полосы свойств (BL-167).
+ * Модалка конструктора полосы свойств карточек (BL-181).
  *
  * Полоса живёт на документе: состав секций одинаков для всех карточек. Секция —
  * либо список цветных кодов с расшифровкой в легенде, либо число с цветовой
@@ -21,20 +21,52 @@ import {
   type StripSection,
 } from "@/core/model/strip";
 
-const props = defineProps<{ doc: PowerMapDoc }>();
-const emit = defineEmits<{ (e: "update", strip: Strip): void }>();
+const props = defineProps<{
+  open: boolean;
+  doc: PowerMapDoc;
+}>();
+const emit = defineEmits<{
+  (e: "update", strip: Strip): void;
+  (e: "close"): void;
+}>();
 
 const clone = (strip: Strip): Strip => JSON.parse(JSON.stringify(strip)) as Strip;
 const model = ref<Strip>(clone(props.doc.strip));
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+function syncFromDoc(): void {
+  model.value = clone(props.doc.strip);
+}
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) {
+      if (timer) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+      syncFromDoc();
+      return;
+    }
+    flush();
+  },
+);
+
 watch(
   () => JSON.stringify(props.doc.strip),
   (json) => {
     // Отмена/импорт снаружи: если пачка ещё не ушла, не затираем правку.
-    if (!timer) model.value = JSON.parse(json) as Strip;
+    if (props.open && !timer) model.value = JSON.parse(json) as Strip;
   },
 );
+
+function flush(): void {
+  if (!timer) return;
+  clearTimeout(timer);
+  timer = undefined;
+  emit("update", clone(model.value));
+}
 
 function commit(next: Strip = model.value): void {
   model.value = next;
@@ -43,6 +75,11 @@ function commit(next: Strip = model.value): void {
     timer = undefined;
     emit("update", clone(model.value));
   }, 250);
+}
+
+function close(): void {
+  flush();
+  emit("close");
 }
 
 const presetId = ref<string>(STRIP_PRESETS[0]!.id);
@@ -172,202 +209,303 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
 </script>
 
 <template>
-  <details class="strip-builder">
-    <summary>Полоса свойств</summary>
-
-    <label class="toggle">
-      <input
-        type="checkbox"
-        :checked="model.counterpart"
-        @change="commit({ ...model, counterpart: ($event.target as HTMLInputElement).checked })"
-      />
-      <span>Показывать полосу визави</span>
-    </label>
-
-    <div class="presets">
-      <select v-model="presetId" aria-label="Шаблон полосы">
-        <option v-for="p in STRIP_PRESETS" :key="p.id" :value="p.id">{{ p.label }}</option>
-      </select>
-      <button type="button" class="mini" title="Заменить состав полосы" @click="applyPreset">
-        Применить
-      </button>
-    </div>
-    <p class="hint">{{ presetHint }}</p>
-
-    <div class="presets">
-      <button type="button" class="mini" @click="pickFile">Импорт из документа…</button>
-      <input ref="fileInput" type="file" accept=".json,.powermap,.mmd,text/plain" hidden @change="onFile" />
-    </div>
-    <p v-if="importError" class="err">Импорт: {{ importError }}</p>
-
-    <p v-if="duplicateIds.size" class="err">
-      Повторяются id секций — <button type="button" class="link" @click="fixIds">исправить</button>
-    </p>
-
-    <article v-for="(section, index) in model.sections" :key="index" class="section">
-      <header class="section-head">
-        <strong>{{ section.label || section.field || "секция" }}</strong>
-        <span class="badge">{{ section.kind === "codes" ? "коды" : "число" }}</span>
-        <div class="spacer" />
-        <button type="button" class="mini" title="Выше" :disabled="index === 0" @click="moveSection(index, -1)">↑</button>
-        <button
-          type="button"
-          class="mini"
-          title="Ниже"
-          :disabled="index === model.sections.length - 1"
-          @click="moveSection(index, 1)"
-        >
-          ↓
-        </button>
-        <button type="button" class="mini danger" title="Удалить секцию" @click="removeSection(index)">×</button>
+  <div
+    v-if="open"
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="strip-builder-title"
+    @pointerdown.self="close"
+  >
+    <div class="dialog">
+      <header class="head">
+        <h2 id="strip-builder-title">Полоса свойств карточек</h2>
+        <button type="button" class="icon" aria-label="Закрыть" @click="close">×</button>
       </header>
 
-      <div class="grid2">
-        <label class="f">
-          <span>Подпись</span>
-          <input :value="section.label" @input="rename(section, { label: ($event.target as HTMLInputElement).value })" />
-        </label>
-        <label class="f">
-          <span>Поле карточки</span>
+      <div class="body">
+        <label class="toggle">
           <input
-            :value="section.field"
-            list="strip-fields"
-            @input="rename(section, { field: ($event.target as HTMLInputElement).value })"
+            type="checkbox"
+            :checked="model.counterpart"
+            @change="commit({ ...model, counterpart: ($event.target as HTMLInputElement).checked })"
           />
+          <span>Показывать полосу визави</span>
         </label>
-      </div>
 
-      <div class="grid2">
-        <label class="f">
-          <span>Вид</span>
-          <select :value="section.kind" @change="changeKind(section, ($event.target as HTMLSelectElement).value as StripSection['kind'])">
-            <option value="codes">коды</option>
-            <option value="number">число</option>
+        <div class="presets">
+          <select v-model="presetId" aria-label="Шаблон полосы">
+            <option v-for="p in STRIP_PRESETS" :key="p.id" :value="p.id">{{ p.label }}</option>
           </select>
-        </label>
-        <label class="f">
-          <span>id</span>
-          <input :value="section.id" @input="rename(section, { id: ($event.target as HTMLInputElement).value })" />
-        </label>
+          <button type="button" class="mini" title="Заменить состав полосы" @click="applyPreset">
+            Применить
+          </button>
+        </div>
+        <p class="hint">{{ presetHint }}</p>
+
+        <div class="presets">
+          <button type="button" class="mini" @click="pickFile">Импорт из документа…</button>
+          <input
+            ref="fileInput"
+            type="file"
+            accept=".json,.powermap,.mmd,text/plain"
+            hidden
+            @change="onFile"
+          />
+        </div>
+        <p v-if="importError" class="err">Импорт: {{ importError }}</p>
+
+        <p v-if="duplicateIds.size" class="err">
+          Повторяются id секций —
+          <button type="button" class="link" @click="fixIds">исправить</button>
+        </p>
+
+        <article v-for="(section, index) in model.sections" :key="index" class="section">
+          <header class="section-head">
+            <strong>{{ section.label || section.field || "секция" }}</strong>
+            <span class="badge">{{ section.kind === "codes" ? "коды" : "число" }}</span>
+            <div class="spacer" />
+            <button type="button" class="mini" title="Выше" :disabled="index === 0" @click="moveSection(index, -1)">↑</button>
+            <button
+              type="button"
+              class="mini"
+              title="Ниже"
+              :disabled="index === model.sections.length - 1"
+              @click="moveSection(index, 1)"
+            >
+              ↓
+            </button>
+            <button type="button" class="mini danger" title="Удалить секцию" @click="removeSection(index)">×</button>
+          </header>
+
+          <div class="grid2">
+            <label class="f">
+              <span>Подпись</span>
+              <input
+                :value="section.label"
+                @input="rename(section, { label: ($event.target as HTMLInputElement).value })"
+              />
+            </label>
+            <label class="f">
+              <span>Поле карточки</span>
+              <input
+                :value="section.field"
+                list="strip-fields"
+                @input="rename(section, { field: ($event.target as HTMLInputElement).value })"
+              />
+            </label>
+          </div>
+
+          <div class="grid2">
+            <label class="f">
+              <span>Вид</span>
+              <select
+                :value="section.kind"
+                @change="changeKind(section, ($event.target as HTMLSelectElement).value as StripSection['kind'])"
+              >
+                <option value="codes">коды</option>
+                <option value="number">число</option>
+              </select>
+            </label>
+            <label class="f">
+              <span>id</span>
+              <input
+                :value="section.id"
+                @input="rename(section, { id: ($event.target as HTMLInputElement).value })"
+              />
+            </label>
+          </div>
+
+          <template v-if="section.kind === 'codes'">
+            <div class="rows">
+              <div v-for="(code, ci) in section.codes" :key="ci" class="row-code">
+                <input
+                  class="code"
+                  :value="code.code"
+                  placeholder="код"
+                  @input="rename(section, { codes: section.codes.map((c, i) => (i === ci ? { ...c, code: ($event.target as HTMLInputElement).value } : c)) })"
+                />
+                <input
+                  :value="code.label"
+                  placeholder="расшифровка"
+                  @input="rename(section, { codes: section.codes.map((c, i) => (i === ci ? { ...c, label: ($event.target as HTMLInputElement).value } : c)) })"
+                />
+                <input
+                  type="color"
+                  :value="code.color"
+                  @input="rename(section, { codes: section.codes.map((c, i) => (i === ci ? { ...c, color: ($event.target as HTMLInputElement).value } : c)) })"
+                />
+                <button type="button" class="mini danger" title="Удалить код" @click="removeCode(section, ci)">×</button>
+              </div>
+            </div>
+            <button type="button" class="mini" @click="addCode(section)">+ код</button>
+          </template>
+
+          <template v-else>
+            <div class="grid3">
+              <label class="f">
+                <span>min</span>
+                <input
+                  type="number"
+                  :value="section.min"
+                  @input="rename(section, { min: Number(($event.target as HTMLInputElement).value) })"
+                />
+              </label>
+              <label class="f">
+                <span>max</span>
+                <input
+                  type="number"
+                  :value="section.max"
+                  @input="rename(section, { max: Number(($event.target as HTMLInputElement).value) })"
+                />
+              </label>
+              <label class="f">
+                <span>знаков</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="3"
+                  :value="section.digits ?? ''"
+                  placeholder="авто"
+                  @input="
+                    rename(section, {
+                      digits: ($event.target as HTMLInputElement).value === ''
+                        ? undefined
+                        : Number(($event.target as HTMLInputElement).value),
+                    })
+                  "
+                />
+              </label>
+            </div>
+
+            <div class="rows">
+              <div v-for="(stop, si) in section.stops" :key="si" class="row-stop">
+                <input
+                  type="number"
+                  :value="stop.at"
+                  @input="rename(section, { stops: section.stops.map((s, i) => (i === si ? { ...s, at: Number(($event.target as HTMLInputElement).value) } : s)) })"
+                />
+                <input
+                  type="color"
+                  :value="stop.color"
+                  @input="rename(section, { stops: section.stops.map((s, i) => (i === si ? { ...s, color: ($event.target as HTMLInputElement).value } : s)) })"
+                />
+                <button type="button" class="mini danger" title="Удалить стоп" @click="removeStop(section, si)">×</button>
+              </div>
+            </div>
+            <button type="button" class="mini" @click="addStop(section)">+ стоп</button>
+          </template>
+        </article>
+
+        <div class="presets">
+          <button type="button" class="mini" @click="addSection('codes')">+ секция кодов</button>
+          <button type="button" class="mini" @click="addSection('number')">+ числовая</button>
+        </div>
+        <p v-if="!valid" class="err">Полоса не сохранится: проверь поля секций.</p>
+
+        <datalist id="strip-fields">
+          <option value="role">роль</option>
+          <option value="influence">влияние</option>
+          <option value="action">действие</option>
+          <option value="attitude">отношение</option>
+          <option value="team">команда</option>
+          <option value="gender">пол</option>
+        </datalist>
       </div>
 
-      <template v-if="section.kind === 'codes'">
-        <div class="rows">
-          <div v-for="(code, ci) in section.codes" :key="ci" class="row-code">
-            <input
-              class="code"
-              :value="code.code"
-              placeholder="код"
-              @input="rename(section, { codes: section.codes.map((c, i) => (i === ci ? { ...c, code: ($event.target as HTMLInputElement).value } : c)) })"
-            />
-            <input
-              :value="code.label"
-              placeholder="расшифровка"
-              @input="rename(section, { codes: section.codes.map((c, i) => (i === ci ? { ...c, label: ($event.target as HTMLInputElement).value } : c)) })"
-            />
-            <input
-              type="color"
-              :value="code.color"
-              @input="rename(section, { codes: section.codes.map((c, i) => (i === ci ? { ...c, color: ($event.target as HTMLInputElement).value } : c)) })"
-            />
-            <button type="button" class="mini danger" title="Удалить код" @click="removeCode(section, ci)">×</button>
-          </div>
-        </div>
-        <button type="button" class="mini" @click="addCode(section)">+ код</button>
-      </template>
-
-      <template v-else>
-        <div class="grid3">
-          <label class="f">
-            <span>min</span>
-            <input
-              type="number"
-              :value="section.min"
-              @input="rename(section, { min: Number(($event.target as HTMLInputElement).value) })"
-            />
-          </label>
-          <label class="f">
-            <span>max</span>
-            <input
-              type="number"
-              :value="section.max"
-              @input="rename(section, { max: Number(($event.target as HTMLInputElement).value) })"
-            />
-          </label>
-          <label class="f">
-            <span>знаков</span>
-            <input
-              type="number"
-              min="0"
-              max="3"
-              :value="section.digits ?? ''"
-              placeholder="авто"
-              @input="
-                rename(section, {
-                  digits: ($event.target as HTMLInputElement).value === ''
-                    ? undefined
-                    : Number(($event.target as HTMLInputElement).value),
-                })
-              "
-            />
-          </label>
-        </div>
-
-        <div class="rows">
-          <div v-for="(stop, si) in section.stops" :key="si" class="row-stop">
-            <input
-              type="number"
-              :value="stop.at"
-              @input="rename(section, { stops: section.stops.map((s, i) => (i === si ? { ...s, at: Number(($event.target as HTMLInputElement).value) } : s)) })"
-            />
-            <input
-              type="color"
-              :value="stop.color"
-              @input="rename(section, { stops: section.stops.map((s, i) => (i === si ? { ...s, color: ($event.target as HTMLInputElement).value } : s)) })"
-            />
-            <button type="button" class="mini danger" title="Удалить стоп" @click="removeStop(section, si)">×</button>
-          </div>
-        </div>
-        <button type="button" class="mini" @click="addStop(section)">+ стоп</button>
-      </template>
-    </article>
-
-    <div class="presets">
-      <button type="button" class="mini" @click="addSection('codes')">+ секция кодов</button>
-      <button type="button" class="mini" @click="addSection('number')">+ числовая</button>
+      <footer class="foot">
+        <button type="button" class="primary" data-testid="strip-builder-done" @click="close">Готово</button>
+      </footer>
     </div>
-    <p v-if="!valid" class="err">Полоса не сохранится: проверь поля секций.</p>
-
-    <datalist id="strip-fields">
-      <option value="role">роль</option>
-      <option value="influence">влияние</option>
-      <option value="action">действие</option>
-      <option value="attitude">отношение</option>
-      <option value="team">команда</option>
-      <option value="gender">пол</option>
-    </datalist>
-  </details>
+  </div>
 </template>
 
 <style scoped>
-.strip-builder {
-  border-top: 1px solid var(--pm-card-stroke, #d0d7de);
-  margin-top: 10px;
-  padding-top: 8px;
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ui-s4);
+  background: rgba(13, 17, 23, 0.5);
 }
-summary {
-  cursor: pointer;
+.dialog {
+  width: min(560px, 96vw);
+  max-height: min(88vh, 860px);
+  display: flex;
+  flex-direction: column;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-family: var(--ui-font);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-lg);
+  box-shadow: var(--ui-shadow-2);
+  overflow: hidden;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-s2);
+  padding: var(--ui-s3) var(--ui-s4);
+  border-bottom: 1px solid var(--ui-border);
+}
+.head h2 {
+  margin: 0;
+  flex: 1;
+  font-size: var(--ui-text-lg);
   font-weight: 600;
-  font-size: 12px;
-  color: var(--pm-ink-muted, #57606a);
-  margin-bottom: 8px;
+}
+.icon {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--ui-r-sm);
+  background: transparent;
+  color: var(--ui-ink-2);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.icon:hover {
+  background: var(--ui-surface-2);
+  color: var(--ui-ink);
+}
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--ui-s3) var(--ui-s4);
+}
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ui-s2);
+  padding: var(--ui-s3) var(--ui-s4);
+  border-top: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+}
+.foot .primary {
+  height: var(--ui-control);
+  padding: 0 var(--ui-s4);
+  border: 1px solid var(--ui-accent);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  font: 500 var(--ui-text-sm) var(--ui-font);
+  cursor: pointer;
+}
+.foot .primary:hover {
+  background: var(--ui-accent-hover);
+  border-color: var(--ui-accent-hover);
 }
 .toggle {
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 12px;
-  margin-bottom: 8px;
+  font-size: var(--ui-text-sm);
+  margin-bottom: var(--ui-s3);
 }
 .presets {
   display: flex;
@@ -378,41 +516,62 @@ summary {
 .presets select {
   flex: 1;
   min-width: 0;
+  height: var(--ui-control-sm);
+  padding: 0 8px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: inherit;
 }
 .mini {
-  font-size: 11px;
-  padding: 2px 6px;
+  height: var(--ui-control-sm);
+  font-size: var(--ui-text-xs);
+  padding: 0 8px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  cursor: pointer;
+}
+.mini:hover:not(:disabled) {
+  background: var(--ui-surface-2);
+}
+.mini:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .mini.danger {
-  color: #cf222e;
+  color: var(--ui-danger);
 }
 .hint {
-  font-size: 11px;
-  color: var(--pm-ink-muted, #57606a);
-  margin: 0 0 6px;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-ink-2);
+  margin: 0 0 var(--ui-s2);
 }
 .err {
-  font-size: 11px;
-  color: #cf222e;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-danger);
   margin: 4px 0;
 }
 .section {
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 6px;
-  padding: 6px;
-  margin-bottom: 6px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface-2);
+  padding: var(--ui-s2);
+  margin-bottom: var(--ui-s2);
 }
 .section-head {
   display: flex;
   gap: 6px;
   align-items: center;
   margin-bottom: 6px;
-  font-size: 11px;
+  font-size: var(--ui-text-xs);
 }
 .badge {
   font-size: 10px;
-  color: var(--pm-ink-muted, #57606a);
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  color: var(--ui-ink-2);
+  border: 1px solid var(--ui-border);
   border-radius: 8px;
   padding: 0 5px;
 }
@@ -434,13 +593,19 @@ summary {
   flex-direction: column;
   gap: 2px;
   font-size: 10px;
-  color: var(--pm-ink-muted, #57606a);
+  color: var(--ui-ink-2);
   margin-bottom: 4px;
 }
 .f input,
 .f select {
   min-width: 0;
-  font-size: 12px;
+  height: var(--ui-control-sm);
+  padding: 0 7px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: var(--ui-text-sm);
 }
 .rows {
   display: flex;
@@ -455,28 +620,71 @@ summary {
   align-items: center;
 }
 .row-code {
-  grid-template-columns: 44px 1fr 32px 22px;
+  grid-template-columns: 44px 1fr 32px 26px;
 }
 .row-stop {
-  grid-template-columns: 1fr 32px 22px;
+  grid-template-columns: 1fr 32px 26px;
 }
 .row-code .code {
   text-align: center;
+}
+.row-code input,
+.row-stop input[type="number"] {
+  height: var(--ui-control-sm);
+  padding: 0 6px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: var(--ui-text-sm);
+  min-width: 0;
 }
 input[type="color"] {
   width: 28px;
   height: 22px;
   padding: 0;
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border: 1px solid var(--ui-border);
   background: none;
 }
 .link {
   border: 0;
   background: none;
-  color: #0969da;
+  color: var(--ui-accent);
   cursor: pointer;
   padding: 0;
-  font-size: 11px;
+  font-size: var(--ui-text-xs);
   text-decoration: underline;
+}
+
+@media (max-width: 600px) {
+  .modal {
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0;
+  }
+  .dialog {
+    width: auto;
+    max-height: none;
+    height: 100dvh;
+    border: none;
+    border-radius: 0;
+  }
+  .head {
+    padding-top: calc(var(--ui-s3) + env(safe-area-inset-top));
+  }
+  .foot {
+    position: sticky;
+    bottom: 0;
+    padding-bottom: calc(var(--ui-s3) + env(safe-area-inset-bottom));
+  }
+  .foot .primary {
+    flex: 1;
+    height: 48px;
+    font-size: var(--ui-text-md);
+  }
+  .grid2,
+  .grid3 {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

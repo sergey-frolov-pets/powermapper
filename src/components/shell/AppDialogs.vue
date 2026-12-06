@@ -3,6 +3,7 @@ import ContextMenu from "@/components/ContextMenu.vue";
 import TeamDialog from "@/components/TeamDialog.vue";
 import GroupImportDialog from "@/components/GroupImportDialog.vue";
 import ImportDialog from "@/components/ImportDialog.vue";
+import StripBuilder from "@/components/StripBuilder.vue";
 import type { MenuItem } from "@/components/context-menu";
 import type { ImportGroupOption } from "@/core/edit/panel";
 import type { PowerMapDoc } from "@/core/model/doc";
@@ -19,6 +20,7 @@ defineProps<{
   importText: string;
   issues: ExtParseError[];
   sourceText: string;
+  stripBuilderOpen: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -35,6 +37,8 @@ const emit = defineEmits<{
   closeImport: [];
   submitImport: [];
   setGroupFile: [el: HTMLInputElement | null];
+  stripUpdate: [strip: PowerMapDoc["strip"]];
+  closeStripBuilder: [];
 }>();
 </script>
 
@@ -92,6 +96,14 @@ const emit = defineEmits<{
     @update:text="emit('update:importText', $event)"
     @close="emit('closeImport')"
     @submit="emit('submitImport')"
+  />
+
+  <StripBuilder
+    v-if="doc"
+    :open="stripBuilderOpen"
+    :doc="doc"
+    @update="emit('stripUpdate', $event)"
+    @close="emit('closeStripBuilder')"
   />
 
   <details v-if="doc" class="source">
