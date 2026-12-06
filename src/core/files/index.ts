@@ -24,3 +24,14 @@ export { buildZip, parseZip } from "@/core/files/zip";
 export type { ZipEntry } from "@/core/files/zip";
 
 export { packLibraryZip, unpackLibraryZip, LIBRARY_ZIP_FORMAT, LIBRARY_ZIP_VERSION } from "@/core/files/library-zip";
+
+export {
+  fingerprintDoc,
+  fingerprintWithoutPositions,
+} from "@/core/files/mmd-contract";
+export type {
+  DocFingerprint,
+  PersonPrint,
+  RelationPrint,
+  TeamPrint,
+} from "@/core/files/mmd-contract";
