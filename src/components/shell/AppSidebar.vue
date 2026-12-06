@@ -56,14 +56,14 @@ const emit = defineEmits<{
 
     <section class="panel">
       <h2 class="panel-title">Карта</h2>
-      <div class="actions">
+      <div class="actions" role="group" aria-label="Файл">
         <button type="button" class="btn btn-primary" data-testid="open-sample" @click="emit('startSample')">Пример</button>
         <button type="button" class="btn" @click="emit('toggleImport')">Импорт</button>
         <button type="button" class="btn" :disabled="!doc" @click="emit('downloadSvg')">SVG</button>
       </div>
-      <div v-if="doc" class="actions">
-        <button type="button" class="btn btn-block" :disabled="!canUndo" :title="undoTitle" @click="emit('undo')">↶ Отменить</button>
-        <button type="button" class="btn btn-block" :disabled="!canRedo" :title="redoTitle" @click="emit('redo')">↷ Повторить</button>
+      <div v-if="doc" class="actions-history" role="group" aria-label="История">
+        <button type="button" class="btn btn-quiet" :disabled="!canUndo" :title="undoTitle" @click="emit('undo')">↶ Отменить</button>
+        <button type="button" class="btn btn-quiet" :disabled="!canRedo" :title="redoTitle" @click="emit('redo')">↷ Повторить</button>
       </div>
       <p v-if="doc" class="hint">{{ saveState === "saved" ? "Сохранено" : saveState === "saving" ? "Сохраняю…" : "Автосохранение включено" }}</p>
     </section>
@@ -106,7 +106,7 @@ const emit = defineEmits<{
 
     <section v-if="doc" class="panel">
       <h2 class="panel-title">Раскладка</h2>
-      <button type="button" class="btn btn-block" title="L" @click="emit('relayout', true)">Авто-раскладка</button>
+      <button type="button" class="btn" title="L" @click="emit('relayout', true)">Авто-раскладка</button>
       <p v-if="pinnedNow" class="hint">закреплено: {{ pinnedNow }} — останутся на месте</p>
       <button type="button" class="link" @click="emit('relayout', false)">Разложить всё заново</button>
     </section>

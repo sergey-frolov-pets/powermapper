@@ -103,7 +103,13 @@ svg.grab {
 .tools button.lock {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
+}
+.tools button.lock svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
 }
 /* Включённый замок видно сразу: цвет выделения и лёгкая заливка. */
 .tools button.lock.on {
@@ -185,6 +191,13 @@ button {
   /* На телефоне замок — только значок: места на панели мало. */
   .lock-text {
     display: none;
+  }
+  .tools button.lock {
+    padding: 0;
+  }
+  .tools button.lock svg {
+    width: 20px;
+    height: 20px;
   }
   /* Подсказка под палец: короткая и переносимая, внизу над тулбаром. */
   .hint-mouse {
