@@ -104,12 +104,14 @@ svg.grab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
 }
+/* Значок побольше текста: иначе теряется рядом с подписью и в квадрате 48×44 (BL-180/177). */
+.tools button.lock .lock-icon,
 .tools button.lock svg {
   width: 16px;
   height: 16px;
-  flex: none;
+  flex-shrink: 0;
 }
 /* Включённый замок видно сразу: цвет выделения и лёгкая заливка. */
 .tools button.lock.on {
@@ -192,9 +194,12 @@ button {
   .lock-text {
     display: none;
   }
+  /* Без подписи иконка центрируется в квадрате; чуть крупнее, чтобы читалась. */
   .tools button.lock {
     padding: 0;
+    gap: 0;
   }
+  .tools button.lock .lock-icon,
   .tools button.lock svg {
     width: 20px;
     height: 20px;
