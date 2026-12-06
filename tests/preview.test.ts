@@ -62,7 +62,8 @@ describe("previewLink", () => {
       mid: { x: 0, y: 0 },
       color: "#000",
       dashed: false,
-      both: false,
+      fromArrow: "none",
+      toArrow: "arrow",
       points: [],
     }) as LinkPath;
 

@@ -1,4 +1,5 @@
 import type { PowerMapDoc, Person, Relation } from "@/core/model/doc";
+import { relationBothWays } from "@/core/model/arrows";
 import { sanitizePhotoHref } from "@/vendor/code2graph/engines/avatar";
 import { stripIsDefault } from "@/core/model/strip";
 
@@ -72,7 +73,7 @@ function relationLine(r: Relation): string {
     return `${r.from} ${arrow} ${r.to}${tail.length ? " " + tail.join(" ") : ""}`;
   }
   const name = r.linkType ?? "supporter";
-  const arrow = r.both ? `<-${name}->` : `-${name}->`;
+  const arrow = relationBothWays(r) ? `<-${name}->` : `-${name}->`;
   const tail: string[] = [];
   if (r.label) tail.push(`label=${quoteLabel(r.label)}`);
   tail.push(...routeAttrs(r));

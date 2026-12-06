@@ -39,7 +39,12 @@ export const relationSchema = z
     linkType: z.string().optional(),
     label: z.string().optional(),
     width: z.number().positive().optional(),
+    /** Устарело: двусторонняя стрелка. Читается как fromArrow/toArrow = arrow. */
     both: z.boolean().optional(),
+    /** Наконечник в начале (from). Пусто — нет (или оба arrow при both). */
+    fromArrow: z.enum(["none", "arrow"]).optional(),
+    /** Наконечник в конце (to). Пусто — стрелка (или оба arrow при both). */
+    toArrow: z.enum(["none", "arrow"]).optional(),
     /** Стиль линии: прямая, ортогональная ломаная или кривая. Пусто — по типу связи. */
     line: z.enum(["straight", "elbow", "curve"]).optional(),
     /** Ручные изгибы связи: мировые координаты опорных точек. Пусто — авто-роутинг. */

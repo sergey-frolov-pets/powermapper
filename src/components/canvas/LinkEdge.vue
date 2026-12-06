@@ -32,8 +32,8 @@ defineEmits<{
       :stroke="link.color"
       :stroke-dasharray="link.dashed ? '6 4' : undefined"
       fill="none"
-      marker-end="url(#pm-arrow)"
-      :marker-start="link.both ? 'url(#pm-arrow)' : undefined"
+      :marker-end="link.toArrow === 'arrow' ? 'url(#pm-arrow)' : undefined"
+      :marker-start="link.fromArrow === 'arrow' ? 'url(#pm-arrow)' : undefined"
     />
     <g
       v-if="showLabel && link.relation.label"
