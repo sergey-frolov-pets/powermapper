@@ -1,28 +1,31 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, provide, ref, watch } from "vue";
 import AppSidebar from "@/components/shell/AppSidebar.vue";
 import AppStage from "@/components/shell/AppStage.vue";
 import AppDialogs from "@/components/shell/AppDialogs.vue";
+import { presentationSessionKey } from "@/components/preview/presentation-session";
 import { useDocumentSession } from "@/composables/useDocumentSession";
 import { useEditorChrome } from "@/composables/useEditorChrome";
 import { useEditorSelection } from "@/composables/useEditorSelection";
 import { useContextActions } from "@/composables/useContextActions";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { usePhotoImport } from "@/composables/usePhotoImport";
-import { usePresentationMode } from "@/composables/usePresentationMode";
+import { usePresentationSession } from "@/composables/usePresentationSession";
 import { usePresentationExport } from "@/composables/usePresentationExport";
 import { useFileIo } from "@/composables/useFileIo";
 import { useLibraryBackup } from "@/composables/useLibraryBackup";
+import { useLibraryTree } from "@/composables/useLibraryTree";
 import { useMapExport } from "@/composables/useMapExport";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout } from "@/core/layout";
 import { updatePerson } from "@/core/edit/ops";
 import { processPhoto } from "@/core/photo/process";
-import { putAsset } from "@/data/idb/store";
+import { loadDoc, putAsset } from "@/data/idb/store";
 import { ShortcutRegistry } from "@/core/shortcuts";
 import { emptySelection } from "@/core/selection";
 import { registerNudgeShortcuts } from "@/composables/useCanvasNudge";
+import { docHasPresentationTracks } from "@/core/library/presentation-flag";
 import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
 import type { PowerMapDoc } from "@/core/model/doc";
@@ -74,14 +77,29 @@ const {
   photosOpen, photoMatchOpen, photoIndex, photoError,
   openPhotos, onPhotosIndexed, backPhotoMatch, onPhotoMatchApply, newAssetId,
 } = photos;
-const present = usePresentationMode({
-  doc, layout, applyDoc, say,
-  getTarget: () => stageRef.value,
-});
 const presentExport = usePresentationExport({
   doc, layout, themeTokens, cardView, say,
   viewSize: () => stageRef.value?.viewSize() ?? { w: 0, h: 0 },
 });
+const present = usePresentationSession({
+  doc,
+  layout,
+  applyDoc,
+  say,
+  getTarget: () => stageRef.value,
+  canEdit: computed(() => Boolean(doc.value)),
+  canUndo,
+  canRedo,
+  undo: () => {
+    if (!stageRef.value?.isDragging()) session.undo();
+  },
+  redo: () => {
+    if (!stageRef.value?.isDragging()) session.redo();
+  },
+  exportGif: () => presentExport.exportGif(),
+  exportHtml: () => presentExport.exportHtml(),
+});
+provide(presentationSessionKey, present);
 const files = useFileIo({ doc, replaceDoc, clearSelection, say });
 const {
   mmdDialogOpen, mmdProfile, openMmdDialog, saveMmd, savePowermapJson, openPowermapJson,
@@ -90,8 +108,35 @@ const library = useLibraryBackup({ doc, replaceDoc, clearSelection, refreshDocs:
 const {
   snapshots, backupLibraryZip, restoreLibraryZip, createSnapshot, restoreSnapshot,
 } = library;
+const libraryTreeApi = useLibraryTree(docs, {
+  refreshDocs: session.refreshDocs,
+  say,
+  applyDoc,
+});
+const {
+  folders: libraryFolders,
+  tree: libraryTree,
+  rootMaps: libraryRootMaps,
+  addFolder,
+  renameFolderItem,
+  removeFolder,
+  moveFolderItem,
+  moveMap,
+  renameMap,
+  refresh: refreshLibrary,
+} = libraryTreeApi;
 const mapExport = useMapExport({ doc, layout, themeTokens, cardView, say });
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
+const hasPresentationTracks = computed(() =>
+  doc.value ? docHasPresentationTracks(doc.value) : false,
+);
+
+async function onRenameDoc(docId: string, title: string): Promise<void> {
+  const current = doc.value?.meta.id === docId ? doc.value : (await loadDoc(docId))?.doc;
+  if (!current) return;
+  await renameMap(current, title);
+  if (doc.value?.meta.id === docId) drawerOpen.value = false;
+}
 
 watch(doc, async (next) => {
   if (!next) return;
@@ -206,7 +251,7 @@ shortcuts.register({ id: "paste", label: "Вставить карточки", co
 registerNudgeShortcuts(shortcuts, {
   selection,
   layout,
-  presentOpen: present.open,
+  presentOpen: computed(() => present.open.value || present.panelOpen.value),
   isLocked: () => Boolean(stageRef.value?.isLocked?.()),
   onMoveMany,
 });
@@ -233,7 +278,7 @@ shortcuts.register({
     if (excelOpen.value) { excelOpen.value = false; return; }
     if (photoMatchOpen.value) { photoMatchOpen.value = false; return; }
     if (photosOpen.value) { photosOpen.value = false; return; }
-    if (present.open.value) { present.stop(); return; }
+    if (present.open.value || present.panelOpen.value) { present.stop(); return; }
     if (mmdDialogOpen.value) { mmdDialogOpen.value = false; return; }
     if (pendingDelete.value) { pendingDelete.value = null; return; }
     setSelection(emptySelection());
@@ -275,17 +320,23 @@ function setGroupFile(el: HTMLInputElement | null): void {
     <div v-if="drawerOpen" class="scrim" @click="drawerOpen = false" />
 
     <AppSidebar
-      :doc="doc" :docs="docs" :snapshots="snapshots" :theme="theme" :card-view="cardView" :save-state="saveState"
-      :can-undo="canUndo" :can-redo="canRedo" :undo-label="undoLabel" :redo-label="redoLabel"
-      :undo-title="undoTitle" :redo-title="redoTitle" :pinned-now="pinnedNow" :shortcuts="shortcuts.list()"
+      :doc="doc" :docs="docs" :library-tree="libraryTree" :library-root-maps="libraryRootMaps"
+      :library-folders="libraryFolders" :snapshots="snapshots" :theme="theme" :card-view="cardView"
+      :save-state="saveState" :can-undo="canUndo" :can-redo="canRedo" :undo-label="undoLabel" :redo-label="redoLabel"
+      :undo-title="undoTitle" :redo-title="redoTitle" :pinned-now="pinnedNow"
+      :present-open="present.open.value || present.panelOpen.value" :has-presentation-tracks="hasPresentationTracks"
+      :shortcuts="shortcuts.list()"
       :app-version="appVersion" :app-version-title="appVersionTitle"
       :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
-      @download-svg="downloadSvg" @download-png="downloadPng" @present="present.start(); drawerOpen = false"
+      @download-svg="downloadSvg" @download-png="downloadPng"
+      @present="present.start(); drawerOpen = false" @present-stop="present.stop()"
+      @present-export-gif="presentExport.exportGif()" @present-export-html="presentExport.exportHtml()"
+      @present-rebuild="present.regenerate()"
       @save-mmd="openMmdDialog(); drawerOpen = false" @save-json="savePowermapJson(); drawerOpen = false"
       @open-json="openPowermapJson(); drawerOpen = false"
-      @backup-zip="backupLibraryZip()" @restore-zip="restoreLibraryZip()"
+      @backup-zip="backupLibraryZip()" @restore-zip="restoreLibraryZip().then(() => refreshLibrary())"
       @snapshot="createSnapshot()" @restore-snapshot="restoreSnapshot"
       @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event"
@@ -293,6 +344,8 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
       @relayout="relayoutAll" @open-doc="openSavedDoc"
+      @add-folder="addFolder" @rename-folder="renameFolderItem" @delete-folder="removeFolder"
+      @move-folder="moveFolderItem" @move-doc="moveMap" @rename-doc="onRenameDoc"
       @install-pwa="installPwa" @dismiss-ios-tip="dismissIosTip"
     />
 
@@ -302,7 +355,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :inspect-target="inspectTarget" :panel-open="panelOpen" :inspector-people="inspectorPeople"
       :inspector-relation="inspectorRelation" :inspector-at="inspectorAt" :inspector-waypoint="inspectorWaypoint"
       :photo-error="photoError" :pending-delete="pendingDelete"
-      :present-open="present.open.value" :present-playing="present.playback.playing.value" :present-index="present.playback.viewpointIndex.value" :present-total="present.track.value?.viewpoints.length ?? 0" :present-note="present.currentNote.value" :present-track="present.track.value"
+      :present-open="present.open.value || present.panelOpen.value"
       @panel-action="onPanelAction" @spot-menu="onSpotMenu" @move="onMove" @move-many="onMoveMany"
       @expand-team="expandTeam" @pick="onCanvasPick" @inspect="onCanvasInspect" @marquee="onMarquee"
       @context="onContext" @link="(from, to) => addLink(from, to, 'influence')" @route="onRoute"
@@ -316,15 +369,6 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @delete-relations="deleteRelationsOnly" @ask-delete="askDelete" @duplicate="duplicateSelection"
       @unpin="unpin" @add-relation="addLink" @photo-upload="uploadPhoto" @photo-reset="resetPhoto"
       @close-inspector="closeInspector"
-      @present-play="present.playback.togglePlay()" @present-stop="present.stop()"
-      @present-prev="present.playback.step(-1)" @present-next="present.playback.step(1)"
-      @present-regenerate="present.regenerate()"
-      @present-export-gif="presentExport.exportGif()" @present-export-html="presentExport.exportHtml()"
-      @present-select="present.playback.goToViewpoint($event)"
-      @present-dwell="present.setDwell" @present-transition="present.setTransitionSeconds"
-      @present-path="present.setPath" @present-note-edit="present.setNote"
-      @present-capture="present.capture()" @present-update-frame="present.updateFrameFromView()"
-      @present-remove="present.removeCurrent()" @present-move="present.moveCurrent"
     />
 
     <AppDialogs

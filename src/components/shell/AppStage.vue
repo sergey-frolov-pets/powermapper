@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
-import PresentationBar from "@/components/PresentationBar.vue";
-import PresentationEditor from "@/components/PresentationEditor.vue";
+import PresentationPanel from "@/components/preview/PresentationPanel.vue";
 import InspectorPanel from "@/components/InspectorPanel.vue";
 import { usePresentationFullscreen } from "@/composables/usePresentationFullscreen";
 import type { PanelSpec } from "@/core/edit/panel";
 import type { CardView } from "@/core/layout";
 import type { LayoutResult } from "@/core/layout";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
-import type { PresentationPathKind, PresentationTrack } from "@/core/present";
 import { announceSelection } from "@/core/a11y/announce";
 import {
   describeSelection,
@@ -36,11 +34,6 @@ const props = defineProps<{
   photoError: string | null;
   pendingDelete: { cards: string[]; edges: string[] } | null;
   presentOpen?: boolean;
-  presentPlaying?: boolean;
-  presentIndex?: number;
-  presentTotal?: number;
-  presentNote?: string;
-  presentTrack?: PresentationTrack | null;
 }>();
 
 const emit = defineEmits<{
@@ -77,22 +70,6 @@ const emit = defineEmits<{
   photoUpload: [file: File];
   photoReset: [];
   closeInspector: [];
-  presentPlay: [];
-  presentStop: [];
-  presentPrev: [];
-  presentNext: [];
-  presentRegenerate: [];
-  presentExportGif: [];
-  presentExportHtml: [];
-  presentSelect: [index: number];
-  presentDwell: [viewpointId: string, seconds: number];
-  presentTransition: [transitionId: string, seconds: number];
-  presentPath: [transitionId: string, kind: PresentationPathKind];
-  presentNoteEdit: [viewpointId: string, text: string];
-  presentCapture: [];
-  presentUpdateFrame: [];
-  presentRemove: [];
-  presentMove: [direction: -1 | 1];
 }>();
 
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
@@ -154,22 +131,6 @@ defineExpose({
       />
       <p class="visually-hidden" role="status" aria-live="polite">{{ selectionAnnounce }}</p>
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
-      <PresentationBar
-        v-if="presentOpen"
-        :playing="Boolean(presentPlaying)"
-        :index="presentIndex ?? 0"
-        :total="presentTotal ?? 0"
-        :note="presentNote"
-        :fullscreen="fullscreen.active.value"
-        @play="emit('presentPlay')"
-        @stop="emit('presentStop')"
-        @prev="emit('presentPrev')"
-        @next="emit('presentNext')"
-        @regenerate="emit('presentRegenerate')"
-        @fullscreen="fullscreen.toggle()"
-        @export-gif="emit('presentExportGif')"
-        @export-html="emit('presentExportHtml')"
-      />
       <div v-if="!isSelectionEmpty(selection)" class="selection-bar" aria-label="Выделение">
         <span>{{ describeSelection(selection) }}</span>
         <button v-if="inspectTarget" type="button" :class="{ primary: coarsePointer }" @click="emit('openInspector')">
@@ -194,25 +155,12 @@ defineExpose({
           </div>
         </div>
       </div>
+      <!-- Панель презентации из code2graph (dock + редактор) -->
+      <PresentationPanel v-if="presentOpen" />
     </div>
 
-    <PresentationEditor
-      v-if="presentOpen && !fullscreen.active.value"
-      :track="presentTrack ?? null"
-      :index="presentIndex ?? 0"
-      @select="emit('presentSelect', $event)"
-      @dwell="(id, s) => emit('presentDwell', id, s)"
-      @transition-ms="(id, s) => emit('presentTransition', id, s)"
-      @path="(id, kind) => emit('presentPath', id, kind)"
-      @note="(id, text) => emit('presentNoteEdit', id, text)"
-      @capture="emit('presentCapture')"
-      @update-frame="emit('presentUpdateFrame')"
-      @remove="emit('presentRemove')"
-      @move="emit('presentMove', $event)"
-    />
-
     <InspectorPanel
-      v-else-if="doc && panelOpen && (inspectorPeople.length || inspectorRelation)"
+      v-if="doc && panelOpen && !presentOpen && (inspectorPeople.length || inspectorRelation)"
       ref="inspectorRef"
       :doc="doc"
       :people="inspectorPeople"

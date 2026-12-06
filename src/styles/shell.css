@@ -149,20 +149,27 @@
   font-weight: 500;
   color: var(--ui-ink-3);
 }
-/* Компактная сетка импорта/экспорта: две колонки, длинные действия на всю ширину. */
-.btn-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.menu-row {
+  display: flex;
   gap: 4px;
 }
-.btn-compact {
-  height: var(--ui-control-sm);
-  padding: 0 6px;
-  font-size: var(--ui-text-xs);
-  font-weight: 500;
+.btn-flex {
+  flex: 1;
+  min-width: 0;
 }
-.btn-span {
-  grid-column: 1 / -1;
+.pres-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: 8px;
+  line-height: 1;
+}
+.panel-present .btn-primary {
+  width: 100%;
 }
 .fold {
   border: 1px solid var(--ui-border);
@@ -703,7 +710,7 @@
   /* Крупные тач-таргеты: --ui-hit (BL-177). */
   .btn,
   .btn-quiet,
-  .btn-compact,
+  .btn-menu,
   .seg-btn,
   .doc {
     height: var(--ui-hit);
@@ -805,7 +812,7 @@
 @media (pointer: coarse) {
   .btn,
   .btn-quiet,
-  .btn-compact,
+  .btn-menu,
   .seg-btn,
   .doc {
     min-height: var(--ui-hit);
