@@ -1,9 +1,10 @@
-<!-- Зеркало. Канон: workspace/projects/powermapper/BACKLOG.md и вкладка «Беклог» в Gena.
-     Править канон, затем: python3 scripts/project_sync_repo.py powermapper --apply -->
+<!-- Канон: docs/backlog.md в этом репозитории. Зеркала: карточка проекта
+     workspace/projects/powermapper/BACKLOG.md и вкладка «Беклог» в Gena.
+     После правки: python3 scripts/project_pull_repo.py powermapper -->
 
 # Беклог: powermap
 
-_Канон для агента и Gena. Правится здесь или во вкладке «Беклог»; `BL-<id>` связывает строку с реестром `state/backlog.json`._
+_Канон — этот файл; вкладка «Беклог» в Gena и карточка проекта — зеркала. `BL-<id>` связывает строку с реестром `state/backlog.json`._
 
 _Оптимизация 06.12.2026: закрыты фактически сделанные пункты, сняты дубли, добавлен
 эпик рефакторинга (BL-169…174). План рефакторинга — `docs/refactor.md`. Этапы продукта —

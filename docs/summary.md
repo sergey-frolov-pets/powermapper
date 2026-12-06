@@ -1,5 +1,6 @@
-<!-- Зеркало. Канон: workspace/projects/powermapper/SUMMARY.md и вкладка «Беклог» в Gena.
-     Править канон, затем: python3 scripts/project_sync_repo.py powermapper --apply -->
+<!-- Канон: docs/summary.md в этом репозитории. Зеркала: карточка проекта
+     workspace/projects/powermapper/SUMMARY.md и вкладка «Беклог» в Gena.
+     После правки: python3 scripts/project_pull_repo.py powermapper -->
 
 # Саммари: powermapper (хендофф)
 

@@ -1,3 +1,7 @@
+<!-- Канон: docs/refactor.md в этом репозитории. Зеркала: карточка проекта
+     workspace/projects/powermapper/REFACTOR.md и вкладка «Беклог» в Gena.
+     После правки: python3 scripts/project_pull_repo.py powermapper -->
+
 # PowerMap Studio — план полного рефакторинга
 
 _Составлен 06.12.2026. Цель: разгрузить God-компоненты, выровнять архитектуру с

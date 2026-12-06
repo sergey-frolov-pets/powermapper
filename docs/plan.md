@@ -1,10 +1,11 @@
-<!-- Зеркало. Канон: workspace/projects/powermapper/PLAN.md и вкладка «Беклог» в Gena.
-     Править канон, затем: python3 scripts/project_sync_repo.py powermapper --apply -->
+<!-- Канон: docs/plan.md в этом репозитории. Зеркала: карточка проекта
+     workspace/projects/powermapper/PLAN.md и вкладка «Беклог» в Gena.
+     После правки: python3 scripts/project_pull_repo.py powermapper -->
 
 # PowerMap Studio — план реализации
 
-_Документ проекта `powermap`. Беклог — `BACKLOG.md` (BL-82…BL-176); рефакторинг UI —
-`REFACTOR.md` / `docs/refactor.md`._
+_Документ проекта `powermap`. Беклог — `docs/backlog.md` (BL-82…BL-178); рефакторинг UI —
+`docs/refactor.md`._
 _Составлен 04.12.2026, доработан после ревью `kimi-k2.7-code`; 06.12 — сверка с фактом
 кода и выделение этапа R. Источник кода — `workspace/code2graph` (v1.2.104)._
 
