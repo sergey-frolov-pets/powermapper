@@ -106,8 +106,9 @@ svg.grab {
   justify-content: center;
   gap: 5px;
 }
-/* Значок побольше текста: иначе 13px теряется рядом с подписью и в квадрате 48×44. */
-.tools button.lock .lock-icon {
+/* Значок побольше текста: иначе теряется рядом с подписью и в квадрате 48×44 (BL-180/177). */
+.tools button.lock .lock-icon,
+.tools button.lock svg {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
@@ -198,7 +199,8 @@ button {
     padding: 0;
     gap: 0;
   }
-  .tools button.lock .lock-icon {
+  .tools button.lock .lock-icon,
+  .tools button.lock svg {
     width: 20px;
     height: 20px;
   }

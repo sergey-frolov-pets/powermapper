@@ -5,12 +5,12 @@
   background: var(--ui-bg);
   color: var(--ui-ink);
   display: grid;
-  grid-template-columns: 268px 1fr;
+  grid-template-columns: var(--ui-sidebar) 1fr;
   grid-template-rows: 1fr auto;
-  gap: var(--ui-s3);
+  gap: var(--ui-s2);
   height: 100vh;
   height: 100dvh;
-  padding: var(--ui-s3);
+  padding: var(--ui-s2);
   box-sizing: border-box;
   font: var(--ui-text-md) / 1.45 var(--ui-font);
 }
@@ -22,11 +22,11 @@
   display: none;
 }
 
-/* --- Сайдбар: шапка + панели с заголовками --- */
+/* --- Сайдбар: шапка + панели с заголовками (BL-177: плотнее) --- */
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-s2);
+  gap: var(--ui-s1);
   padding: var(--ui-s2);
   background: var(--ui-surface);
   border: 1px solid var(--ui-border);
@@ -38,7 +38,7 @@
   display: flex;
   align-items: center;
   gap: var(--ui-s2);
-  padding: var(--ui-s1) var(--ui-s1) var(--ui-s3);
+  padding: var(--ui-s1) var(--ui-s1) var(--ui-s2);
   border-bottom: 1px solid var(--ui-border);
 }
 .logo {
@@ -82,21 +82,22 @@ h1 {
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-s2);
-  padding: var(--ui-s2);
+  gap: var(--ui-s1);
+  padding: var(--ui-s2) var(--ui-s1);
   border-radius: var(--ui-r-sm);
 }
 .panel + .panel {
   border-top: 1px solid var(--ui-border);
   border-radius: 0;
-  padding-top: var(--ui-s3);
+  padding-top: var(--ui-s2);
+  margin-top: var(--ui-s1);
 }
 .panel-title {
-  margin: 0;
-  font-size: var(--ui-text-xs);
+  margin: 0 0 2px;
+  font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--ui-ink-3);
 }
 .actions {
@@ -104,6 +105,14 @@ h1 {
   gap: var(--ui-s1);
 }
 .actions .btn {
+  flex: 1;
+  min-width: 0;
+}
+.actions-history {
+  display: flex;
+  gap: var(--ui-s1);
+}
+.actions-history .btn {
   flex: 1;
   min-width: 0;
 }
@@ -148,10 +157,24 @@ h1 {
   width: 100%;
   height: var(--ui-control-sm);
 }
+/* Третичная кнопка: история и второстепенные действия (BL-177). */
+.btn-quiet {
+  border-color: transparent;
+  background: var(--ui-surface-2);
+  color: var(--ui-ink-2);
+  font-weight: 500;
+  height: var(--ui-control-sm);
+}
+.btn-quiet:hover:not(:disabled) {
+  background: var(--ui-surface-3);
+  border-color: transparent;
+  color: var(--ui-ink);
+}
 .hint {
   margin: 0;
-  font-size: var(--ui-text-xs);
+  font-size: 10px;
   color: var(--ui-ink-3);
+  line-height: 1.35;
 }
 .link {
   align-self: flex-start;
@@ -541,28 +564,33 @@ h1 {
     cursor: pointer;
   }
 
-  /* Крупные тач-таргеты: 44 px — минимум для пальца. */
+  /* Крупные тач-таргеты: --ui-hit (BL-177). */
   .btn,
+  .btn-quiet,
   .seg-btn,
   .doc {
-    height: 44px;
-    min-height: 44px;
+    height: var(--ui-hit);
+    min-height: var(--ui-hit);
     font-size: var(--ui-text-md);
   }
   .toggle {
-    min-height: 44px;
+    min-height: var(--ui-hit);
     font-size: var(--ui-text-md);
   }
   .link {
-    min-height: 44px;
+    min-height: var(--ui-hit);
     display: inline-flex;
     align-items: center;
     font-size: var(--ui-text-sm);
   }
   .shortcuts summary {
-    min-height: 44px;
+    min-height: var(--ui-hit);
     display: flex;
     align-items: center;
+  }
+  .selection-bar button,
+  .confirm-bar button {
+    min-height: var(--ui-hit);
   }
 
   .stage {
@@ -591,13 +619,6 @@ h1 {
   .confirm-bar {
     bottom: calc(64px + env(safe-area-inset-bottom));
   }
-  .selection-bar button,
-  .confirm-bar button {
-    min-height: 40px;
-    padding: 0 var(--ui-s3);
-    font-size: var(--ui-text-sm);
-  }
-
   .empty {
     padding: var(--ui-s4) var(--ui-s3);
   }
@@ -641,6 +662,27 @@ h1 {
   font-size: var(--ui-text-sm);
   text-align: center;
   pointer-events: none;
+}
+
+/* Палец на любом viewport: те же хит-зоны, что и в узком медиа (BL-177). */
+@media (pointer: coarse) {
+  .btn,
+  .btn-quiet,
+  .seg-btn,
+  .doc {
+    min-height: var(--ui-hit);
+    height: var(--ui-hit);
+  }
+  .toggle,
+  .link,
+  .shortcuts summary {
+    min-height: var(--ui-hit);
+  }
+  .selection-bar button,
+  .confirm-bar button,
+  .dialog-actions button {
+    min-height: var(--ui-hit);
+  }
 }
 
 .visually-hidden {
