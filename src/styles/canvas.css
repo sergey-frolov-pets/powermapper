@@ -1,0 +1,201 @@
+/* Стили холста PowerCanvas (R2 / BL-171). */
+.linking {
+  stroke: #1a7f37;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+.guides line {
+  stroke: var(--pm-guide, #0969da);
+  stroke-width: 1;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
+.canvas-host {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  background: var(--pm-surface, #fff);
+  background-image: radial-gradient(var(--pm-grid, #e5e8eb) 1px, transparent 1px);
+  background-size: 20px 20px;
+  overflow: hidden;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border-radius: 10px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+svg {
+  display: block;
+}
+svg.grab {
+  cursor: grab;
+}
+.report {
+  fill: none;
+  stroke: var(--pm-edge, #8c959f);
+  stroke-width: 1.4;
+}
+.report.dashed {
+  stroke-dasharray: 5 4;
+}
+.report.selected {
+  stroke: var(--pm-selection, #0969da);
+  stroke-width: 2.8;
+}
+.influence path {
+  stroke-width: 1.8;
+}
+.influence.selected path {
+  stroke-width: 3.4;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pm-selection, #0969da) 45%, transparent));
+}
+.influence text {
+  font: 11px system-ui, sans-serif;
+  paint-order: stroke;
+  stroke: var(--pm-halo, #fff);
+  stroke-width: 3px;
+}
+.level-marker {
+  cursor: pointer;
+}
+
+.level-marker rect {
+  fill: var(--surface, #fff);
+  stroke: #b8c0cc;
+  stroke-dasharray: 3 3;
+}
+
+.level-marker text {
+  font-size: 12px;
+  font-weight: 600;
+  fill: #57606a;
+  user-select: none;
+}
+
+.level-marker:hover rect {
+  stroke: #0969da;
+  fill: #eef4ff;
+}
+
+.level-marker:hover text {
+  fill: #0969da;
+}
+
+.marquee {
+  fill: color-mix(in srgb, var(--pm-marquee, #1f883d) 10%, transparent);
+  stroke: var(--pm-marquee, #1f883d);
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+.tools {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  background: color-mix(in srgb, var(--pm-surface, #fff) 92%, transparent);
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.tools button.lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Включённый замок видно сразу: цвет выделения и лёгкая заливка. */
+.tools button.lock.on {
+  color: var(--pm-selection, #0969da);
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--pm-selection, #0969da) 12%, transparent);
+}
+button {
+  font: 12px system-ui, sans-serif;
+  padding: 4px 8px;
+  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border-radius: 6px;
+  background: var(--pm-frame-fill, #f6f8fa);
+  color: var(--pm-ink, #1f2328);
+  cursor: pointer;
+}
+.frame-label {
+  font: 600 11px system-ui, sans-serif;
+  fill: var(--pm-frame-label, #3d444d);
+}
+.chip i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.zoom {
+  font: 12px ui-monospace, monospace;
+  color: var(--pm-ink-muted, #57606a);
+  min-width: 40px;
+  text-align: right;
+}
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 52px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-surface) 92%, transparent);
+  border: 1px solid var(--ui-border);
+  font: 11px/1.4 system-ui, sans-serif;
+  color: var(--ui-ink-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+@container (max-width: 760px) {
+  .hint {
+    display: none;
+  }
+}
+.hint-touch {
+  display: none;
+}
+
+/* --- Пальцы (телефон/планшет): крупный тулбар и никаких «системных» жестов на холсте --- */
+@media (pointer: coarse), (max-width: 900px) {
+  .canvas-host {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .tools {
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    gap: 4px;
+    padding: 4px;
+  }
+  .tools button {
+    min-width: 48px;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 15px;
+  }
+  .zoom {
+    display: none;
+  }
+  /* На телефоне замок — только значок: места на панели мало. */
+  .lock-text {
+    display: none;
+  }
+  /* Подсказка под палец: короткая и переносимая, внизу над тулбаром. */
+  .hint-mouse {
+    display: none;
+  }
+  .hint-touch {
+    display: block;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    max-width: min(92%, 420px);
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+  }
+}
