@@ -4,6 +4,7 @@
 import { computed, nextTick, onScopeDispose, ref, type ComputedRef, type Ref } from "vue";
 import type { MenuItem } from "@/components/context-menu";
 import {
+  addLinkStyle,
   addPerson,
   addRelation,
   addRelative,
@@ -17,9 +18,12 @@ import {
   groupCards,
   importGroups,
   pasteClipboard,
+  removeLinkStyle,
   removePeople,
   removeRelations,
   routePatch,
+  uniqueLinkStyleName,
+  updateLinkStyle,
   updatePerson,
   updateRelation,
   updateTeam,
@@ -35,7 +39,7 @@ import {
   type CardView,
   type LayoutResult,
 } from "@/core/layout";
-import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
+import type { LinkStyleDef, Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import { parseMermaid } from "@/core/parse/adapter";
 import { commonTeam, type Selection, type Target } from "@/core/selection";
 import type { Theme } from "@/core/theme";
@@ -86,6 +90,8 @@ export function useContextActions(deps: ContextActionsDeps) {
     point: { x: number; y: number };
     spot?: boolean;
   } | null>(null);
+  /** Режим «Добавить связь»: ждём клик по целевой карточке. */
+  const linkFrom = ref<string | null>(null);
 
   onScopeDispose(() => {
     if (deleteTimer) clearTimeout(deleteTimer);
@@ -121,6 +127,7 @@ export function useContextActions(deps: ContextActionsDeps) {
         { id: "boss", title: "Добавить начальника (над карточкой)", icon: "boss" },
         { id: "colleague", title: "Добавить коллегу (справа)", icon: "colleague" },
         { id: "subordinate", title: "Добавить подчинённого (под карточкой)", icon: "subordinate" },
+        { id: "add-link", title: "Добавить связь", icon: "link" },
       );
     }
     actions.push(
@@ -247,12 +254,52 @@ export function useContextActions(deps: ContextActionsDeps) {
     deps.focusPersonId();
   }
 
-  function addLink(from: string, to: string, kind: Relation["kind"]): void {
+  function addLink(from: string, to: string, kind: Relation["kind"], linkType?: string): void {
     if (!deps.doc.value) return;
-    const res = addRelation(deps.doc.value, { from, to, kind });
-    if (!res) return;
+    const type =
+      linkType ??
+      (kind === "influence" ? deps.doc.value.linkStyles[0]?.name : undefined);
+    const res = addRelation(deps.doc.value, { from, to, kind, linkType: type });
+    if (!res) {
+      deps.say("такая связь уже есть");
+      return;
+    }
     deps.applyDoc(res.doc, "новая связь");
     deps.setSelection({ cards: [], edges: [res.id], teams: [] });
+  }
+
+  function beginAddLink(): void {
+    const id = deps.selection.value.cards[0];
+    if (!id) return;
+    linkFrom.value = id;
+    deps.say("Выберите карточку для связи · Esc — отмена");
+  }
+
+  function cancelAddLink(): boolean {
+    if (!linkFrom.value) return false;
+    linkFrom.value = null;
+    deps.say("создание связи отменено");
+    return true;
+  }
+
+  /**
+   * Клик в режиме «Добавить связь»: цель — новая связь, иначе false
+   * (обычное выделение).
+   */
+  function consumeLinkPick(target: Target | null): boolean {
+    const from = linkFrom.value;
+    if (!from) return false;
+    if (!target || target.kind !== "card") {
+      cancelAddLink();
+      return true;
+    }
+    if (target.id === from) {
+      deps.say("выберите другую карточку");
+      return true;
+    }
+    linkFrom.value = null;
+    addLink(from, target.id, "influence");
+    return true;
   }
 
   async function relayoutAll(keepPins = true): Promise<void> {
@@ -420,6 +467,7 @@ export function useContextActions(deps: ContextActionsDeps) {
 
   function onPanelAction(id: string): void {
     if (id === "boss" || id === "colleague" || id === "subordinate") addRelativeCard(id);
+    else if (id === "add-link") beginAddLink();
     else if (id === "duplicate") duplicateSelection();
     else if (id === "copy") copySelected();
     else if (id === "group") createGroupFromSelection();
@@ -430,6 +478,35 @@ export function useContextActions(deps: ContextActionsDeps) {
       teamDialog.value = { mode: "create", parent: deps.selection.value.teams[0] };
     } else if (id === "team-duplicate") duplicateGroup(deps.selection.value.teams[0]);
     else if (id === "team-delete") teamDelete.value = deps.selection.value.teams[0];
+  }
+
+  function addLinkType(): void {
+    if (!deps.doc.value) return;
+    const name = uniqueLinkStyleName(deps.doc.value, "link");
+    const res = addLinkStyle(deps.doc.value, { name, label: name });
+    if (!res) return;
+    deps.applyDoc(res.doc, "новый тип связи");
+  }
+
+  function patchLinkType(name: string, patch: Partial<LinkStyleDef>): void {
+    if (!deps.doc.value) return;
+    const next = updateLinkStyle(deps.doc.value, name, patch);
+    if (!next || next === deps.doc.value) {
+      if (patch.name) deps.say("имя типа занято или недопустимо");
+      return;
+    }
+    const label =
+      patch.name && patch.name !== name
+        ? `переименование типа связи`
+        : "правка типа связи";
+    deps.applyDoc(next, label);
+  }
+
+  function deleteLinkType(name: string): void {
+    if (!deps.doc.value) return;
+    const next = removeLinkStyle(deps.doc.value, name);
+    if (next === deps.doc.value) return;
+    deps.applyDoc(next, "удаление типа связи");
   }
 
   function onContext(
@@ -555,6 +632,12 @@ export function useContextActions(deps: ContextActionsDeps) {
     onSpotMenu,
     onCtxPick,
     onStripUpdate,
+    addLinkType,
+    patchLinkType,
+    deleteLinkType,
     toggleComms,
+    linkFrom,
+    consumeLinkPick,
+    cancelAddLink,
   };
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import StripBuilder from "@/components/StripBuilder.vue";
+import LinkStylesEditor from "@/components/LinkStylesEditor.vue";
 import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout";
-import type { PowerMapDoc } from "@/core/model/doc";
+import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
 import { THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
 import type { DocListItem, SaveState } from "@/composables/useDocumentSession";
 
@@ -35,6 +36,9 @@ const emit = defineEmits<{
   "update:cardView": [view: CardView];
   toggleComms: [e: Event];
   stripUpdate: [strip: PowerMapDoc["strip"]];
+  addLinkType: [];
+  patchLinkType: [name: string, patch: Partial<LinkStyleDef>];
+  deleteLinkType: [name: string];
   relayout: [keepPins: boolean];
   openDoc: [id: string];
 }>();
@@ -102,6 +106,13 @@ const emit = defineEmits<{
         <span>Таблица коммуникаций</span>
       </label>
       <StripBuilder v-if="doc" :doc="doc" @update="emit('stripUpdate', $event)" />
+      <LinkStylesEditor
+        v-if="doc"
+        :doc="doc"
+        @add="emit('addLinkType')"
+        @update="(name, patch) => emit('patchLinkType', name, patch)"
+        @remove="emit('deleteLinkType', $event)"
+      />
     </section>
 
     <section v-if="doc" class="panel">

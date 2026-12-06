@@ -4,7 +4,7 @@
  * Всё здесь — чистые функции «документ → документ»: UI только вызывает их и
  * пишет шаг в историю. Так операции тестируются без DOM и не тянут Vue.
  */
-import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
+import type { LinkStyleDef, Person, PowerMapDoc, Relation } from "@/core/model/doc";
 
 /** Похоже на идентификатор: латиница, цифры, дефис, подчёркивание. */
 export const ID_RE = /^[a-z][a-z0-9_-]*$/i;
@@ -158,7 +158,13 @@ function relationId(doc: PowerMapDoc, from: string, to: string, kind: Relation["
  */
 export function addRelation(
   doc: PowerMapDoc,
-  input: { from: string; to: string; kind: Relation["kind"]; label?: string },
+  input: {
+    from: string;
+    to: string;
+    kind: Relation["kind"];
+    label?: string;
+    linkType?: string;
+  },
 ): { doc: PowerMapDoc; id: string } | null {
   if (input.from === input.to) return null;
   const known = new Set(doc.people.map((p) => p.id));
@@ -170,7 +176,96 @@ export function addRelation(
   const id = relationId(doc, input.from, input.to, input.kind);
   const relation: Relation = { id, from: input.from, to: input.to, kind: input.kind };
   if (input.label) relation.label = input.label;
+  if (input.linkType) relation.linkType = input.linkType;
   return { doc: { ...doc, relations: [...doc.relations, relation] }, id };
+}
+
+/** Свободное имя типа связи: `mentor`, `mentor-2`. */
+export function uniqueLinkStyleName(doc: PowerMapDoc, base: string): string {
+  const root = base.trim() && ID_RE.test(base.trim()) ? base.trim() : "link";
+  const taken = new Set(doc.linkStyles.map((l) => l.name.toLowerCase()));
+  if (!taken.has(root.toLowerCase())) return root;
+  for (let n = 2; n < 1000; n += 1) {
+    const candidate = `${root}-${n}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  return `${root}-${Date.now().toString(36)}`;
+}
+
+const DEFAULT_LINK_STYLE: Omit<LinkStyleDef, "name"> = {
+  color: "#6e7781",
+  style: "solid",
+  label: "",
+  width: 1.4,
+};
+
+/** Новый тип связи. null — имя занято или не подходит под id. */
+export function addLinkStyle(
+  doc: PowerMapDoc,
+  input: Partial<LinkStyleDef> & { name?: string } = {},
+): { doc: PowerMapDoc; name: string } | null {
+  const wanted = (input.name ?? "link").trim();
+  if (!ID_RE.test(wanted)) return null;
+  if (doc.linkStyles.some((l) => l.name.toLowerCase() === wanted.toLowerCase())) return null;
+  const style: LinkStyleDef = {
+    name: wanted,
+    color: input.color ?? DEFAULT_LINK_STYLE.color,
+    style: input.style ?? DEFAULT_LINK_STYLE.style,
+    label: input.label ?? wanted,
+    width: input.width ?? DEFAULT_LINK_STYLE.width,
+  };
+  return { doc: { ...doc, linkStyles: [...doc.linkStyles, style] }, name: wanted };
+}
+
+/**
+ * Правка типа связи. При смене `name` переименовываем `linkType` у рёбер.
+ * null — тип не найден, новое имя занято или невалидно.
+ */
+export function updateLinkStyle(
+  doc: PowerMapDoc,
+  name: string,
+  patch: Partial<LinkStyleDef>,
+): PowerMapDoc | null {
+  const index = doc.linkStyles.findIndex((l) => l.name === name);
+  if (index < 0) return null;
+  const current = doc.linkStyles[index]!;
+  const nextName = patch.name !== undefined ? patch.name.trim() : current.name;
+  if (!ID_RE.test(nextName)) return null;
+  if (
+    nextName.toLowerCase() !== name.toLowerCase() &&
+    doc.linkStyles.some((l) => l.name.toLowerCase() === nextName.toLowerCase())
+  ) {
+    return null;
+  }
+  const next: LinkStyleDef = {
+    name: nextName,
+    color: patch.color ?? current.color,
+    style: patch.style ?? current.style,
+    label: patch.label ?? current.label,
+    width: patch.width ?? current.width,
+  };
+  const linkStyles = doc.linkStyles.slice();
+  linkStyles[index] = next;
+  const relations =
+    nextName === name
+      ? doc.relations
+      : doc.relations.map((r) => (r.linkType === name ? { ...r, linkType: nextName } : r));
+  return { ...doc, linkStyles, relations };
+}
+
+/** Удаление типа: у рёбер с этим `linkType` поле снимаем. */
+export function removeLinkStyle(doc: PowerMapDoc, name: string): PowerMapDoc {
+  if (!doc.linkStyles.some((l) => l.name === name)) return doc;
+  return {
+    ...doc,
+    linkStyles: doc.linkStyles.filter((l) => l.name !== name),
+    relations: doc.relations.map((r) => {
+      if (r.linkType !== name) return r;
+      const next = { ...r };
+      delete next.linkType;
+      return next;
+    }),
+  };
 }
 
 export function removeRelations(doc: PowerMapDoc, ids: string[]): PowerMapDoc {

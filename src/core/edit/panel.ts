@@ -10,6 +10,7 @@ export type PanelIcon =
   | "boss"
   | "colleague"
   | "subordinate"
+  | "link"
   | "duplicate"
   | "copy"
   | "trash"
