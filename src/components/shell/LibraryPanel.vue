@@ -2,13 +2,15 @@
 /**
  * Дерево библиотеки: папки/карты + кастомные модалки (имя / перенос / удаление).
  */
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import NameDialog from "@/components/NameDialog.vue";
 import PickFolderDialog from "@/components/PickFolderDialog.vue";
 import LibraryFolderNode from "@/components/shell/LibraryFolderNode.vue";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import type { DocListItem } from "@/data/idb/store";
+
+const MODAL_BODY_CLASS = "pm-library-modal";
 
 const props = defineProps<{
   tree: LibraryTreeNode[];
@@ -45,6 +47,23 @@ type ConfirmDlg =
 const nameDlg = ref<NameDlg | null>(null);
 const moveDlg = ref<MoveDlg | null>(null);
 const confirmDlg = ref<ConfirmDlg | null>(null);
+
+/** Пока модалка открыта — прячем скролл сайдбара (native scrollbar иначе поверх fixed). */
+const modalOpen = computed(
+  () => Boolean(nameDlg.value || moveDlg.value || confirmDlg.value),
+);
+watch(
+  modalOpen,
+  (open) => {
+    if (typeof document === "undefined") return;
+    document.body.classList.toggle(MODAL_BODY_CLASS, open);
+  },
+  { immediate: true },
+);
+onUnmounted(() => {
+  if (typeof document === "undefined") return;
+  document.body.classList.remove(MODAL_BODY_CLASS);
+});
 
 function isOpen(id: string): boolean {
   return openFolders.value[id] !== false;
