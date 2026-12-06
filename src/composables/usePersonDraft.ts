@@ -4,7 +4,7 @@
 import { computed, ref, watch, type Ref } from "vue";
 import type { Person, PowerMapDoc } from "@/core/model/doc";
 import { validatePerson } from "@/core/edit/ops";
-import { initials } from "@/core/layout/card";
+import { initials } from "@/core/layout";
 import { photoHref } from "@/core/render/avatar";
 
 export function usePersonDraft(options: {

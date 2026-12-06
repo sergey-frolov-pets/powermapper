@@ -27,10 +27,14 @@ import {
   type RelativeKind,
 } from "@/core/edit/ops";
 import type { ImportGroupOption, PanelAction, PanelSpec } from "@/core/edit/panel";
-import type { CardView } from "@/core/layout/card";
-import type { LayoutResult } from "@/core/layout/layout";
-import { withPinned, withUnpinned } from "@/core/layout/layout";
-import { autoRelayout, pinnedCount } from "@/core/layout/relayout";
+import {
+  withPinned,
+  withUnpinned,
+  autoRelayout,
+  pinnedCount,
+  type CardView,
+  type LayoutResult,
+} from "@/core/layout";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import { parseMermaid } from "@/core/parse/adapter";
 import { commonTeam, emptySelection, type Selection, type Target } from "@/core/selection";

@@ -34,7 +34,7 @@ import {
   measureCard,
   type CardView,
 } from "@/core/layout/card";
-import { monoGray } from "@/vendor/code2graph/common";
+import { monoGray } from "@/core/theme";
 import { textWidth } from "@/core/layout/text";
 import { clipIdFor, photoHref, renderAvatarSvg } from "./avatar";
 import { escapeXml } from "./escape";

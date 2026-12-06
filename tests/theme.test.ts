@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeLayout, linkColor } from "@/core/layout/layout";
 import { parseMermaid } from "@/core/parse/adapter";
-import { applyTheme, resolveTheme, THEMES, THEME_NAMES, themeCssVars } from "@/core/theme";
+import { applyTheme, monoGray, resolveTheme, THEMES, THEME_NAMES, themeCssVars } from "@/core/theme";
 import { SAMPLE_TEAMS } from "@/samples";
 
 const COLOR_KEYS = [
@@ -135,5 +135,11 @@ describe("раскладка под тему", () => {
     expect(dark.cards).toEqual(light.cards);
     expect(dark.width).toBe(light.width);
     expect(dark.height).toBe(light.height);
+  });
+
+  it("monoGray даёт серый ряд без вендора", () => {
+    expect(monoGray(0, 6)).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(monoGray(0, 6)).not.toBe(monoGray(5, 6));
+    expect(monoGray(0, 1, true)).toMatch(/^#[0-9a-f]{6}$/i);
   });
 });

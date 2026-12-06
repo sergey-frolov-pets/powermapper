@@ -6,7 +6,7 @@ import ImportDialog from "@/components/ImportDialog.vue";
 import type { MenuItem } from "@/components/context-menu";
 import type { ImportGroupOption } from "@/core/edit/panel";
 import type { PowerMapDoc } from "@/core/model/doc";
-import type { ExtParseError } from "@/vendor/code2graph/types";
+import type { ExtParseError } from "@/core/import-issues";
 
 defineProps<{
   ctxMenu: { x: number; y: number; target: unknown; point: { x: number; y: number }; spot?: boolean } | null;

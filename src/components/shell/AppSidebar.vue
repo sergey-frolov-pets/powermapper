@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import StripBuilder from "@/components/StripBuilder.vue";
-import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout/card";
+import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
 import type { DocListItem, SaveState } from "@/composables/useDocumentSession";

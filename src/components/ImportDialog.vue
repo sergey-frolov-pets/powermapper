@@ -7,7 +7,7 @@
  * слое под текстом, клик по ошибке ставит курсор и прокручивает к строке.
  */
 import { computed, nextTick, ref, watch } from "vue";
-import type { ExtParseError } from "@/vendor/code2graph/types";
+import type { ExtParseError } from "@/core/import-issues";
 import { LINE_HEIGHT, groupByLine, issueBands, lineRange, scrollTopFor, splitLines } from "@/core/import-issues";
 
 const props = defineProps<{

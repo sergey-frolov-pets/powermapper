@@ -2,7 +2,7 @@
  * Выделение на холсте и производные для панели свойств (R1b / BL-170).
  */
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
-import type { LayoutResult } from "@/core/layout/layout";
+import type { LayoutResult } from "@/core/layout";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import {
   emptySelection,

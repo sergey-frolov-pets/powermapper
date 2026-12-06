@@ -3,8 +3,8 @@ import { ref } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
 import InspectorPanel from "@/components/InspectorPanel.vue";
 import type { PanelSpec } from "@/core/edit/panel";
-import type { CardView } from "@/core/layout/card";
-import type { LayoutResult } from "@/core/layout/layout";
+import type { CardView } from "@/core/layout";
+import type { LayoutResult } from "@/core/layout";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import {
   describeSelection,

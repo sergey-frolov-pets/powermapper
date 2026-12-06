@@ -7,17 +7,19 @@ import { usePanZoom } from "@/composables/usePanZoom";
 import { buildComms, COMMS_GAP } from "@/core/render/comms";
 import {
   computeLink,
+  projectOnPolyline,
+  subtreeIds,
+  snapCard,
+  previewLink,
+  personChips,
   type LayoutResult,
   type LinkPath,
   type Point,
-} from "@/core/layout/layout";
-import { projectOnPolyline } from "@/core/layout/route";
-import { subtreeIds } from "@/core/layout/levels";
+  type Guide,
+  type CardView,
+} from "@/core/layout";
 import { backgroundIntent, elementIntent, loadLock, saveLock } from "@/core/edit/gestures";
-import { snapCard, type Guide } from "@/core/layout/snap";
-import { previewLink } from "@/core/layout/preview";
 import type { PowerMapDoc, Relation } from "@/core/model/doc";
-import { personChips, type CardView } from "@/core/layout/card";
 import type { PanelSpec } from "@/core/edit/panel";
 import {
   emptySelection,

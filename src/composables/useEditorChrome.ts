@@ -2,7 +2,7 @@
  * Оболочка редактора: тема, вид карточки, drawer, coarse-pointer, статусная строка (R1c).
  */
 import { computed, onMounted, onScopeDispose, ref, watch, watchEffect, type Ref } from "vue";
-import { CARD_VIEWS, type CardView } from "@/core/layout/card";
+import { CARD_VIEWS, type CardView } from "@/core/layout";
 import { applyTheme, resolveTheme, THEMES, type Theme, type ThemeName } from "@/core/theme";
 
 const THEME_KEY = "powermapper.theme";

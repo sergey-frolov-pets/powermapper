@@ -1,6 +1,9 @@
 /** Чистая геометрия импорта: группировка ошибок по строкам и смещения в тексте (BL-133). */
 import type { ExtParseError } from "@/vendor/code2graph/types";
 
+/** Реэкспорт для UI: SFC не тянут vendor напрямую (R4 / BL-173). */
+export type { ExtParseError };
+
 /** Геометрия текстария: подсветка считается по этим числам, менять вместе с CSS. */
 export const LINE_HEIGHT = 18;
 export const PAD_TOP = 8;
