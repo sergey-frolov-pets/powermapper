@@ -8,7 +8,7 @@ PowerMap Studio: веб-приложение для редактируемых �
 Этот файл — точка входа для Codex, Cursor, Claude Code и других агентов.
 Дальше: `docs/context.md` (устройство, стек, границы, решения), `docs/summary.md` (состояние
 и открытые вопросы), `docs/backlog.md` (беклог, `BL-<id>`), `docs/plan.md` (этапы M0–M6 + R),
-`docs/refactor.md` (полный рефакторинг UI, BL-169…174).
+`docs/guide.md` (пользовательское руководство, BL-124), `docs/refactor.md` (рефакторинг UI).
 
 ## Команды
 
