@@ -595,9 +595,9 @@ export function useContextActions(deps: ContextActionsDeps) {
     );
   }
 
-  function toggleLegend(event: Event): void {
+  function toggleLegend(): void {
     if (!deps.doc.value) return;
-    const on = (event.target as HTMLInputElement).checked;
+    const on = !deps.doc.value.legend.on;
     deps.applyDoc(
       { ...deps.doc.value, legend: { on } },
       on ? "показать легенду" : "скрыть легенду",
