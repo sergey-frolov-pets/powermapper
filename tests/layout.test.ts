@@ -45,24 +45,49 @@ describe("фикстуры", () => {
 });
 
 describe("measureCard", () => {
-  it("держит карточку в разумных границах", () => {
+  it("полный вид: аватар 48 и полоса counterpart", () => {
     const m = measureCard({ id: "a", name: "Анна" });
+    expect(m.slot).toBe(48);
+    expect(m.width).toBeGreaterThanOrEqual(120);
+    // 8 (отступ) + 48 (аватар) + 8 + 16 (имя) + 8 + 16 (чипы) + 16 (визави) + 8
+    expect(m.height).toBe(128);
+  });
+
+  it("avatar=false убирает аватар и его отступ", () => {
+    const withAvatar = measureCard({ id: "a", name: "Анна" });
+    const hidden = measureCard({ id: "a", name: "Анна", avatar: false });
+    expect(hidden.slot).toBe(0);
+    expect(withAvatar.height - hidden.height).toBe(56);
+  });
+
+  it("компактный вид держит прежние границы", () => {
+    const m = measureCard({ id: "a", name: "Анна" }, "compact");
     expect(m.width).toBeGreaterThanOrEqual(184);
     expect(m.height).toBe(34);
+    const long = measureCard(
+      { id: "a", name: "Очень длинное имя персонажа с несколькими словами и уточнением" },
+      "compact",
+    );
+    expect(long.width).toBeLessThanOrEqual(340);
   });
 
-  it("долгое имя не раздувает карточку сверх максимума", () => {
-    const m = measureCard({
-      id: "a",
-      name: "Очень длинное имя персонажа с несколькими словами и уточнением",
-    });
-    expect(m.width).toBeLessThanOrEqual(340);
-  });
-
-  it("должность добавляет строку", () => {
+  it("должность добавляет строку в обоих видах", () => {
     const withTitle = measureCard({ id: "a", name: "Анна", title: "Директор" });
     const without = measureCard({ id: "a", name: "Анна" });
-    expect(withTitle.height).toBeGreaterThan(without.height);
+    expect(withTitle.height - without.height).toBe(16);
+    const compactWith = measureCard({ id: "a", name: "Анна", title: "Директор" }, "compact");
+    const compactWithout = measureCard({ id: "a", name: "Анна" }, "compact");
+    expect(compactWith.height).toBeGreaterThan(compactWithout.height);
+  });
+
+  it("длинный визави расширяет карточку под полосу", () => {
+    const plain = measureCard({ id: "a", name: "Анна" });
+    const withCounterpart = measureCard({
+      id: "a",
+      name: "Анна",
+      counterpart: "Александра Константинопольская, Варфоломей Преображенский",
+    });
+    expect(withCounterpart.width).toBeGreaterThan(plain.width);
   });
 });
 
@@ -166,7 +191,11 @@ describe("ручные изгибы связи", () => {
     const plain = reportEdges(doc, layout).find((e) => e.id === relation!.id)!;
     expect(plain.via).toBeUndefined();
 
-    const via = [{ x: plain.points[0].x, y: plain.points[1].y - 120 }];
+    // Перпендикуляр на полпути между нижней кромкой карточки и верхней кромкой цели:
+    // при полных карточках фиксированный сдвиг -120 попадал внутрь самой карточки.
+    const bottom = plain.points[0].y;
+    const top = plain.points[plain.points.length - 1].y;
+    const via = [{ x: plain.points[0].x, y: (bottom + top) / 2 }];
     const bent = reportEdges(
       { ...doc, relations: doc.relations.map((r) => (r.id === relation!.id ? { ...r, via } : r)) },
       layout,

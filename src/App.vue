@@ -20,9 +20,11 @@ import {
 } from "@/core/edit/ops";
 import { exportMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout, withPinned, withUnpinned } from "@/core/layout/layout";
+import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout/card";
+import { processPhoto } from "@/core/photo/process";
 import { autoRelayout, pinnedCount } from "@/core/layout/relayout";
 import { renderSvg } from "@/core/render/svg";
-import { listDocs, loadDoc, saveDoc } from "@/data/idb/store";
+import { listDocs, loadDoc, putAsset, saveDoc } from "@/data/idb/store";
 import { DocHistory } from "@/core/history";
 import { ShortcutRegistry } from "@/core/shortcuts";
 import { applyTheme, resolveTheme, THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
@@ -89,6 +91,28 @@ function loadThemeName(): ThemeName {
   return "light";
 }
 
+const CARD_VIEW_KEY = "powermapper.cardView";
+
+function loadCardView(): CardView {
+  try {
+    const saved = localStorage.getItem(CARD_VIEW_KEY);
+    if (saved && (CARD_VIEWS as readonly string[]).includes(saved)) return saved as CardView;
+  } catch {
+    // приватный режим — вид не сохраняется
+  }
+  return "full";
+}
+
+/** Вид карточки: полный как в code2graph или прежняя компактная строка. */
+const cardView = ref<CardView>(loadCardView());
+watch(cardView, (next) => {
+  try {
+    localStorage.setItem(CARD_VIEW_KEY, next);
+  } catch {
+    // нет хранилища — не критично
+  }
+});
+
 const theme = ref<ThemeName>(loadThemeName());
 const themeTokens = computed(() => resolveTheme(theme.value));
 watchEffect(() => applyTheme(themeTokens.value));
@@ -100,7 +124,9 @@ watch(theme, (name) => {
   }
 });
 
-const layout = computed(() => (doc.value ? computeLayout(doc.value, themeTokens.value) : null));
+const layout = computed(() =>
+  doc.value ? computeLayout(doc.value, themeTokens.value, cardView.value) : null,
+);
 
 // Новая карта открывается вписанной в окно; перетаскивание и смена темы вид не сбрасывают.
 watch(doc, async (next) => {
@@ -320,7 +346,7 @@ const pinnedNow = computed(() => (doc.value ? pinnedCount(doc.value) : 0));
 /** Авто-раскладка: закреплённые карточки остаются, остальные раздвигаются вокруг них. */
 async function relayoutAll(keepPins = true): Promise<void> {
   if (!doc.value) return;
-  const next = autoRelayout(doc.value, themeTokens.value, { keepPins });
+  const next = autoRelayout(doc.value, themeTokens.value, { keepPins, view: cardView.value });
   if (next === doc.value) return;
   applyDoc(next, keepPins ? "авто-раскладка" : "раскладка заново");
   await nextTick();
@@ -544,6 +570,66 @@ function onSidebarAct(e: MouseEvent): void {
   if (el?.closest("button:not(.drawer-close)")) drawerOpen.value = false;
 }
 
+/** Загрузка фото в панели свойств: мини-снимок в IndexedDB и dataUrl в документ. */
+async function uploadPhoto(file: File): Promise<void> {
+  if (!doc.value) return;
+  const id = inspectorPeople.value[0]?.id;
+  if (!id) return;
+  try {
+    const shot = await processPhoto(file);
+    const assetId = newAssetId();
+    await putAsset({
+      id: assetId,
+      blob: shot.blob,
+      width: shot.width,
+      height: shot.height,
+      createdAt: Date.now(),
+    });
+    const person = doc.value.people.find((p) => p.id === id);
+    const assets = { ...doc.value.assets };
+    // Старый снимок из документа убираем: blob останется в IndexedDB для undo.
+    if (person?.photo) delete assets[person.photo.assetId];
+    assets[assetId] = { kind: "photo", width: shot.width, height: shot.height, dataUrl: shot.dataUrl };
+    applyDoc(
+      updatePerson({ ...doc.value, assets }, id, {
+        photo: { assetId, mode: "photo" },
+        photoUrl: undefined,
+      }),
+      "фото карточки",
+    );
+    photoError.value = null;
+  } catch (err) {
+    photoError.value = err instanceof Error ? err.message : "Не удалось загрузить фото";
+  }
+}
+
+/**
+ * Сброс фото: карточка возвращается к силуэту. Запись ассета из документа убираем,
+ * а Blob в IndexedDB оставляем — иначе undo вернул бы ссылку на удалённый файл.
+ * Сироту подберёт gcAssets при удалении карты.
+ */
+function resetPhoto(): void {
+  if (!doc.value) return;
+  const id = inspectorPeople.value[0]?.id;
+  if (!id) return;
+  const person = doc.value.people.find((p) => p.id === id);
+  const assets = { ...doc.value.assets };
+  if (person?.photo) delete assets[person.photo.assetId];
+  photoError.value = null;
+  applyDoc(
+    updatePerson({ ...doc.value, assets }, id, { photo: undefined, photoUrl: undefined }),
+    "сброс фото",
+  );
+}
+
+const photoError = ref<string | null>(null);
+
+function newAssetId(): string {
+  const c = globalThis.crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function downloadSvg(): void {
   if (!doc.value || !layout.value) return;
   const svg = renderSvg(doc.value, layout.value, {
@@ -551,6 +637,7 @@ function downloadSvg(): void {
     padding: 24,
     background: true,
     selection: selection.value,
+    view: cardView.value,
   });
   const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -618,6 +705,20 @@ void refreshDocs();
             {{ THEMES[name].label }}
           </button>
         </div>
+        <div class="seg" role="group" aria-label="Вид карточек">
+          <button
+            v-for="v in CARD_VIEWS"
+            :key="v"
+            type="button"
+            class="seg-btn"
+            :class="{ on: cardView === v }"
+            :aria-pressed="cardView === v"
+            :title="v === 'full' ? 'Карточка как в code2graph: фото, чипы, визави' : 'Компактная строка'"
+            @click="cardView = v"
+          >
+            {{ CARD_VIEW_LABELS[v] }}
+          </button>
+        </div>
         <label v-if="doc" class="toggle">
           <input type="checkbox" :checked="doc.comms" @change="toggleComms" />
           <span>Таблица коммуникаций</span>
@@ -658,6 +759,8 @@ void refreshDocs();
           v-if="doc && layout"
           :doc="doc"
           :layout="layout"
+          :view="cardView"
+          :mono="theme === 'mono'"
           :selection="selection"
           @move="onMove"
           @move-many="onMoveMany"
@@ -705,6 +808,7 @@ void refreshDocs();
         :relation="inspectorRelation"
         :at="inspectorAt"
         :waypoint="inspectorWaypoint"
+        :photo-error="photoError"
         @patch="patchPerson"
         @patch-many="patchMany"
         @relation-patch="patchRelation"
@@ -716,6 +820,8 @@ void refreshDocs();
         @duplicate="duplicateSelection"
         @unpin="unpin"
         @add-relation="addLink"
+        @photo-upload="uploadPhoto"
+        @photo-reset="resetPhoto"
         @close="closeInspector"
       />
     </section>

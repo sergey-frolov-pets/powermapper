@@ -1,4 +1,5 @@
 import type { PowerMapDoc, Person, Relation } from "@/core/model/doc";
+import { sanitizePhotoHref } from "@/vendor/code2graph/engines/avatar";
 
 type Position = { x: number; y: number; pinned?: boolean };
 
@@ -15,9 +16,31 @@ function coord(value: number): string {
   return String(Math.round(value * 100) / 100);
 }
 
-function personLine(p: Person, pos: Position | undefined, coords: boolean): string {
+/** Ссылка на фото для текста: сначала photoUrl, потом уменьшенный снимок из документа. */
+function photoRef(doc: PowerMapDoc, p: Person): string | null {
+  if (p.photoUrl) {
+    const safe = sanitizePhotoHref(p.photoUrl);
+    if (safe) return safe;
+  }
+  if (p.photo) {
+    const dataUrl = doc.assets[p.photo.assetId]?.dataUrl;
+    if (dataUrl) return sanitizePhotoHref(dataUrl);
+  }
+  return null;
+}
+
+function personLine(
+  doc: PowerMapDoc,
+  p: Person,
+  pos: Position | undefined,
+  coords: boolean,
+): string {
   const head = p.title ? `${p.id} [${p.name}|${p.title}]` : `${p.id} [${p.name}]`;
   const attrs = ATTR_ORDER.map((k) => attr(p, k)).filter(Boolean);
+  const photo = photoRef(doc, p);
+  // data:image содержит запятые и точки с запятой — кавычки обязательны.
+  if (photo) attrs.push(`photo="${photo.replace(/"/g, '\\"')}"`);
+  if (p.avatar === false) attrs.push("avatar=off");
   if (coords && pos) {
     attrs.push(`x=${coord(pos.x)}`, `y=${coord(pos.y)}`);
     if (pos.pinned === false) attrs.push("pin=0");
@@ -75,7 +98,7 @@ export function exportMermaid(doc: PowerMapDoc, options: ExportOptions = {}): st
   for (const l of doc.linkStyles) {
     lines.push(`link ${l.name} color=${l.color} style=${l.style} label=${l.label} width=${l.width}`);
   }
-  for (const p of doc.people) lines.push(personLine(p, doc.positions[p.id], coords));
+  for (const p of doc.people) lines.push(personLine(doc, p, doc.positions[p.id], coords));
   for (const r of doc.relations) lines.push(relationLine(r));
   return lines.join("\n") + "\n";
 }

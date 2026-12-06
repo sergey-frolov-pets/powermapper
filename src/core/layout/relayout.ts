@@ -9,12 +9,15 @@
 import type { Person, PowerMapDoc } from "@/core/model/doc";
 import type { Theme } from "@/core/theme";
 import { computeLayout, type LayoutResult, type PlacedCard } from "@/core/layout/layout";
+import type { CardView } from "@/core/layout/card";
 
 export interface RelayoutOptions {
   /** Отступ между карточками при раздвижке. */
   gap?: number;
   /** false — снять и закреплённые позиции, разложить всё заново. */
   keepPins?: boolean;
+  /** Вид карточки: полный или компактный. Раскладка должна совпадать с холстом. */
+  view?: CardView;
 }
 
 const MAX_STEPS = 200;
@@ -63,6 +66,7 @@ export function autoRelayout(
 ): PowerMapDoc {
   const gap = options.gap ?? 16;
   const keepPins = options.keepPins ?? true;
+  const view = options.view ?? "full";
 
   const pinnedIds = new Set(
     keepPins
@@ -73,7 +77,7 @@ export function autoRelayout(
   if (!keepPins) {
     // Полный сброс: раскладка без ручных позиций возвращает и разнос команд.
     const clean: PowerMapDoc = { ...doc, positions: {} };
-    const base = computeLayout(clean, theme);
+    const base = computeLayout(clean, theme, view);
     return { ...clean, positions: softPositions(base) };
   }
 
@@ -84,7 +88,7 @@ export function autoRelayout(
     ) as PowerMapDoc["positions"],
   };
 
-  const base = computeLayout(pinnedOnly, theme);
+  const base = computeLayout(pinnedOnly, theme, view);
   const spread = separateAroundPinned(base.cards, gap);
   return { ...doc, positions: softPositions({ ...base, cards: spread }, pinnedIds) };
 }

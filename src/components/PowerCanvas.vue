@@ -22,6 +22,8 @@ import { backgroundIntent, elementIntent, loadLock, saveLock } from "@/core/edit
 import { snapCard, type Guide } from "@/core/layout/snap";
 import { previewLink } from "@/core/layout/preview";
 import type { PowerMapDoc, Relation } from "@/core/model/doc";
+import type { CardView } from "@/core/layout/card";
+import { photoHref } from "@/core/render/avatar";
 import {
   emptySelection,
   hitTest,
@@ -36,6 +38,10 @@ import {
 const props = defineProps<{
   doc: PowerMapDoc;
   layout: LayoutResult;
+  /** Вид карточек: полный (как в code2graph) или компактный. */
+  view?: CardView;
+  /** Тема mono: чипы и полоса counterpart серые, как в SVG-экспорте. */
+  mono?: boolean;
   selection?: Selection;
   /** Выделенный узел связи: подсвечиваем точку и держим её активной в панели. */
   picked?: { edge: string; index: number } | null;
@@ -883,6 +889,9 @@ defineExpose({ fit, isDragging, locked, toggleLock });
           v-for="card in orderedCards"
           :key="card.id"
           :card="card"
+          :view="view ?? 'full'"
+          :mono="mono ?? false"
+          :photo="photoHref(doc, card.person)"
           :selected="selectedCards.has(card.id)"
           :drag="dragging && dragging.items.some((i) => i.id === card.id) ? dragging.offset : null"
           :link-target="linkTarget === card.id"

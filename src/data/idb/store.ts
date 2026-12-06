@@ -116,6 +116,13 @@ export async function getAsset(id: string): Promise<AssetRecord | undefined> {
   return req(tx.objectStore(ASSETS).get(id) as IDBRequest<AssetRecord | undefined>);
 }
 
+export async function deleteAsset(id: string): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(ASSETS, "readwrite");
+  tx.objectStore(ASSETS).delete(id);
+  await txDone(tx);
+}
+
 export function collectAssetIds(docs: PowerMapDoc[]): Set<string> {
   const used = new Set<string>();
   for (const doc of docs) {
