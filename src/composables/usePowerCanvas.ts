@@ -23,7 +23,7 @@ import {
   type Side,
 } from "@/core/layout";
 import { backgroundIntent, elementIntent, loadLock, saveLock } from "@/core/edit/gestures";
-import type { PowerMapDoc, Relation } from "@/core/model/doc";
+import type { PowerMapDoc } from "@/core/model/doc";
 import type { PanelSpec } from "@/core/edit/panel";
 import {
   emptySelection,
