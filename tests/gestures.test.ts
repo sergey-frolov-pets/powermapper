@@ -9,7 +9,7 @@ import {
 } from "@/core/edit/gestures";
 
 const background = { locked: false, button: 0, pointerType: "mouse", shiftKey: false, space: false };
-const element = { locked: false, button: 0, space: false, additive: false };
+const element = { locked: false, multiSelect: false, button: 0, space: false, additive: false };
 
 describe("backgroundIntent — нажатие по пустому месту", () => {
   it("левая кнопка без замка рисует рамку выделения", () => {
@@ -51,6 +51,11 @@ describe("elementIntent — нажатие по карточке, рамке и�
 
   it("замок + Shift — только выделение, холст не едет", () => {
     expect(elementIntent({ ...element, locked: true, additive: true })).toBe("none");
+  });
+
+  it("режим «несколько»: карточка не едет, жест — панорама", () => {
+    expect(elementIntent({ ...element, multiSelect: true })).toBe("pan");
+    expect(elementIntent({ ...element, multiSelect: true, locked: true })).toBe("pan");
   });
 
   it("пробел — панорама даже без замка", () => {
