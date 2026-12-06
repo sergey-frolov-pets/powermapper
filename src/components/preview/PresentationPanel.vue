@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onUnmounted, ref, watch, withDefaults } from "vue";
+import { computed, inject, nextTick, onUnmounted, ref, watch } from "vue";
 import type { CSSProperties } from "vue";
 import ActionIcon from "@/components/icons/ActionIcon.vue";
 import IconButton from "@/components/IconButton.vue";
@@ -53,14 +53,12 @@ import type {
   PresentationTextBacking,
 } from "@/core/present/types";
 
-const props = withDefaults(
-  defineProps<{
-    t?: TranslateFn;
-  }>(),
-  {
-    t: () => presentT,
-  },
-);
+const props = defineProps<{
+  /** i18n; по умолчанию — локальный словарь презентации. */
+  t?: TranslateFn;
+}>();
+
+const t: TranslateFn = (key, params) => (props.t ?? presentT)(key, params);
 
 const session = inject(presentationSessionKey);
 if (!session) {
@@ -313,10 +311,10 @@ const selectedEffect = computed(
 );
 const effectTargets = computed(() => {
   const targets: Array<{ id: string; label: string }> = [
-    { id: "diagram", label: props.t("presentation.effectTarget.diagram") },
+    { id: "diagram", label: t("presentation.effectTarget.diagram") },
   ];
   if (session.hasFrame.value) {
-    targets.unshift({ id: "frame", label: props.t("presentation.effectTarget.frame") });
+    targets.unshift({ id: "frame", label: t("presentation.effectTarget.frame") });
   }
   return targets;
 });
