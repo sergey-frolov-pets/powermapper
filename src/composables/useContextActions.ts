@@ -30,7 +30,12 @@ import {
   type ClipboardPayload,
   type RelativeKind,
 } from "@/core/edit/ops";
-import type { ImportGroupOption, PanelAction, PanelSpec } from "@/core/edit/panel";
+import {
+  edgePanelAt,
+  type ImportGroupOption,
+  type PanelAction,
+  type PanelSpec,
+} from "@/core/edit/panel";
 import { COMMS_DRAG_ID, LEGEND_DRAG_ID } from "@/core/render/legend";
 import {
   withPinned,
@@ -147,7 +152,10 @@ export function useContextActions(deps: ContextActionsDeps) {
         actions.push({ id: "edge-move-label", title: "Передвинуть подпись", icon: "text-move" });
       }
       actions.push({ id: "edge-delete", title: "Удалить связь", icon: "trash", danger: true });
-      return { at: { x: link.mid.x + 16, y: link.mid.y }, actions };
+      return {
+        at: edgePanelAt(link, l.cards, actions.length),
+        actions,
+      };
     }
 
     if (!s.cards.length || s.edges.length || s.teams.length) return null;
