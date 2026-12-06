@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import type { LinkPath } from "@/core/layout";
 
-defineProps<{
-  link: LinkPath;
-  selected: boolean;
-  /** Подпись сейчас можно тащить (режим кнопки или выделение). */
-  labelDraggable?: boolean;
-}>();
+withDefaults(
+  defineProps<{
+    link: LinkPath;
+    selected: boolean;
+    /** Подпись сейчас можно тащить (режим кнопки или выделение). */
+    labelDraggable?: boolean;
+    /** Путь линии (под карточками). */
+    showPath?: boolean;
+    /** Подпись (поверх карточек, иначе «релиз» прячется). */
+    showLabel?: boolean;
+  }>(),
+  { showPath: true, showLabel: true },
+);
 
 defineEmits<{
   labelGrab: [event: PointerEvent, id: string];
@@ -20,6 +27,7 @@ defineEmits<{
     :data-id="link.id"
   >
     <path
+      v-if="showPath"
       :d="link.d"
       :stroke="link.color"
       :stroke-dasharray="link.dashed ? '6 4' : undefined"
@@ -28,7 +36,7 @@ defineEmits<{
       :marker-start="link.both ? 'url(#pm-arrow)' : undefined"
     />
     <g
-      v-if="link.relation.label"
+      v-if="showLabel && link.relation.label"
       class="edge-label"
       :class="{ draggable: labelDraggable }"
       :transform="`translate(${link.mid.x} ${link.mid.y})`"

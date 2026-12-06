@@ -153,8 +153,7 @@ defineExpose({
             :key="p.id"
             :link="p"
             :selected="selectedEdges.has(p.id)"
-            :label-draggable="labelMoveEdge === p.id"
-            @label-grab="onLabelGrab"
+            :show-label="false"
           />
         </g>
         <!-- В режиме сдвига подписи убираем hit этой связи — иначе широкая полоса перекрывает текст. -->
@@ -192,7 +191,19 @@ defineExpose({
           @pointerdown="onCardDown($event, card.id)"
           @link-start="onLinkStart($event, card.id)"
         />
-        <!-- Подписи поверх карточек: иначе заголовок команды перекрывается (BL-151). -->
+        <!-- Подписи связей поверх карточек: иначе «релиз» уходит под людей (BL-194). -->
+        <g class="edge-labels">
+          <LinkEdge
+            v-for="p in linkEdges"
+            :key="'label-' + p.id"
+            :link="p"
+            :selected="selectedEdges.has(p.id)"
+            :label-draggable="labelMoveEdge === p.id"
+            :show-path="false"
+            @label-grab="onLabelGrab"
+          />
+        </g>
+        <!-- Подписи рамок поверх карточек: иначе заголовок команды перекрывается (BL-151). -->
         <g class="frame-labels">
           <TeamFrameLabel
             v-for="f in orderedFrames"

@@ -1,596 +1,596 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="7336" height="588" viewBox="0 0 7336 588">
+<svg xmlns="http://www.w3.org/2000/svg" width="5050" height="1096" viewBox="0 0 5050 1096">
   <rect width="100%" height="100%" fill="#ffffff"/>
   <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z" fill="#8c959f"/></marker></defs>
   <g transform="translate(32 32)">
-  <rect x="588" y="-38" width="6684" height="562" rx="14" fill="#f6f8fa" fill-opacity="0.55" stroke="#d0d7de" stroke-dasharray="4 3"/>
-  <text x="602" y="-23" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">Операции</text>
-  <text x="602" y="-23" font-family="system-ui" font-size="11" font-weight="600" fill="#d0d7de">Операции</text>
-  <rect x="386" y="76" width="6684" height="448" rx="14" fill="#f6f8fa" fill-opacity="0.55" stroke="#d0d7de" stroke-dasharray="4 3"/>
-  <text x="400" y="91" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">Продажи</text>
-  <text x="400" y="91" font-family="system-ui" font-size="11" font-weight="600" fill="#d0d7de">Продажи</text>
-  <rect x="-18" y="76" width="6684" height="448" rx="14" fill="#f6f8fa" fill-opacity="0.55" stroke="#d0d7de" stroke-dasharray="4 3"/>
-  <text x="-4" y="91" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">ИТ</text>
-  <text x="-4" y="91" font-family="system-ui" font-size="11" font-weight="600" fill="#d0d7de">ИТ</text>
-  <rect x="184" y="76" width="6684" height="448" rx="14" fill="#f6f8fa" fill-opacity="0.55" stroke="#d0d7de" stroke-dasharray="4 3"/>
-  <text x="198" y="91" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">Финансы</text>
-  <text x="198" y="91" font-family="system-ui" font-size="11" font-weight="600" fill="#d0d7de">Финансы</text>
-  <path d="M 3627 50 V 82 H 3324 V 114" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3627 50 V 82 H 3526 V 114" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3627 50 V 82 H 3728 V 114" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3627 50 V 82 H 3930 V 114" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3324 164 V 191 H 2516 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3324 164 V 191 H 2718 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3324 164 V 191 H 2920 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3526 164 V 201 H 3122 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3526 164 V 201 H 3340 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3526 164 V 201 H 3526 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3728 164 V 191 H 3728 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3728 164 V 191 H 3914 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3728 164 V 191 H 4132 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3930 164 V 201 H 4334 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3930 164 V 201 H 4536 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3930 164 V 201 H 4738 V 228" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 2516 278 V 290 H 92 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 2516 278 V 290 H 294 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 2516 278 V 290 H 496 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 2718 278 V 300 H 698 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 2718 278 V 300 H 900 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 2718 278 V 300 H 1102 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 2920 278 V 310 H 1304 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 2920 278 V 310 H 1506 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 2920 278 V 310 H 1708 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3122 278 V 320 H 1910 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3122 278 V 320 H 2112 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3122 278 V 320 H 2314 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3324 278 V 330 H 2532 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3324 278 V 330 H 2734 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3324 278 V 330 H 2936 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3526 278 V 290 H 3138 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3526 278 V 290 H 3340 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3526 278 V 290 H 3526 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3728 278 V 290 H 3728 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3728 278 V 290 H 3914 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3728 278 V 290 H 4116 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3930 278 V 300 H 4318 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3930 278 V 300 H 4520 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3930 278 V 300 H 4722 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4132 278 V 310 H 4940 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4132 278 V 310 H 5142 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4132 278 V 310 H 5344 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4334 278 V 290 H 5546 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4334 278 V 290 H 5748 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4334 278 V 290 H 5950 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4536 278 V 320 H 6152 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4536 278 V 320 H 6354 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4536 278 V 320 H 6556 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4738 278 V 330 H 6758 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4738 278 V 330 H 6960 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 4738 278 V 330 H 7162 V 342" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 92 392 V 414 H 3021 V 456" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 92 392 V 414 H 3223 V 456" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 92 392 V 414 H 3425 V 456" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 294 392 V 424 H 3627 V 456" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 294 392 V 424 H 3829 V 456" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 294 392 V 424 H 4031 V 456" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 496 392 V 434 H 4233 V 456" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M 3390.4 114 C 3447.1 135.4, 3532.1 103.4, 3560.6 50" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 2718 278 C 2718 304, 2516 304, 2516 278" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 3728 278 C 3728 304, 3526 304, 3526 278" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 4738 278 C 4738 304, 4536 304, 4536 278" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 900 392 C 900 418, 698 418, 698 392" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 1910 392 C 1910 418, 1708 418, 1708 392" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 2920 392 C 2920 418, 2718 418, 2718 392" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 3930 392 C 3930 418, 3728 418, 3728 392" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 4940 392 C 4940 418, 4738 418, 4738 392" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 5950 392 C 5950 418, 5748 418, 5748 392" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 6960 392 C 6960 418, 6758 418, 6758 392" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 3627 506 C 3627 532, 3425 532, 3425 506" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <path d="M 3618 139 C 3673 187.4, 3783 187.4, 3838 139" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
-  <text x="3728" y="189.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
-  <text x="3728" y="189.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
-  <path d="M 3416 253 C 3471 301.4, 3581 301.4, 3636 253" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
-  <text x="3526" y="303.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
-  <text x="3526" y="303.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
-  <path d="M 4646 255.4 C 3579.4 218.7, 1449.4 273.3, 386 364.6" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
-  <text x="2514.8" y="276" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
-  <text x="2514.8" y="276" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
-  <path d="M 1396 367 C 1451 415.4, 1561 415.4, 1616 367" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
-  <text x="1506" y="417.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
-  <text x="1506" y="417.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
-  <path d="M 2810 367 C 2865 415.4, 2975 415.4, 3030 367" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
-  <text x="2920" y="417.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
-  <text x="2920" y="417.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
-  <path d="M 4224 367 C 4279 415.4, 4389 415.4, 4444 367" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
-  <text x="4334" y="417.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
-  <text x="4334" y="417.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
-  <path d="M 5638 367 C 5693 415.4, 5803 415.4, 5858 367" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
-  <text x="5748" y="417.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
-  <text x="5748" y="417.3" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
-  <path d="M 6868 369.7 C 5927.4 332.9, 4049.9 387.2, 3113 478.3" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
-  <text x="4989.1" y="390" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
-  <text x="4989.1" y="390" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
-  <path d="M 4031 506 C 4031 532, 4233 532, 4233 506" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
-  <text x="4132" y="539.5" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
-  <text x="4132" y="539.5" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
-  <g transform="translate(3535 0)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
+  <rect x="396" y="-38" width="4572" height="1032" rx="14" fill="#f6f8fa" fill-opacity="0.55" stroke="#d0d7de" stroke-dasharray="4 3"/>
+  <text x="410" y="-23" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">Операции</text>
+  <text x="410" y="-23" font-family="system-ui" font-size="11" font-weight="600" fill="#d0d7de">Операции</text>
+  <rect x="258" y="170" width="4572" height="824" rx="14" fill="#f6f8fa" fill-opacity="0.55" stroke="#d0d7de" stroke-dasharray="4 3"/>
+  <text x="272" y="185" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">Продажи</text>
+  <text x="272" y="185" font-family="system-ui" font-size="11" font-weight="600" fill="#d0d7de">Продажи</text>
+  <rect x="-18" y="170" width="4572" height="824" rx="14" fill="#f6f8fa" fill-opacity="0.55" stroke="#d0d7de" stroke-dasharray="4 3"/>
+  <text x="-4" y="185" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">ИТ</text>
+  <text x="-4" y="185" font-family="system-ui" font-size="11" font-weight="600" fill="#d0d7de">ИТ</text>
+  <rect x="120" y="170" width="4572" height="824" rx="14" fill="#f6f8fa" fill-opacity="0.55" stroke="#d0d7de" stroke-dasharray="4 3"/>
+  <text x="134" y="185" font-family="system-ui" font-size="11" font-weight="600" fill="none" stroke="#fff" stroke-width="3">Финансы</text>
+  <text x="134" y="185" font-family="system-ui" font-size="11" font-weight="600" fill="#d0d7de">Финансы</text>
+  <path d="M 2475 144 V 176 H 2268 V 208" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2475 144 V 176 H 2406 V 208" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2475 144 V 176 H 2544 V 208" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2475 144 V 176 H 2682 V 208" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2268 352 V 379 H 1716 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2268 352 V 379 H 1854 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2268 352 V 379 H 1992 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2406 352 V 389 H 2130 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2406 352 V 389 H 2284 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2406 352 V 389 H 2406 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2544 352 V 379 H 2544 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2544 352 V 379 H 2666 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2544 352 V 379 H 2820 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2682 352 V 389 H 2958 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2682 352 V 389 H 3096 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2682 352 V 389 H 3234 V 416" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 1716 560 V 572 H 60 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 1716 560 V 572 H 198 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 1716 560 V 572 H 336 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 1854 560 V 582 H 474 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 1854 560 V 582 H 612 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 1854 560 V 582 H 750 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 1992 560 V 592 H 888 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 1992 560 V 592 H 1026 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 1992 560 V 592 H 1164 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2130 560 V 602 H 1302 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2130 560 V 602 H 1440 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2130 560 V 602 H 1578 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2268 560 V 612 H 1732 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2268 560 V 612 H 1870 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2268 560 V 612 H 2008 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2406 560 V 572 H 2146 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2406 560 V 572 H 2284 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2406 560 V 572 H 2406 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2544 560 V 572 H 2544 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2544 560 V 572 H 2666 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2544 560 V 572 H 2804 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2682 560 V 582 H 2942 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2682 560 V 582 H 3080 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2682 560 V 582 H 3218 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2820 560 V 592 H 3372 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2820 560 V 592 H 3510 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2820 560 V 592 H 3648 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2958 560 V 572 H 3786 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2958 560 V 572 H 3924 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2958 560 V 572 H 4062 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 3096 560 V 602 H 4200 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 3096 560 V 602 H 4338 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 3096 560 V 602 H 4476 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 3234 560 V 612 H 4614 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 3234 560 V 612 H 4752 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 3234 560 V 612 H 4890 V 624" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 60 768 V 790 H 2061 V 832" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 60 768 V 790 H 2199 V 832" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 60 768 V 790 H 2337 V 832" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 198 768 V 800 H 2475 V 832" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 198 768 V 800 H 2613 V 832" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 198 768 V 800 H 2751 V 832" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 336 768 V 810 H 2889 V 832" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 2252 208 L 2252 168 Q 2252 154, 2266 154 L 2438 154 Q 2443 154, 2443 149 L 2443 144" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 1794 488 C 1794 490.9, 1793.9 499.9, 1793.8 505.2 C 1793.7 510.6, 1793.5 515.6, 1793.2 520.2 C 1793 524.8, 1792.7 529, 1792.3 532.8 C 1792 536.6, 1791.6 540.1, 1791.2 543.1 C 1790.8 546.2, 1790.3 548.9, 1789.8 551.2 C 1789.3 553.5, 1788.8 555.4, 1788.3 556.9 C 1787.8 558.4, 1787.2 559.6, 1786.7 560.4 C 1786.1 561.1, 1785.6 561.5, 1785 561.5 C 1784.4 561.5, 1783.9 561.1, 1783.3 560.4 C 1782.8 559.6, 1782.2 558.4, 1781.7 556.9 C 1781.2 555.4, 1780.7 553.5, 1780.2 551.2 C 1779.7 548.9, 1779.2 546.2, 1778.8 543.1 C 1778.4 540.1, 1778 536.6, 1777.7 532.8 C 1777.3 529, 1777 524.8, 1776.8 520.2 C 1776.5 515.6, 1776.3 510.6, 1776.2 505.2 C 1776.1 499.9, 1776 490.9, 1776 488" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 2484 507.2 C 2484 509.5, 2483.9 516.7, 2483.8 521 C 2483.7 525.4, 2483.5 529.3, 2483.2 533 C 2483 536.7, 2482.7 540.1, 2482.3 543.1 C 2482 546.1, 2481.6 548.8, 2481.2 551.2 C 2480.8 553.6, 2480.3 555.7, 2479.8 557.4 C 2479.3 559.1, 2478.8 560.5, 2478.3 561.6 C 2477.8 562.7, 2477.2 563.4, 2476.7 563.8 C 2476.1 564.2, 2475.6 564.2, 2475 563.9 C 2474.4 563.6, 2473.9 563, 2473.3 562 C 2472.8 561, 2472.2 559.6, 2471.7 557.9 C 2471.2 556.2, 2470.7 554.2, 2470.2 551.8 C 2469.7 549.3, 2469.2 546.6, 2468.8 543.4 C 2468.4 540.3, 2468 536.8, 2467.7 532.9 C 2467.3 529, 2467 524.8, 2466.8 520.2 C 2466.5 515.6, 2466.3 510.6, 2466.2 505.2 C 2466.1 499.9, 2466 490.9, 2466 488" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 3174 488 C 3174 490.9, 3173.9 499.9, 3173.8 505.2 C 3173.7 510.6, 3173.5 515.6, 3173.2 520.2 C 3173 524.8, 3172.7 529, 3172.3 532.8 C 3172 536.6, 3171.6 540.1, 3171.2 543.1 C 3170.8 546.2, 3170.3 548.9, 3169.8 551.2 C 3169.3 553.5, 3168.8 555.4, 3168.3 556.9 C 3167.8 558.4, 3167.2 559.6, 3166.7 560.4 C 3166.1 561.1, 3165.6 561.5, 3165 561.5 C 3164.4 561.5, 3163.9 561.1, 3163.3 560.4 C 3162.8 559.6, 3162.2 558.4, 3161.7 556.9 C 3161.2 555.4, 3160.7 553.5, 3160.2 551.2 C 3159.7 548.9, 3159.2 546.2, 3158.8 543.1 C 3158.4 540.1, 3158 536.6, 3157.7 532.8 C 3157.3 529, 3157 524.8, 3156.8 520.2 C 3156.5 515.6, 3156.3 510.6, 3156.2 505.2 C 3156.1 499.9, 3156 490.9, 3156 488" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 552 696 C 552 698.9, 551.9 707.9, 551.8 713.2 C 551.7 718.6, 551.5 723.6, 551.2 728.2 C 551 732.8, 550.7 737, 550.3 740.8 C 550 744.6, 549.6 748.1, 549.2 751.1 C 548.8 754.2, 548.3 756.9, 547.8 759.2 C 547.3 761.5, 546.8 763.4, 546.3 764.9 C 545.8 766.4, 545.2 767.6, 544.7 768.4 C 544.1 769.1, 543.6 769.5, 543 769.5 C 542.4 769.5, 541.9 769.1, 541.3 768.4 C 540.8 767.6, 540.2 766.4, 539.7 764.9 C 539.2 763.4, 538.7 761.5, 538.2 759.2 C 537.7 756.9, 537.2 754.2, 536.8 751.1 C 536.4 748.1, 536 744.6, 535.7 740.8 C 535.3 737, 535 732.8, 534.8 728.2 C 534.5 723.6, 534.3 718.6, 534.2 713.2 C 534.1 707.9, 534 698.9, 534 696" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 1242 696 C 1242 698.9, 1241.9 707.9, 1241.8 713.2 C 1241.7 718.6, 1241.5 723.6, 1241.2 728.2 C 1241 732.8, 1240.7 737, 1240.3 740.8 C 1240 744.6, 1239.6 748.1, 1239.2 751.1 C 1238.8 754.2, 1238.3 756.9, 1237.8 759.2 C 1237.3 761.5, 1236.8 763.4, 1236.3 764.9 C 1235.8 766.4, 1235.2 767.6, 1234.7 768.4 C 1234.1 769.1, 1233.6 769.5, 1233 769.5 C 1232.4 769.5, 1231.9 769.1, 1231.3 768.4 C 1230.8 767.6, 1230.2 766.4, 1229.7 764.9 C 1229.2 763.4, 1228.7 761.5, 1228.2 759.2 C 1227.7 756.9, 1227.2 754.2, 1226.8 751.1 C 1226.4 748.1, 1226 744.6, 1225.7 740.8 C 1225.3 737, 1225 732.8, 1224.8 728.2 C 1224.5 723.6, 1224.3 718.6, 1224.2 713.2 C 1224.1 707.9, 1224 698.9, 1224 696" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 1932 696 C 1932 698.9, 1931.9 707.9, 1931.8 713.2 C 1931.7 718.6, 1931.5 723.6, 1931.2 728.2 C 1931 732.8, 1930.7 737, 1930.3 740.9 C 1930 744.8, 1929.6 748.3, 1929.2 751.4 C 1928.8 754.6, 1928.3 757.3, 1927.8 759.8 C 1927.3 762.2, 1926.8 764.2, 1926.3 765.9 C 1925.8 767.6, 1925.2 769, 1924.7 770 C 1924.1 771, 1923.6 771.6, 1923 771.9 C 1922.4 772.2, 1921.9 772.2, 1921.3 771.8 C 1920.8 771.4, 1920.2 770.7, 1919.7 769.6 C 1919.2 768.5, 1918.7 767.1, 1918.2 765.4 C 1917.7 763.7, 1917.2 761.6, 1916.8 759.2 C 1916.4 756.8, 1916 754.1, 1915.7 751.1 C 1915.3 748.1, 1915 744.7, 1914.8 741 C 1914.5 737.3, 1914.3 733.4, 1914.2 729 C 1914.1 724.7, 1914 717.5, 1914 715.2" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 2622 696 C 2622 698.9, 2621.9 707.9, 2621.8 713.2 C 2621.7 718.6, 2621.5 723.6, 2621.2 728.2 C 2621 732.8, 2620.7 737, 2620.3 740.8 C 2620 744.6, 2619.6 748.1, 2619.2 751.1 C 2618.8 754.2, 2618.3 756.9, 2617.8 759.2 C 2617.3 761.5, 2616.8 763.4, 2616.3 764.9 C 2615.8 766.4, 2615.2 767.6, 2614.7 768.4 C 2614.1 769.1, 2613.6 769.5, 2613 769.5 C 2612.4 769.5, 2611.9 769.1, 2611.3 768.4 C 2610.8 767.6, 2610.2 766.4, 2609.7 764.9 C 2609.2 763.4, 2608.7 761.5, 2608.2 759.2 C 2607.7 756.9, 2607.2 754.2, 2606.8 751.1 C 2606.4 748.1, 2606 744.6, 2605.7 740.8 C 2605.3 737, 2605 732.8, 2604.8 728.2 C 2604.5 723.6, 2604.3 718.6, 2604.2 713.2 C 2604.1 707.9, 2604 698.9, 2604 696" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 3312 696 C 3312 698.9, 3311.9 707.9, 3311.8 713.2 C 3311.7 718.6, 3311.5 723.6, 3311.2 728.2 C 3311 732.8, 3310.7 737, 3310.3 740.8 C 3310 744.6, 3309.6 748.1, 3309.2 751.1 C 3308.8 754.2, 3308.3 756.9, 3307.8 759.2 C 3307.3 761.5, 3306.8 763.4, 3306.3 764.9 C 3305.8 766.4, 3305.2 767.6, 3304.7 768.4 C 3304.1 769.1, 3303.6 769.5, 3303 769.5 C 3302.4 769.5, 3301.9 769.1, 3301.3 768.4 C 3300.8 767.6, 3300.2 766.4, 3299.7 764.9 C 3299.2 763.4, 3298.7 761.5, 3298.2 759.2 C 3297.7 756.9, 3297.2 754.2, 3296.8 751.1 C 3296.4 748.1, 3296 744.6, 3295.7 740.8 C 3295.3 737, 3295 732.8, 3294.8 728.2 C 3294.5 723.6, 3294.3 718.6, 3294.2 713.2 C 3294.1 707.9, 3294 698.9, 3294 696" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 4002 715.2 C 4002 717.5, 4001.9 724.7, 4001.8 729 C 4001.7 733.4, 4001.5 737.3, 4001.2 741 C 4001 744.7, 4000.7 748.1, 4000.3 751.1 C 4000 754.1, 3999.6 756.8, 3999.2 759.2 C 3998.8 761.6, 3998.3 763.7, 3997.8 765.4 C 3997.3 767.1, 3996.8 768.5, 3996.3 769.6 C 3995.8 770.7, 3995.2 771.4, 3994.7 771.8 C 3994.1 772.2, 3993.6 772.2, 3993 771.9 C 3992.4 771.6, 3991.9 771, 3991.3 770 C 3990.8 769, 3990.2 767.6, 3989.7 765.9 C 3989.2 764.2, 3988.7 762.2, 3988.2 759.8 C 3987.7 757.3, 3987.2 754.6, 3986.8 751.4 C 3986.4 748.3, 3986 744.8, 3985.7 740.9 C 3985.3 737, 3985 732.8, 3984.8 728.2 C 3984.5 723.6, 3984.3 718.6, 3984.2 713.2 C 3984.1 707.9, 3984 698.9, 3984 696" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 4692 696 C 4692 698.9, 4691.9 707.9, 4691.8 713.2 C 4691.7 718.6, 4691.5 723.6, 4691.2 728.2 C 4691 732.8, 4690.7 737, 4690.3 740.8 C 4690 744.6, 4689.6 748.1, 4689.2 751.1 C 4688.8 754.2, 4688.3 756.9, 4687.8 759.2 C 4687.3 761.5, 4686.8 763.4, 4686.3 764.9 C 4685.8 766.4, 4685.2 767.6, 4684.7 768.4 C 4684.1 769.1, 4683.6 769.5, 4683 769.5 C 4682.4 769.5, 4681.9 769.1, 4681.3 768.4 C 4680.8 767.6, 4680.2 766.4, 4679.7 764.9 C 4679.2 763.4, 4678.7 761.5, 4678.2 759.2 C 4677.7 756.9, 4677.2 754.2, 4676.8 751.1 C 4676.4 748.1, 4676 744.6, 4675.7 740.8 C 4675.3 737, 4675 732.8, 4674.8 728.2 C 4674.5 723.6, 4674.3 718.6, 4674.2 713.2 C 4674.1 707.9, 4674 698.9, 4674 696" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 2415 904 C 2415 906.9, 2414.9 915.9, 2414.8 921.2 C 2414.7 926.6, 2414.5 931.6, 2414.2 936.2 C 2414 940.8, 2413.7 945, 2413.3 948.8 C 2413 952.6, 2412.6 956.1, 2412.2 959.1 C 2411.8 962.2, 2411.3 964.9, 2410.8 967.2 C 2410.3 969.5, 2409.8 971.4, 2409.3 972.9 C 2408.8 974.4, 2408.2 975.6, 2407.7 976.4 C 2407.1 977.1, 2406.6 977.5, 2406 977.5 C 2405.4 977.5, 2404.9 977.1, 2404.3 976.4 C 2403.8 975.6, 2403.2 974.4, 2402.7 972.9 C 2402.2 971.4, 2401.7 969.5, 2401.2 967.2 C 2400.7 964.9, 2400.2 962.2, 2399.8 959.1 C 2399.4 956.1, 2399 952.6, 2398.7 948.8 C 2398.3 945, 2398 940.8, 2397.8 936.2 C 2397.5 931.6, 2397.3 926.6, 2397.2 921.2 C 2397.1 915.9, 2397 906.9, 2397 904" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 2466 280 L 2466 800 Q 2466 814, 2480 814 L 2608 814 Q 2622 814, 2622 800 L 2622 280" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 2328 488 L 2328 418 Q 2328 404, 2342 404 L 2470 404 Q 2484 404, 2484 418 L 2484 468.8" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 3205.2 560 L 3205.2 569 Q 3205.2 578, 3196.2 578 L 228 578 Q 214 578, 214 592 L 214 624" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 948 696 L 948 554 Q 948 540, 962 540 L 1090 540 Q 1104 540, 1104 554 L 1104 696" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 1914 676.8 L 1914 356 Q 1914 342, 1928 342 L 2056 342 Q 2070 342, 2070 356 L 2070 696" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 2880 696 L 2880 802 Q 2880 816, 2894 816 L 3022 816 Q 3036 816, 3036 802 L 3036 696" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 3846 696 L 3846 554 Q 3846 540, 3860 540 L 3988 540 Q 4002 540, 4002 554 L 4002 676.8" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 4752 768 L 4752 777 Q 4752 786, 4743 786 L 2091 786 Q 2077 786, 2077 800 L 2077 832" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M 2811 904 C 2811 906.9, 2811.1 915.9, 2811.2 921.2 C 2811.3 926.6, 2811.5 931.6, 2811.8 936.2 C 2812 940.8, 2812.3 945, 2812.7 948.8 C 2813 952.6, 2813.4 956.1, 2813.8 959.1 C 2814.2 962.2, 2814.7 964.9, 2815.2 967.2 C 2815.7 969.5, 2816.2 971.4, 2816.7 972.9 C 2817.2 974.4, 2817.8 975.6, 2818.3 976.4 C 2818.9 977.1, 2819.4 977.5, 2820 977.5 C 2820.6 977.5, 2821.1 977.1, 2821.7 976.4 C 2822.2 975.6, 2822.8 974.4, 2823.3 972.9 C 2823.8 971.4, 2824.3 969.5, 2824.8 967.2 C 2825.3 964.9, 2825.8 962.2, 2826.2 959.1 C 2826.6 956.1, 2827 952.6, 2827.3 948.8 C 2827.7 945, 2828 940.8, 2828.2 936.2 C 2828.5 931.6, 2828.7 926.6, 2828.8 921.2 C 2828.9 915.9, 2829 906.9, 2829 904" fill="none" stroke="#cf222e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <g transform="translate(2415 0)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 1</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 1</text>
   </g>
-  <g transform="translate(3232 114)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
+  <g transform="translate(2208 208)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 2</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 2</text>
   </g>
-  <g transform="translate(3434 114)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
+  <g transform="translate(2346 208)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 3</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 3</text>
   </g>
-  <g transform="translate(3636 114)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
+  <g transform="translate(2484 208)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 4</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 4</text>
   </g>
-  <g transform="translate(3838 114)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
+  <g transform="translate(2622 208)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 5</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 5</text>
   </g>
-  <g transform="translate(2424 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С6</text>
+  <g transform="translate(1656 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С6</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 6</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 6</text>
   </g>
-  <g transform="translate(2626 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С7</text>
+  <g transform="translate(1794 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С7</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 7</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 7</text>
   </g>
-  <g transform="translate(2828 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С8</text>
+  <g transform="translate(1932 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С8</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 8</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 8</text>
   </g>
-  <g transform="translate(3030 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С9</text>
+  <g transform="translate(2070 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С9</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 9</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 9</text>
   </g>
-  <g transform="translate(3232 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
+  <g transform="translate(2208 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 10</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 10</text>
   </g>
-  <g transform="translate(3434 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
+  <g transform="translate(2346 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 11</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 11</text>
   </g>
-  <g transform="translate(3636 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
+  <g transform="translate(2484 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 12</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 12</text>
   </g>
-  <g transform="translate(3838 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
+  <g transform="translate(2622 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 13</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 13</text>
   </g>
-  <g transform="translate(4040 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
+  <g transform="translate(2760 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 14</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 14</text>
   </g>
-  <g transform="translate(4242 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
+  <g transform="translate(2898 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 15</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 15</text>
   </g>
-  <g transform="translate(4444 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
+  <g transform="translate(3036 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 16</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 16</text>
   </g>
-  <g transform="translate(4646 228)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
+  <g transform="translate(3174 416)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 17</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 17</text>
   </g>
-  <g transform="translate(0 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
+  <g transform="translate(0 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 18</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 18</text>
   </g>
-  <g transform="translate(202 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
+  <g transform="translate(138 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С1</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 19</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 19</text>
   </g>
-  <g transform="translate(404 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
+  <g transform="translate(276 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 20</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 20</text>
   </g>
-  <g transform="translate(606 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
+  <g transform="translate(414 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 21</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 21</text>
   </g>
-  <g transform="translate(808 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
+  <g transform="translate(552 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 22</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 22</text>
   </g>
-  <g transform="translate(1010 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
+  <g transform="translate(690 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 23</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 23</text>
   </g>
-  <g transform="translate(1212 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
+  <g transform="translate(828 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 24</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 24</text>
   </g>
-  <g transform="translate(1414 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
+  <g transform="translate(966 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 25</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 25</text>
   </g>
-  <g transform="translate(1616 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
+  <g transform="translate(1104 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 26</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 26</text>
   </g>
-  <g transform="translate(1818 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
+  <g transform="translate(1242 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 27</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 27</text>
   </g>
-  <g transform="translate(2020 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
+  <g transform="translate(1380 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 28</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 28</text>
   </g>
-  <g transform="translate(2222 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
+  <g transform="translate(1518 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С2</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 29</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 29</text>
   </g>
-  <g transform="translate(2424 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
+  <g transform="translate(1656 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 30</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 30</text>
   </g>
-  <g transform="translate(2626 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
+  <g transform="translate(1794 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 31</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 31</text>
   </g>
-  <g transform="translate(2828 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
+  <g transform="translate(1932 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 32</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 32</text>
   </g>
-  <g transform="translate(3030 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
+  <g transform="translate(2070 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 33</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 33</text>
   </g>
-  <g transform="translate(3232 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
+  <g transform="translate(2208 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 34</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 34</text>
   </g>
-  <g transform="translate(3434 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
+  <g transform="translate(2346 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 35</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 35</text>
   </g>
-  <g transform="translate(3636 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
+  <g transform="translate(2484 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 36</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 36</text>
   </g>
-  <g transform="translate(3838 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
+  <g transform="translate(2622 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 37</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 37</text>
   </g>
-  <g transform="translate(4040 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
+  <g transform="translate(2760 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 38</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 38</text>
   </g>
-  <g transform="translate(4242 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
+  <g transform="translate(2898 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С3</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 39</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 39</text>
   </g>
-  <g transform="translate(4444 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
+  <g transform="translate(3036 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 40</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 40</text>
   </g>
-  <g transform="translate(4646 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
+  <g transform="translate(3174 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 41</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 41</text>
   </g>
-  <g transform="translate(4848 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
+  <g transform="translate(3312 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 42</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 42</text>
   </g>
-  <g transform="translate(5050 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
+  <g transform="translate(3450 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 43</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 43</text>
   </g>
-  <g transform="translate(5252 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
+  <g transform="translate(3588 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 44</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 44</text>
   </g>
-  <g transform="translate(5454 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
+  <g transform="translate(3726 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 45</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 45</text>
   </g>
-  <g transform="translate(5656 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
+  <g transform="translate(3864 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 46</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 46</text>
   </g>
-  <g transform="translate(5858 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
+  <g transform="translate(4002 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 47</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 47</text>
   </g>
-  <g transform="translate(6060 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
+  <g transform="translate(4140 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 48</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 48</text>
   </g>
-  <g transform="translate(6262 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
+  <g transform="translate(4278 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С4</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 49</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 49</text>
   </g>
-  <g transform="translate(6464 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
+  <g transform="translate(4416 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 50</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 50</text>
   </g>
-  <g transform="translate(6666 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
+  <g transform="translate(4554 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 51</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 51</text>
   </g>
-  <g transform="translate(6868 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
+  <g transform="translate(4692 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 52</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 52</text>
   </g>
-  <g transform="translate(7070 342)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
+  <g transform="translate(4830 624)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 53</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 53</text>
   </g>
-  <g transform="translate(2929 456)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
+  <g transform="translate(2001 832)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 54</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 54</text>
   </g>
-  <g transform="translate(3131 456)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
+  <g transform="translate(2139 832)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 55</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 55</text>
   </g>
-  <g transform="translate(3333 456)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
+  <g transform="translate(2277 832)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 56</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 56</text>
   </g>
-  <g transform="translate(3535 456)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
+  <g transform="translate(2415 832)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 57</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 57</text>
   </g>
-  <g transform="translate(3737 456)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#8c959f"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
+  <g transform="translate(2553 832)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#8c959f" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#8c959f"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 58</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 58</text>
   </g>
-  <g transform="translate(3939 456)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#f0883e"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
+  <g transform="translate(2691 832)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#f0883e" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#f0883e"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С5</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 59</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 59</text>
   </g>
-  <g transform="translate(4141 456)">
-    <rect width="184" height="50" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
-    <rect x="0" y="6" width="3" height="38" rx="1.5" fill="#4ac26b"/>
-    <rect x="12" y="11" width="28" height="28" rx="14" fill="#eaeef2"/>
-    <text x="26" y="29" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С6</text>
+  <g transform="translate(2829 832)">
+    <rect width="120" height="144" rx="10" fill="#fff" stroke="#4ac26b" stroke-width="1.4"/>
+    <rect x="0" y="6" width="3" height="132" rx="1.5" fill="#4ac26b"/>
+    <rect x="12" y="58" width="28" height="28" rx="14" fill="#eaeef2"/>
+    <text x="26" y="76" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#57606a">С6</text>
     <text x="50" y="23" font-family="system-ui" font-size="13" font-weight="600" fill="#1f2328">Сотрудник 60</text>
     <text x="50" y="40" font-family="system-ui" font-size="11" fill="#57606a">Должность 60</text>
   </g>
+  <text x="2544" y="826" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
+  <text x="2544" y="826" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
+  <text x="2406" y="384" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
+  <text x="2406" y="384" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
+  <text x="1709.6" y="590" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
+  <text x="1709.6" y="590" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
+  <text x="1026" y="520" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
+  <text x="1026" y="520" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
+  <text x="1992" y="322" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
+  <text x="1992" y="322" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
+  <text x="2958" y="828" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
+  <text x="2958" y="828" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
+  <text x="3924" y="520" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
+  <text x="3924" y="520" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
+  <text x="3414.5" y="808" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
+  <text x="3414.5" y="808" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
+  <text x="2850.2" y="1015.8" text-anchor="middle" font-family="system-ui" font-size="11" fill="none" stroke="#fff" stroke-width="3">блок</text>
+  <text x="2850.2" y="1015.8" text-anchor="middle" font-family="system-ui" font-size="11" fill="#cf222e">блок</text>
   </g>
 </svg>

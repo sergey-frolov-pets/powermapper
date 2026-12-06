@@ -294,13 +294,25 @@ function beautifyLinks(links: LinkPath[], cards: PlacedCard[], frames: TeamFrame
     cards.map((c) => ({ id: c.id, x: c.x, y: c.y, width: c.width, height: c.height })),
     frames.map((f) => ({ id: f.id, x: f.x, y: f.y, width: f.width, height: f.height })),
   );
+  const cardBoxes = cards.map((c) => ({
+    x: c.x,
+    y: c.y,
+    width: c.width,
+    height: c.height,
+  }));
   for (const link of links) {
     refreshRouteDrawing(link, (pts, radius) => roundedPath(pts, radius ?? LINK_CORNER));
     // Ручная подпись не должна уезжать после разноса полок.
     if (link.relation.labelAt) {
       link.mid = { x: round(link.relation.labelAt.x), y: round(link.relation.labelAt.y) };
     } else if (link.relation.label) {
-      link.mid = labelAnchor(link.points, link.from, link.to);
+      const foreign = links
+        .filter((other) => other.id !== link.id)
+        .map((other) => other.points);
+      link.mid = labelAnchor(link.points, link.from, link.to, {
+        cards: cardBoxes,
+        foreign,
+      });
     }
   }
 }
@@ -322,14 +334,66 @@ export function elbowPolyline(e: ReportingElbow): Point[] {
   ];
 }
 
+function distPointToSegment(
+  p: { x: number; y: number },
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+  return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+}
+
+function distPointToPoly(
+  p: { x: number; y: number },
+  poly: readonly { x: number; y: number }[],
+): number {
+  if (poly.length === 0) return Infinity;
+  if (poly.length === 1) return Math.hypot(p.x - poly[0].x, p.y - poly[0].y);
+  let best = Infinity;
+  for (let i = 0; i < poly.length - 1; i += 1) {
+    best = Math.min(best, distPointToSegment(p, poly[i], poly[i + 1]));
+  }
+  return best;
+}
+
+/** Отрицательно внутри карточки — подпись там нечитаема. */
+function clearanceToCard(
+  p: { x: number; y: number },
+  card: { x: number; y: number; width: number; height: number },
+): number {
+  const dx = Math.max(card.x - p.x, 0, p.x - (card.x + card.width));
+  const dy = Math.max(card.y - p.y, 0, p.y - (card.y + card.height));
+  if (dx === 0 && dy === 0) {
+    const inset = Math.min(
+      p.x - card.x,
+      card.x + card.width - p.x,
+      p.y - card.y,
+      card.y + card.height - p.y,
+    );
+    return -inset;
+  }
+  return Math.hypot(dx, dy);
+}
+
+export interface LabelAvoid {
+  cards?: readonly { x: number; y: number; width: number; height: number }[];
+  /** Чужие трассы (подчинение рядом с «релиз» и т.п.). */
+  foreign?: readonly (readonly { x: number; y: number }[])[];
+}
+
 /**
- * Подпись рядом с трассой, не на штрихе: смещение по нормали к сегменту.
- * Иначе пунктир «блокер» читается как красное подчёркивание текста.
+ * Подпись рядом с трассой, не на штрихе и не на чужой линии/карточке.
+ * Пробуем обе стороны нормали и несколько амплитуд — иначе «релиз»
+ * садится на полку подчинения и пропадает в примере.
  */
 function labelAnchor(
   points: readonly { x: number; y: number }[],
   from: { x: number; y: number },
   to: { x: number; y: number },
+  avoid?: LabelAvoid,
 ): { x: number; y: number } {
   if (points.length === 0) return { x: round(from.x), y: round(from.y - 14) };
   const i = Math.min(points.length - 2, Math.max(0, Math.floor((points.length - 1) / 2)));
@@ -350,9 +414,40 @@ function labelAnchor(
     nx = -nx;
     ny = -ny;
   }
-  // Чуть вверх, если почти горизонталь — текст не режет линию.
   const lift = Math.abs(nx) > Math.abs(ny) ? 0 : -4;
-  return { x: round(mx + nx * 16), y: round(my + ny * 16 + lift) };
+  const sides: Array<{ x: number; y: number }> = [
+    { x: nx, y: ny },
+    { x: -nx, y: -ny },
+  ];
+  const amps = avoid ? [16, 26, 38, 52] : [16];
+  let best = { x: mx + nx * 16, y: my + ny * 16 + lift };
+  let bestScore = -Infinity;
+  for (const side of sides) {
+    for (const amp of amps) {
+      const cand = { x: mx + side.x * amp, y: my + side.y * amp + lift };
+      let score = amp === 16 && side.x === nx && side.y === ny ? 1 : 0;
+      if (avoid?.cards) {
+        let cardClear = Infinity;
+        for (const card of avoid.cards) {
+          cardClear = Math.min(cardClear, clearanceToCard(cand, card));
+        }
+        // Внутри карточки — сильно штрафуем.
+        score += cardClear < 0 ? cardClear * 8 : Math.min(cardClear, 36);
+      }
+      if (avoid?.foreign) {
+        let edgeClear = Infinity;
+        for (const poly of avoid.foreign) {
+          edgeClear = Math.min(edgeClear, distPointToPoly(cand, poly));
+        }
+        score += Math.min(edgeClear, 28) * 2;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = cand;
+      }
+    }
+  }
+  return { x: round(best.x), y: round(best.y) };
 }
 
 function round(n: number): number {
