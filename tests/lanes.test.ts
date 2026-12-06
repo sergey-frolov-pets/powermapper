@@ -5,12 +5,63 @@ import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout } from "@/core/layout/layout";
 import {
   compressLane,
+  nudgeOffCorners,
   separateHorizontals,
   separateLinkLanes,
   spreadContacts,
   type LaneCard,
   type LaneRoute,
 } from "@/core/layout/lanes";
+import { borderPoint, cornerInset } from "@/core/layout/link";
+
+describe("якоря связей", () => {
+  it("borderPoint не садится на угол даже при диагональном луче", () => {
+    const box = { x: 0, y: 0, width: 120, height: 144 };
+    const insetX = cornerInset(box.width);
+    const insetY = cornerInset(box.height);
+    const samples = [
+      { x: 120, y: 144 },
+      { x: -40, y: -40 },
+      { x: 200, y: -20 },
+      { x: -10, y: 200 },
+    ];
+    for (const toward of samples) {
+      const p = borderPoint(box, toward);
+      const onVertical = Math.abs(p.x - box.x) < 0.6 || Math.abs(p.x - (box.x + box.width)) < 0.6;
+      const onHorizontal = Math.abs(p.y - box.y) < 0.6 || Math.abs(p.y - (box.y + box.height)) < 0.6;
+      expect(onVertical || onHorizontal).toBe(true);
+      if (onHorizontal) {
+        expect(p.x).toBeGreaterThanOrEqual(box.x + insetX - 0.1);
+        expect(p.x).toBeLessThanOrEqual(box.x + box.width - insetX + 0.1);
+      }
+      if (onVertical) {
+        expect(p.y).toBeGreaterThanOrEqual(box.y + insetY - 0.1);
+        expect(p.y).toBeLessThanOrEqual(box.y + box.height - insetY + 0.1);
+      }
+    }
+  });
+
+  it("nudgeOffCorners уводит одиночный якорь с угла", () => {
+    const cards: LaneCard[] = [{ id: "a", x: 0, y: 0, width: 120, height: 80 }];
+    const routes: LaneRoute[] = [
+      {
+        points: [
+          { x: 0, y: 0 },
+          { x: 0, y: -20 },
+          { x: -40, y: -20 },
+        ],
+        shape: "elbow",
+        kind: "influence",
+        fromId: "a",
+        toId: "b",
+      },
+    ];
+    nudgeOffCorners(routes, cards);
+    const inset = cornerInset(120);
+    expect(routes[0].points[0].x).toBeGreaterThanOrEqual(inset - 0.1);
+    expect(routes[0].points[0].y).toBe(0);
+  });
+});
 
 describe("разведение дорожек связей", () => {
   it("порты на одной кромке разносятся", () => {
@@ -132,6 +183,35 @@ describe("разведение дорожек связей", () => {
       { x: 0, y: 20 },
       { x: 30, y: 20 },
     ]);
+  });
+
+  it("на фикстурах якоря не ближе 16 px к углам карточек", () => {
+    for (const file of ["03-teams.powermap", "04-influence.powermap", "06-big60.powermap"]) {
+      const doc = parseMermaid(readFileSync(join(__dirname, "fixtures", file), "utf8")).doc!;
+      const layout = computeLayout(doc);
+      const problems: string[] = [];
+      for (const link of layout.links) {
+        for (const [end, pt] of [
+          ["from", link.from],
+          ["to", link.to],
+        ] as const) {
+          const cardId = end === "from" ? link.relation.from : link.relation.to;
+          const card = layout.cards.find((c) => c.id === cardId)!;
+          const corners = [
+            [card.x, card.y],
+            [card.x + card.width, card.y],
+            [card.x, card.y + card.height],
+            [card.x + card.width, card.y + card.height],
+          ];
+          for (const [cx, cy] of corners) {
+            if (Math.hypot(pt.x - cx, pt.y - cy) < 16) {
+              problems.push(`${file} ${link.id} ${end} → угол (${cx},${cy})`);
+            }
+          }
+        }
+      }
+      expect(problems).toEqual([]);
+    }
   });
 
   it("на big60 порты детей одного родителя больше не слипаются", () => {
