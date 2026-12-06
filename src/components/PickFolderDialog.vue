@@ -43,43 +43,48 @@ function submit(): void {
 </script>
 
 <template>
-  <div
-    v-if="open"
-    class="overlay"
-    :data-testid="testId ?? 'pick-folder-dialog'"
-    @pointerdown.self="emit('close')"
-  >
-    <form class="dialog" @submit.prevent="submit">
-      <h2>{{ title }}</h2>
-      <label class="field">
-        <span>Папка</span>
-        <select v-model="picked" data-testid="pick-folder-select">
-          <option value="">{{ rootLabel ?? "— корень библиотеки —" }}</option>
-          <option v-for="f in options" :key="f.id" :value="f.id">{{ f.name }}</option>
-        </select>
-      </label>
-      <div class="actions">
-        <button type="submit" class="primary" data-testid="pick-folder-save">
-          {{ confirmLabel ?? "Перенести" }}
-        </button>
-        <button type="button" @click="emit('close')">Отмена</button>
-      </div>
-    </form>
-  </div>
+  <Teleport to="body">
+    <div
+      v-if="open"
+      class="overlay"
+      :data-testid="testId ?? 'pick-folder-dialog'"
+      @pointerdown.self="emit('close')"
+    >
+      <form class="dialog" @submit.prevent="submit">
+        <h2>{{ title }}</h2>
+        <label class="field">
+          <span>Папка</span>
+          <select v-model="picked" data-testid="pick-folder-select">
+            <option value="">{{ rootLabel ?? "— корень библиотеки —" }}</option>
+            <option v-for="f in options" :key="f.id" :value="f.id">{{ f.name }}</option>
+          </select>
+        </label>
+        <div class="actions">
+          <button type="submit" class="primary" data-testid="pick-folder-save">
+            {{ confirmLabel ?? "Перенести" }}
+          </button>
+          <button type="button" @click="emit('close')">Отмена</button>
+        </div>
+      </form>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 100;
   display: grid;
   place-items: center;
   padding: 16px;
+  box-sizing: border-box;
   background: rgba(10, 14, 20, 0.42);
 }
 .dialog {
   width: min(380px, 100%);
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -113,6 +118,8 @@ h2 {
   justify-content: flex-end;
 }
 .actions button {
+  height: auto;
+  min-height: 32px;
   padding: 7px 14px;
   border: 1px solid rgba(127, 127, 127, 0.4);
   border-radius: 8px;
@@ -120,6 +127,8 @@ h2 {
   color: inherit;
   cursor: pointer;
   font: inherit;
+  line-height: 1.2;
+  box-sizing: border-box;
 }
 .actions .primary {
   background: #2f6fed;

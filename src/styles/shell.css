@@ -35,6 +35,11 @@
   overflow: auto;
   min-height: 0;
 }
+/* Модалка библиотеки в body: native scrollbar сайдбара иначе поверх оверлея */
+body.pm-library-modal .sidebar,
+body.pm-library-modal .library-tree {
+  overflow: hidden;
+}
 .brand {
   display: flex;
   align-items: flex-start;

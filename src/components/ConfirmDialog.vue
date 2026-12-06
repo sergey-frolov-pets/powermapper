@@ -18,44 +18,50 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div
-    v-if="open"
-    class="overlay"
-    :data-testid="testId ?? 'confirm-dialog'"
-    @pointerdown.self="emit('close')"
-  >
-    <div class="dialog" role="alertdialog" :aria-label="title">
-      <h2>{{ title }}</h2>
-      <p class="msg">{{ message }}</p>
-      <div class="actions">
-        <button
-          type="button"
-          class="primary"
-          :class="{ danger: danger !== false }"
-          data-testid="confirm-ok"
-          @click.stop="emit('confirm')"
-        >
-          {{ confirmLabel ?? "Удалить" }}
-        </button>
-        <button type="button" data-testid="confirm-cancel" @click.stop="emit('close')">Отмена</button>
+  <!-- Вне сайдбара: иначе overflow/скролл панели рисуется поверх оверлея -->
+  <Teleport to="body">
+    <div
+      v-if="open"
+      class="overlay"
+      :data-testid="testId ?? 'confirm-dialog'"
+      @pointerdown.self="emit('close')"
+    >
+      <div class="dialog" role="alertdialog" :aria-label="title">
+        <h2>{{ title }}</h2>
+        <p class="msg">{{ message }}</p>
+        <div class="actions">
+          <button
+            type="button"
+            class="primary"
+            :class="{ danger: danger !== false }"
+            data-testid="confirm-ok"
+            @click.stop="emit('confirm')"
+          >
+            {{ confirmLabel ?? "Удалить" }}
+          </button>
+          <button type="button" data-testid="confirm-cancel" @click.stop="emit('close')">Отмена</button>
+        </div>
       </div>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <style scoped>
 .overlay {
   position: fixed;
   inset: 0;
-  /* Выше .scrim (40), чтобы тап по модалке не пробивал drawer */
-  z-index: 60;
+  /* Выше .sidebar (50) и .scrim (40); рендер в body через Teleport */
+  z-index: 100;
   display: grid;
   place-items: center;
   padding: 16px;
+  box-sizing: border-box;
   background: rgba(10, 14, 20, 0.42);
 }
 .dialog {
   width: min(380px, 100%);
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -82,6 +88,8 @@ h2 {
   justify-content: flex-end;
 }
 .actions button {
+  height: auto;
+  min-height: 32px;
   padding: 7px 14px;
   border: 1px solid rgba(127, 127, 127, 0.4);
   border-radius: 8px;
@@ -89,6 +97,8 @@ h2 {
   color: inherit;
   cursor: pointer;
   font: inherit;
+  line-height: 1.2;
+  box-sizing: border-box;
 }
 .actions .primary {
   background: #2f6fed;
