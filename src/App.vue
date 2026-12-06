@@ -182,7 +182,11 @@ function startSample(): void { loadSource(SAMPLE_TEAMS); }
 function undo(): void { if (!stageRef.value?.isDragging()) session.undo(); }
 function redo(): void { if (!stageRef.value?.isDragging()) session.redo(); }
 async function openSavedDoc(id: string): Promise<void> {
-  if (await openDoc(id)) { clearSelection(); issues.value = []; }
+  if (await openDoc(id)) {
+    clearSelection();
+    issues.value = [];
+    drawerOpen.value = false;
+  }
 }
 
 async function uploadPhoto(file: File): Promise<void> {
