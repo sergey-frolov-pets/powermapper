@@ -696,6 +696,15 @@ export function useContextActions(deps: ContextActionsDeps) {
     );
   }
 
+  function toggleLegend(): void {
+    if (!deps.doc.value) return;
+    const on = !deps.doc.value.legend.on;
+    deps.applyDoc(
+      { ...deps.doc.value, legend: { on } },
+      on ? "показать легенду" : "скрыть легенду",
+    );
+  }
+
   return {
     pendingDelete,
     teamDialog,
@@ -737,6 +746,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     patchLinkType,
     deleteLinkType,
     toggleComms,
+    toggleLegend,
     linkFrom,
     labelMoveEdge,
     consumeLinkPick,

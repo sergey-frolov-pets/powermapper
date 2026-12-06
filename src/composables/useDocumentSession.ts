@@ -5,15 +5,10 @@
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref, type ShallowRef } from "vue";
 import { DocHistory } from "@/core/history";
 import type { PowerMapDoc } from "@/core/model/doc";
-import { listDocs, loadDoc, maybeAutoSnapshot, saveDoc } from "@/data/idb/store";
+import { listDocs, loadDoc, maybeAutoSnapshot, saveDoc, type DocListItem } from "@/data/idb/store";
 
 export type SaveState = "idle" | "saving" | "saved";
-
-export interface DocListItem {
-  id: string;
-  title: string;
-  updatedAt: number;
-}
+export type { DocListItem };
 
 export interface DocumentSession {
   doc: ShallowRef<PowerMapDoc | null>;
@@ -103,10 +98,14 @@ export function useDocumentSession(options: { autosaveMs?: number; historyLimit?
       saveState.value = "saving";
       if (saveTimer) clearTimeout(saveTimer);
       saveTimer = setTimeout(async () => {
-        await saveDoc(next);
+        const record = await saveDoc(next, { keepFolder: true });
+        // Уникальное имя могло поправить title — синхронизируем сессию.
+        if (doc.value?.meta.id === record.doc.meta.id && doc.value.meta.title !== record.doc.meta.title) {
+          doc.value = record.doc;
+        }
         saveState.value = "saved";
         void refreshDocs();
-        void maybeAutoSnapshot(next).catch(() => undefined);
+        void maybeAutoSnapshot(record.doc).catch(() => undefined);
       }, autosaveMs);
     },
     { flush: "post" },

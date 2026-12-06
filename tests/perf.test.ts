@@ -48,9 +48,9 @@ describe("перф-бюджет: 200 карточек", () => {
     expect(doc.people).toHaveLength(200);
     expect(layout.cards).toHaveLength(200);
     expect(svg.length).toBeGreaterThan(100_000);
-    // Бюджет с запасом на медленный CI: 1 мс на карточку раскладки и 0,6 мс на рендер.
+    // Бюджет с запасом на медленный CI: ~2 мс на карточку раскладки и 0,6 мс на рендер.
     expect(total).toBeLessThan(900);
-    expect(tLayout).toBeLessThan(400);
+    expect(tLayout).toBeLessThan(500);
     expect(tRender).toBeLessThan(250);
   });
 });

@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import LinkStylesEditor from "@/components/LinkStylesEditor.vue";
+import LibraryPanel from "@/components/shell/LibraryPanel.vue";
+import SidebarMenu from "@/components/shell/SidebarMenu.vue";
 import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout";
+import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
 import { THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
-import type { DocListItem, SaveState } from "@/composables/useDocumentSession";
+import type { SaveState } from "@/composables/useDocumentSession";
 import type { SnapshotListItem } from "@/composables/useLibraryBackup";
+import type { DocListItem } from "@/data/idb/store";
 
 defineProps<{
   doc: PowerMapDoc | null;
   docs: DocListItem[];
+  libraryTree: LibraryTreeNode[];
+  libraryRootMaps: DocListItem[];
+  libraryFolders: LibraryFolder[];
   snapshots: SnapshotListItem[];
   theme: ThemeName;
   cardView: CardView;
@@ -20,6 +27,8 @@ defineProps<{
   undoTitle: string;
   redoTitle: string;
   pinnedNow: number;
+  presentOpen: boolean;
+  hasPresentationTracks: boolean;
   shortcuts: { id: string; combo: string; label: string }[];
   appVersion: string;
   appVersionTitle: string;
@@ -37,6 +46,10 @@ const emit = defineEmits<{
   downloadSvg: [];
   downloadPng: [];
   present: [];
+  presentStop: [];
+  presentExportGif: [];
+  presentExportHtml: [];
+  presentRebuild: [];
   saveMmd: [];
   saveJson: [];
   openJson: [];
@@ -49,12 +62,19 @@ const emit = defineEmits<{
   "update:theme": [name: ThemeName];
   "update:cardView": [view: CardView];
   toggleComms: [e: Event];
+  toggleLegend: [];
   openStripBuilder: [];
   addLinkType: [];
   patchLinkType: [name: string, patch: Partial<LinkStyleDef>];
   deleteLinkType: [name: string];
   relayout: [keepPins: boolean];
   openDoc: [id: string];
+  addFolder: [parentId: string | null];
+  renameFolder: [id: string, name: string];
+  deleteFolder: [id: string];
+  moveFolder: [id: string, parentId: string | null];
+  moveDoc: [docId: string, folderId: string | null];
+  renameDoc: [docId: string, title: string];
   installPwa: [];
   dismissIosTip: [];
 }>();
@@ -85,31 +105,50 @@ function formatSnap(ts: number): string {
         </h1>
         <p v-if="doc" class="brand-sub">
           {{ doc.people.length }} чел. · {{ doc.relations.length }} связей
-          <span class="save-dot" :data-state="saveState" :title="saveState === 'saved' ? 'Сохранено' : saveState === 'saving' ? 'Сохраняю…' : 'Автосохранение'" />
+          <span
+            v-if="hasPresentationTracks"
+            class="pres-dot"
+            title="Есть треки презентации"
+            aria-label="Презентация"
+          >▶</span>
+          <span
+            class="save-dot"
+            :data-state="saveState"
+            :title="saveState === 'saved' ? 'Сохранено' : saveState === 'saving' ? 'Сохраняю…' : 'Автосохранение'"
+          />
         </p>
       </div>
       <button type="button" class="drawer-close" aria-label="Закрыть меню" @click="emit('closeDrawer')">×</button>
     </header>
 
-    <section class="panel panel-primary">
-      <div class="actions-stack" role="group" aria-label="Карта">
-        <button type="button" class="btn btn-primary" data-testid="open-sample" @click="emit('startSample')">
-          Открыть пример
-        </button>
-        <div class="actions">
-          <button type="button" class="btn" @click="emit('toggleImport')">Mermaid</button>
-          <button type="button" class="btn" data-testid="open-excel" @click="emit('openExcel')">Excel</button>
-          <button type="button" class="btn" data-testid="open-photos" @click="emit('openPhotos')">Фото</button>
-          <button type="button" class="btn" :disabled="!doc" @click="emit('downloadSvg')">SVG@2x</button>
-          <button type="button" class="btn" data-testid="download-png" :disabled="!doc" @click="emit('downloadPng')">PNG@2x</button>
-          <button type="button" class="btn" data-testid="open-present" :disabled="!doc" @click="emit('present')">Презентация</button>
-          <button type="button" class="btn" data-testid="save-mmd" :disabled="!doc" @click="emit('saveMmd')">.mmd</button>
-          <button type="button" class="btn" data-testid="save-json" :disabled="!doc" @click="emit('saveJson')">JSON</button>
-          <button type="button" class="btn" data-testid="open-json" @click="emit('openJson')">Открыть JSON</button>
-          <button type="button" class="btn" data-testid="backup-zip" @click="emit('backupZip')">Бэкап ZIP</button>
-          <button type="button" class="btn" data-testid="restore-zip" @click="emit('restoreZip')">Из ZIP</button>
-          <button type="button" class="btn" data-testid="save-snapshot" :disabled="!doc" @click="emit('snapshot')">Снапшот</button>
-        </div>
+    <!-- Primary: карта и обмен файлами -->
+    <section class="panel">
+      <h2 class="panel-title">Карта</h2>
+      <button type="button" class="btn btn-primary" data-testid="open-sample" @click="emit('startSample')">
+        Открыть пример
+      </button>
+      <div class="menu-row" role="group" aria-label="Обмен файлами">
+        <SidebarMenu label="Импорт" title="Импорт" test-id="menu-import">
+          <template #icon>↓ Импорт</template>
+          <template #default="{ close }">
+            <button type="button" role="menuitem" @click="emit('toggleImport'); close()">Mermaid</button>
+            <button type="button" role="menuitem" data-testid="open-excel" @click="emit('openExcel'); close()">Excel</button>
+            <button type="button" role="menuitem" data-testid="open-photos" @click="emit('openPhotos'); close()">Фото</button>
+            <button type="button" role="menuitem" data-testid="open-json" @click="emit('openJson'); close()">JSON</button>
+            <button type="button" role="menuitem" data-testid="restore-zip" @click="emit('restoreZip'); close()">Из ZIP</button>
+          </template>
+        </SidebarMenu>
+        <SidebarMenu label="Экспорт" title="Экспорт" :disabled="!doc" test-id="menu-export">
+          <template #icon>↑ Экспорт</template>
+          <template #default="{ close }">
+            <button type="button" role="menuitem" :disabled="!doc" @click="emit('downloadSvg'); close()">SVG@2x</button>
+            <button type="button" role="menuitem" data-testid="download-png" :disabled="!doc" @click="emit('downloadPng'); close()">PNG@2x</button>
+            <button type="button" role="menuitem" data-testid="save-mmd" :disabled="!doc" @click="emit('saveMmd'); close()">.mmd</button>
+            <button type="button" role="menuitem" data-testid="save-json" :disabled="!doc" @click="emit('saveJson'); close()">JSON</button>
+            <button type="button" role="menuitem" data-testid="backup-zip" @click="emit('backupZip'); close()">Бэкап ZIP</button>
+            <button type="button" role="menuitem" data-testid="save-snapshot" :disabled="!doc" @click="emit('snapshot'); close()">Снапшот</button>
+          </template>
+        </SidebarMenu>
       </div>
       <div v-if="doc" class="actions-history" role="group" aria-label="История">
         <button type="button" class="btn btn-quiet" :disabled="!canUndo" :title="undoTitle" @click="emit('undo')">↶ Отменить</button>
@@ -117,8 +156,51 @@ function formatSnap(ts: number): string {
       </div>
     </section>
 
+    <!-- Library: folders / unique names -->
+    <LibraryPanel
+      :tree="libraryTree"
+      :root-maps="libraryRootMaps"
+      :folders="libraryFolders"
+      :active-doc-id="doc?.meta.id ?? null"
+      @open-doc="emit('openDoc', $event)"
+      @add-folder="emit('addFolder', $event)"
+      @rename-folder="(id, name) => emit('renameFolder', id, name)"
+      @delete-folder="emit('deleteFolder', $event)"
+      @move-folder="(id, parentId) => emit('moveFolder', id, parentId)"
+      @move-doc="(docId, folderId) => emit('moveDoc', docId, folderId)"
+      @rename-doc="(docId, title) => emit('renameDoc', docId, title)"
+    />
+
+    <!-- Presentation: own zone, not mixed with file export -->
+    <section v-if="doc" class="panel panel-present">
+      <h2 class="panel-title">Презентация</h2>
+      <button
+        type="button"
+        class="btn"
+        :class="presentOpen ? 'btn-active' : 'btn-primary'"
+        data-testid="open-present"
+        @click="presentOpen ? emit('presentStop') : emit('present')"
+      >
+        {{ presentOpen ? "Закрыть презентацию" : "Запустить" }}
+      </button>
+      <div class="menu-row">
+        <button type="button" class="btn btn-quiet btn-flex" data-testid="present-rebuild" @click="emit('presentRebuild')">
+          Сцены заново
+        </button>
+      </div>
+      <div class="menu-row">
+        <button type="button" class="btn btn-quiet btn-flex" data-testid="present-gif" :disabled="!hasPresentationTracks" @click="emit('presentExportGif')">
+          GIF
+        </button>
+        <button type="button" class="btn btn-quiet btn-flex" data-testid="present-html" :disabled="!hasPresentationTracks" @click="emit('presentExportHtml')">
+          HTML
+        </button>
+      </div>
+      <p v-if="hasPresentationTracks" class="hint">▶ В карте есть треки презентации</p>
+    </section>
+
     <section class="panel">
-      <h2 class="panel-title">Оформление</h2>
+      <h2 class="panel-title">Вид</h2>
       <div class="field">
         <span class="field-label">Тема</span>
         <div class="seg" role="group" aria-label="Тема холста">
@@ -152,6 +234,22 @@ function formatSnap(ts: number): string {
           </button>
         </div>
       </div>
+      <template v-if="doc">
+        <button
+          type="button"
+          class="btn"
+          :class="{ 'btn-active': doc.legend.on }"
+          data-testid="toggle-legend"
+          :aria-pressed="doc.legend.on"
+          @click="emit('toggleLegend')"
+        >
+          {{ doc.legend.on ? "✓ Легенда на карте" : "Добавить легенду" }}
+        </button>
+        <label class="toggle">
+          <input type="checkbox" :checked="doc.comms" @change="emit('toggleComms', $event)" />
+          <span>Таблица коммуникаций</span>
+        </label>
+      </template>
     </section>
 
     <section v-if="doc" class="panel">
@@ -159,10 +257,6 @@ function formatSnap(ts: number): string {
       <button type="button" class="btn" title="L" @click="emit('relayout', true)">Авто-раскладка</button>
       <p v-if="pinnedNow" class="hint">закреплено: {{ pinnedNow }}</p>
       <button type="button" class="link" @click="emit('relayout', false)">Разложить всё заново</button>
-      <label class="toggle">
-        <input type="checkbox" :checked="doc.comms" @change="emit('toggleComms', $event)" />
-        <span>Таблица коммуникаций</span>
-      </label>
       <button
         type="button"
         class="btn"
@@ -178,15 +272,6 @@ function formatSnap(ts: number): string {
         @update="(name, patch) => emit('patchLinkType', name, patch)"
         @remove="emit('deleteLinkType', $event)"
       />
-    </section>
-
-    <section v-if="docs.length" class="panel">
-      <h2 class="panel-title">Сохранённые</h2>
-      <div class="doc-list">
-        <button v-for="d in docs" :key="d.id" type="button" class="doc" @click="emit('openDoc', d.id)">
-          {{ d.title }}
-        </button>
-      </div>
     </section>
 
     <section v-if="doc && snapshots.length" class="panel">
