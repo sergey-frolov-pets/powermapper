@@ -341,8 +341,6 @@ function labelAnchor(
   // Нормаль «наружу» от хорды from→to (в сторону выпуклости кривой, если есть).
   let nx = -dy / len;
   let ny = dx / len;
-  const chordX = to.x - from.x;
-  const chordY = to.y - from.y;
   const midChordX = (from.x + to.x) / 2;
   const midChordY = (from.y + to.y) / 2;
   const bow = (mx - midChordX) * nx + (my - midChordY) * ny;
