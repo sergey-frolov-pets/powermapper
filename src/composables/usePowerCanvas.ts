@@ -195,10 +195,14 @@ function browserStorage() {
  */
 const locked = ref(loadLock(browserStorage()));
 
-function toggleLock(): void {
-  locked.value = !locked.value;
-  saveLock(browserStorage(), locked.value);
-  // Незаконченный жест бросаем: после щелчка ничего не должно «доехать».
+/**
+ * Режим «несколько»: тап по карточке добавляет или снимает её из выделения
+ * (как Shift), без перетаскивания — удобно на таче, где нет модификаторов.
+ */
+const multiSelect = ref(false);
+
+/** Сбрасываем незавершённый жест после смены режима панели. */
+function abortActiveGesture(): void {
   clearPress();
   clearTap();
   dragging.value = null;
@@ -208,6 +212,17 @@ function toggleLock(): void {
   linking.value = null;
   linkTarget.value = null;
   pan.endPan();
+}
+
+function toggleLock(): void {
+  locked.value = !locked.value;
+  saveLock(browserStorage(), locked.value);
+  abortActiveGesture();
+}
+
+function toggleMultiSelect(): void {
+  multiSelect.value = !multiSelect.value;
+  abortActiveGesture();
 }
 
 /** Камера презентации: абсолютный scale/tx/ty без клипа редакторского зума. */
@@ -229,15 +244,8 @@ function getCamera(): { tx: number; ty: number; scale: number; w: number; h: num
 function setPresentationLock(on: boolean): void {
   if (on) {
     locked.value = true;
-    clearPress();
-    clearTap();
-    dragging.value = null;
-    edgeDrag.value = null;
-    labelDrag.value = null;
-    marquee.value = null;
-    linking.value = null;
-    linkTarget.value = null;
-    pan.endPan();
+    multiSelect.value = false;
+    abortActiveGesture();
   } else if (!loadLock(browserStorage())) {
     locked.value = false;
   }
@@ -340,7 +348,18 @@ function onContextMenu(e: MouseEvent): void {
 }
 
 function isAdditive(e: PointerEvent): boolean {
-  return e.shiftKey || e.metaKey || e.ctrlKey;
+  return multiSelect.value || e.shiftKey || e.metaKey || e.ctrlKey;
+}
+
+/** Параметры жеста по элементу: замок, режим «несколько», модификаторы. */
+function elementGesture(e: PointerEvent, additive = isAdditive(e)) {
+  return {
+    locked: locked.value,
+    multiSelect: multiSelect.value,
+    button: e.button,
+    space: spaceDown.value,
+    additive,
+  };
 }
 
 /** Клик по миникарте уже посчитал tx/ty: ставим как есть. */
@@ -516,8 +535,8 @@ const linkTarget = ref<string | null>(null);
 function onLinkStart(e: PointerEvent, id: string): void {
   const card = props.layout.cards.find((c) => c.id === id);
   if (!card || e.button !== 0) return;
-  // Замок: ручка не тянет связь — жест по ней переносит холст, как и везде.
-  if (locked.value) {
+  // Замок / «несколько»: ручка не тянет связь — жест по ней переносит холст.
+  if (locked.value || multiSelect.value) {
     pan.startPan(e);
     svg.value?.setPointerCapture(e.pointerId);
     return;
@@ -573,14 +592,9 @@ function onCardDown(e: PointerEvent, id: string): void {
   // Повторный тап по выбранной карточке — свойства; драг её по-прежнему двигает.
   const reopen = direct && !additive && isOnlySelected({ kind: "card", id });
   emit("pick", { kind: "card", id }, additive);
-  const intent = elementIntent({
-    locked: locked.value,
-    button: e.button,
-    space: spaceDown.value,
-    additive,
-  });
+  const intent = elementIntent(elementGesture(e, additive));
   if (intent === "pan") {
-    // Замок или пробел: карточка стоит, протяжка уводит холст. Тап по-прежнему выделяет.
+    // Замок / «несколько» / пробел: карточка стоит, протяжка уводит холст.
     pan.startPan(e);
     svg.value?.setPointerCapture(e.pointerId);
     if (direct) {
@@ -615,12 +629,7 @@ function onCardDown(e: PointerEvent, id: string): void {
 function onOverlayDown(e: PointerEvent, id: typeof LEGEND_DRAG_ID | typeof COMMS_DRAG_ID): void {
   if (e.button !== 0) return;
   e.stopPropagation();
-  const intent = elementIntent({
-    locked: locked.value,
-    button: e.button,
-    space: spaceDown.value,
-    additive: isAdditive(e),
-  });
+  const intent = elementIntent(elementGesture(e));
   if (intent === "pan") {
     pan.startPan(e);
     svg.value?.setPointerCapture(e.pointerId);
@@ -692,12 +701,7 @@ function onEdgeDown(e: PointerEvent, id: string): void {
     };
   }
   emit("pick", { kind: "edge", id }, additive);
-  const intent = elementIntent({
-    locked: locked.value,
-    button: e.button,
-    space: spaceDown.value,
-    additive,
-  });
+  const intent = elementIntent(elementGesture(e, additive));
   if (intent === "none") return;
   if (intent === "pan") {
     pan.startPan(e);
@@ -744,7 +748,7 @@ function beginEdgeDrag(e: PointerEvent, id: string, index?: number): void {
 function onLabelGrab(e: PointerEvent, id: string): void {
   if (e.button !== 0) return;
   e.stopPropagation();
-  if (locked.value || spaceDown.value) return;
+  if (locked.value || multiSelect.value || spaceDown.value) return;
   if (props.labelMoveEdge !== id) return;
   const link = linkEdges.value.find((p) => p.id === id);
   if (!link) return;
@@ -766,8 +770,8 @@ function onWaypointGrab(e: PointerEvent, id: string, index: number): void {
   if (e.button !== 0) return;
   e.stopPropagation();
   emit("pick", { kind: "edge", id }, isAdditive(e));
-  // Замок: изгиб не тянется — нажатие работает как панорама.
-  if (locked.value || spaceDown.value) {
+  // Замок / «несколько»: изгиб не тянется — нажатие работает как панорама.
+  if (locked.value || multiSelect.value || spaceDown.value) {
     pan.startPan(e);
     svg.value?.setPointerCapture(e.pointerId);
     return;
@@ -787,14 +791,9 @@ function onFrameDown(e: PointerEvent, id: string): void {
   e.stopPropagation();
   const additive = isAdditive(e);
   emit("pick", { kind: "team", id }, additive);
-  const intent = elementIntent({
-    locked: locked.value,
-    button: e.button,
-    space: spaceDown.value,
-    additive,
-  });
+  const intent = elementIntent(elementGesture(e, additive));
   if (intent === "none") return;
-  // Замок: рамка не тянет команду, протяжка переносит холст.
+  // Замок / «несколько»: рамка не тянет команду, протяжка переносит холст.
   if (intent === "pan") {
     pan.startPan(e);
     svg.value?.setPointerCapture(e.pointerId);
@@ -1070,6 +1069,8 @@ function isDragging(): boolean {
     pan,
     locked,
     toggleLock,
+    multiSelect,
+    toggleMultiSelect,
     scoreLegend,
     legendAt,
     selection,
