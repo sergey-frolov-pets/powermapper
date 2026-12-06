@@ -3,11 +3,11 @@
  *
  * - `straight` — отрезок от кромки до кромки (кратчайший, без обхода);
  * - `elbow`    — ортогональная ломаная с минимальным числом секций в обход карточек;
- * - `curve`    — плавная кривая (Безье, а при ручных изгибах — сплайн через точки).
+ * - `curve`    — плавная кривая (мягкая ортогональ / Безье / сплайн через via).
  *
- * Порты (точки прикрепления) не закреплены за сторонами карточки: для ломаной
- * перебираются пары сторон, из которых маршрут выходит короче и с меньшим числом
- * изгибов; сама точка скользит по стороне к цели.
+ * Якоря по возможности приходят уже назначенными (`fromPort`/`toPort`) —
+ * глобальный разнос по кромкам, жёстко вне углов. Без них — `borderPoint` /
+ * перебор сторон, тоже с отступом от угла.
  */
 
 import {
@@ -36,12 +36,13 @@ export interface Port {
 }
 
 const EPS = 0.5;
-/** Минимальный отступ якоря от угла карточки — иначе стрелки слипаются в угол. */
-const CORNER_INSET_MIN = 24;
-/** Доля стороны, которую оставляем свободной у каждого угла. */
-const CORNER_INSET_RATIO = 0.22;
-/** Подтягивание к середине стороны: диагональные цели не прижимают к inset-краю. */
-const CENTER_BIAS = 0.35;
+/**
+ * Отступ от угла: небольшой, чтобы n якорей реально занимали грань
+ * (even slots i/(n+1) — как в orthogonal pipeline / GD'23), а не
+ * скучивались в узкой середине из‑за inset≈⅓ стороны.
+ */
+const CORNER_INSET_MIN = 12;
+const CORNER_INSET_RATIO = 0.1;
 
 const SIDES = ["top", "right", "bottom", "left"] as const;
 type Side = (typeof SIDES)[number];
@@ -55,10 +56,10 @@ const round = (n: number): number => Math.round(n * 10) / 10;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-/** Отступ от углов по горизонтали/вертикали — не меньше 24 px и не больше ⅓ стороны. */
+/** Отступ от углов: не меньше 12 px, ~10% стороны, не больше ⅙. */
 export function cornerInset(size: number): number {
   if (size <= 0) return 0;
-  return Math.min(Math.max(CORNER_INSET_MIN, size * CORNER_INSET_RATIO), size / 3);
+  return Math.min(Math.max(CORNER_INSET_MIN, size * CORNER_INSET_RATIO), size / 6);
 }
 
 /**
@@ -98,32 +99,33 @@ export function borderPoint(box: Box, toward: Pt): Pt {
 function portOn(box: Box, side: Side, toward: Pt): Port {
   const mx = cornerInset(box.width);
   const my = cornerInset(box.height);
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  const mix = (raw: number, mid: number): number => raw * (1 - CENTER_BIAS) + mid * CENTER_BIAS;
   switch (side) {
-    case "top": {
-      const raw = clamp(toward.x, box.x + mx, box.x + box.width - mx);
-      return { point: { x: mix(raw, cx), y: box.y }, normal: { x: 0, y: -1 } };
-    }
-    case "bottom": {
-      const raw = clamp(toward.x, box.x + mx, box.x + box.width - mx);
+    case "top":
       return {
-        point: { x: mix(raw, cx), y: box.y + box.height },
+        point: { x: clamp(toward.x, box.x + mx, box.x + box.width - mx), y: box.y },
+        normal: { x: 0, y: -1 },
+      };
+    case "bottom":
+      return {
+        point: {
+          x: clamp(toward.x, box.x + mx, box.x + box.width - mx),
+          y: box.y + box.height,
+        },
         normal: { x: 0, y: 1 },
       };
-    }
-    case "left": {
-      const raw = clamp(toward.y, box.y + my, box.y + box.height - my);
-      return { point: { x: box.x, y: mix(raw, cy) }, normal: { x: -1, y: 0 } };
-    }
-    default: {
-      const raw = clamp(toward.y, box.y + my, box.y + box.height - my);
+    case "left":
       return {
-        point: { x: box.x + box.width, y: mix(raw, cy) },
+        point: { x: box.x, y: clamp(toward.y, box.y + my, box.y + box.height - my) },
+        normal: { x: -1, y: 0 },
+      };
+    default:
+      return {
+        point: {
+          x: box.x + box.width,
+          y: clamp(toward.y, box.y + my, box.y + box.height - my),
+        },
         normal: { x: 1, y: 0 },
       };
-    }
   }
 }
 
@@ -274,6 +276,9 @@ export interface GeometryInput {
    * не рисуются одной дугой.
    */
   lane?: number;
+  /** Заранее назначенные якоря (глобальный разнос по кромкам). */
+  fromPort?: Port;
+  toPort?: Port;
 }
 
 export interface Geometry {
@@ -288,19 +293,37 @@ export interface Geometry {
 export const LINK_CORNER = 14;
 
 /**
- * Быстрый путь без A*: прямая по оси или один угол. В дереве подчинения так
- * проходит почти всё, а полная трассировка нужна только при конфликте.
+ * Сегмент «ползёт» по кромке своей карточки — визуально якорь в углу.
+ * Такие L без пятачка запрещаем.
+ */
+function runsAlongOwnEdge(a: Pt, b: Pt, box: Box): boolean {
+  const onBottom =
+    Math.abs(a.y - (box.y + box.height)) < 1.2 && Math.abs(b.y - (box.y + box.height)) < 1.2;
+  const onTop = Math.abs(a.y - box.y) < 1.2 && Math.abs(b.y - box.y) < 1.2;
+  const onLeft = Math.abs(a.x - box.x) < 1.2 && Math.abs(b.x - box.x) < 1.2;
+  const onRight =
+    Math.abs(a.x - (box.x + box.width)) < 1.2 && Math.abs(b.x - (box.x + box.width)) < 1.2;
+  if (!(onBottom || onTop || onLeft || onRight)) return false;
+  const span = onBottom || onTop ? Math.abs(a.x - b.x) : Math.abs(a.y - b.y);
+  return span > 2;
+}
+
+/**
+ * Быстрый путь без A*: прямая, либо ортогональ с пятачками.
+ * Сначала выходим по нормали — иначе ломаная ползёт по кромке и «торчит из угла».
  */
 function quickElbow(
   from: Box,
   to: Box,
   obstacles: readonly Rect[],
   gap: number,
+  fromPort?: Port,
+  toPort?: Port,
 ): { points: Pt[] } | null {
   const fromCenter = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
   const toCenter = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
-  const p1 = borderPoint(from, toCenter);
-  const p2 = borderPoint(to, fromCenter);
+  const p1 = fromPort?.point ?? borderPoint(from, toCenter);
+  const p2 = toPort?.point ?? borderPoint(to, fromCenter);
   const own: Rect[] = [
     { x: from.x, y: from.y, width: from.width, height: from.height },
     { x: to.x, y: to.y, width: to.width, height: to.height },
@@ -318,24 +341,98 @@ function quickElbow(
   const hard = [...others, ...own];
   const clear = (a: Pt, b: Pt): boolean => !blocked(a, b, hard);
 
-  if ((Math.abs(p1.x - p2.x) < 0.5 || Math.abs(p1.y - p2.y) < 0.5) && clear(p1, p2)) {
-    return { points: [p1, p2] };
+  /** Микросдвиг портов схлопываем — иначе Z на 2–4 px. */
+  const JOG = 14;
+  let a = p1;
+  let b = p2;
+  if (Math.abs(a.x - b.x) > 0.5 && Math.abs(a.x - b.x) < JOG && Math.abs(a.y - b.y) >= JOG) {
+    const x = (a.x + b.x) / 2;
+    a = { x, y: a.y };
+    b = { x, y: b.y };
+  } else if (Math.abs(a.y - b.y) > 0.5 && Math.abs(a.y - b.y) < JOG && Math.abs(a.x - b.x) >= JOG) {
+    const y = (a.y + b.y) / 2;
+    a = { x: a.x, y };
+    b = { x: b.x, y };
   }
-  const corners: Pt[] = [
-    { x: p2.x, y: p1.y },
-    { x: p1.x, y: p2.y },
-  ].filter(
-    (c) =>
-      !insideRect(c, ownInflated[0]) &&
-      !insideRect(c, ownInflated[1]),
-  ) as Pt[];
-  let best: { points: Pt[]; len: number } | null = null;
-  for (const c of corners) {
-    if (!clear(p1, c) || !clear(c, p2)) continue;
-    const len = polylineLength([p1, c, p2]);
-    if (!best || len < best.len) best = { points: [p1, c, p2], len };
+
+  if ((Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5) && clear(a, b)) {
+    return { points: [a, b] };
   }
-  return best ? { points: best.points } : null;
+
+  const candidates: { points: Pt[]; cost: number }[] = [];
+  const consider = (raw: Pt[]): void => {
+    const clean = join(raw);
+    if (clean.length < 2) return;
+    for (let i = 0; i < clean.length - 1; i += 1) {
+      if (!clear(clean[i], clean[i + 1])) return;
+      if (runsAlongOwnEdge(clean[i], clean[i + 1], from)) return;
+      if (runsAlongOwnEdge(clean[i], clean[i + 1], to)) return;
+    }
+    candidates.push({ points: clean, cost: routeCost(clean) });
+  };
+
+  // С портами — только через пятачки (шина под/над/сбоку карточки).
+  if (fromPort && toPort) {
+    const stubLen = Math.max(gap, 18);
+    const stubA = {
+      x: a.x + fromPort.normal.x * stubLen,
+      y: a.y + fromPort.normal.y * stubLen,
+    };
+    const stubB = {
+      x: b.x + toPort.normal.x * stubLen,
+      y: b.y + toPort.normal.y * stubLen,
+    };
+    if (!insideRect(stubA, ownInflated[0]) && !insideRect(stubB, ownInflated[1])) {
+      // Прямая между пятачками, если уже на одной оси.
+      if (Math.abs(stubA.x - stubB.x) < JOG || Math.abs(stubA.y - stubB.y) < JOG) {
+        const sx =
+          Math.abs(stubA.x - stubB.x) < JOG ? (stubA.x + stubB.x) / 2 : stubA.x;
+        const sy =
+          Math.abs(stubA.y - stubB.y) < JOG ? (stubA.y + stubB.y) / 2 : stubA.y;
+        const sa =
+          Math.abs(stubA.x - stubB.x) < JOG
+            ? { x: sx, y: stubA.y }
+            : { x: stubA.x, y: sy };
+        const sb =
+          Math.abs(stubA.x - stubB.x) < JOG
+            ? { x: sx, y: stubB.y }
+            : { x: stubB.x, y: sy };
+        consider([a, sa, sb, b]);
+      }
+      consider([a, stubA, { x: stubB.x, y: stubA.y }, stubB, b]);
+      consider([a, stubA, { x: stubA.x, y: stubB.y }, stubB, b]);
+      if (
+        Math.abs(fromPort.normal.x) === Math.abs(toPort.normal.x) &&
+        Math.abs(fromPort.normal.y) === Math.abs(toPort.normal.y)
+      ) {
+        const mid =
+          Math.abs(fromPort.normal.y) > 0
+            ? (stubA.y + stubB.y) / 2
+            : (stubA.x + stubB.x) / 2;
+        consider(
+          Math.abs(fromPort.normal.y) > 0
+            ? [a, stubA, { x: stubA.x, y: mid }, { x: stubB.x, y: mid }, stubB, b]
+            : [a, stubA, { x: mid, y: stubA.y }, { x: mid, y: stubB.y }, stubB, b],
+        );
+      }
+    }
+    if (candidates.length) {
+      candidates.sort((c0, c1) => c0.cost - c1.cost);
+      return { points: candidates[0].points };
+    }
+  }
+
+  // Без портов: L, но не по кромке своих карточек.
+  for (const c of [
+    { x: b.x, y: a.y },
+    { x: a.x, y: b.y },
+  ]) {
+    if (insideRect(c, ownInflated[0]) || insideRect(c, ownInflated[1])) continue;
+    consider([a, c, b]);
+  }
+  if (!candidates.length) return null;
+  candidates.sort((c0, c1) => c0.cost - c1.cost);
+  return { points: candidates[0].points };
 }
 
 function insideRect(p: Pt, r: Rect): boolean {
@@ -355,11 +452,35 @@ function finishElbow(points: Pt[], from: Pt, to: Pt): Geometry {
 function elbowGeometry(input: GeometryInput): Geometry {
   const via = input.via;
   if (!via.length) {
-    const quick = quickElbow(input.from, input.to, input.obstacles, input.gap);
+    const quick = quickElbow(
+      input.from,
+      input.to,
+      input.obstacles,
+      input.gap,
+      input.fromPort,
+      input.toPort,
+    );
     if (quick) {
       return finishElbow(quick.points, quick.points[0], quick.points[quick.points.length - 1]);
     }
   }
+
+  // Фиксированные якоря: трассируем только от них — не перебираем стороны заново.
+  if (input.fromPort && input.toPort) {
+    const portA = input.fromPort;
+    const portB = input.toPort;
+    const own = [inflate(input.from, input.gap), inflate(input.to, input.gap)];
+    const stubA = stubOf(portA, input.gap, input.obstacles, own);
+    const stubB = stubOf(portB, input.gap, input.obstacles, own);
+    const core = orthogonalThrough(
+      [stubA, ...via, stubB],
+      via.length ? input.viaObstacles ?? input.obstacles : input.obstacles,
+    );
+    const joined = join([portA.point], [stubA], core.slice(1, -1), [stubB], [portB.point]);
+    const points = via.length ? ensurePoints(joined, via) : joined;
+    return finishElbow(points, portA.point, portB.point);
+  }
+
   const towardFrom = via.length ? via[0] : { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 };
   const towardTo = via.length
     ? via[via.length - 1]
@@ -370,30 +491,26 @@ function elbowGeometry(input: GeometryInput): Geometry {
   let best: { points: Pt[]; cost: number; start: Pt; end: Pt } | null = null;
   const sidesA = facingSides(input.from, via.length ? towardFrom : toCenter);
   const sidesB = facingSides(input.to, via.length ? towardTo : fromCenter);
-  // Две пары вместо четырёх: полный перебор удваивал время раскладки без выгоды.
   const pairs: [Side, Side][] = [
     [sidesA[0], sidesB[0]],
     [sidesA[0], sidesB[1] ?? sidesB[0]],
   ];
   if (sidesA[1] && sidesA[1] !== sidesA[0]) pairs.push([sidesA[1], sidesB[0]]);
   for (const [sideA, sideB] of pairs) {
-    {
-      const portA = portOn(input.from, sideA, towardFrom);
-      const portB = portOn(input.to, sideB, towardTo);
-      const own = [inflate(input.from, input.gap), inflate(input.to, input.gap)];
-      const stubA = stubOf(portA, input.gap, input.obstacles, own);
-      const stubB = stubOf(portB, input.gap, input.obstacles, own);
-      const core = orthogonalThrough(
-        [stubA, ...via, stubB],
-        via.length ? input.viaObstacles ?? input.obstacles : input.obstacles,
-      );
-      const joined = join([portA.point], [stubA], core.slice(1, -1), [stubB], [portB.point]);
-      const points = via.length ? ensurePoints(joined, via) : joined;
-      const cost = routeCost(points);
-      if (!best || cost < best.cost) best = { points, cost, start: portA.point, end: portB.point };
-      // Две секции — уже практический предел: дальше перебор портов не окупается.
-      if (bendCount(points) <= 2) break;
-    }
+    const portA = portOn(input.from, sideA, towardFrom);
+    const portB = portOn(input.to, sideB, towardTo);
+    const own = [inflate(input.from, input.gap), inflate(input.to, input.gap)];
+    const stubA = stubOf(portA, input.gap, input.obstacles, own);
+    const stubB = stubOf(portB, input.gap, input.obstacles, own);
+    const core = orthogonalThrough(
+      [stubA, ...via, stubB],
+      via.length ? input.viaObstacles ?? input.obstacles : input.obstacles,
+    );
+    const joined = join([portA.point], [stubA], core.slice(1, -1), [stubB], [portB.point]);
+    const points = via.length ? ensurePoints(joined, via) : joined;
+    const cost = routeCost(points);
+    if (!best || cost < best.cost) best = { points, cost, start: portA.point, end: portB.point };
+    if (bendCount(points) <= 2) break;
   }
   const fallbackA = borderPoint(input.from, towardFrom);
   const fallbackB = borderPoint(input.to, towardTo);
@@ -411,8 +528,10 @@ function straightGeometry(input: GeometryInput): Geometry {
   const via = input.via;
   const toCenter = { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 };
   const fromCenter = { x: input.from.x + input.from.width / 2, y: input.from.y + input.from.height / 2 };
-  const start = borderPoint(input.from, via.length ? via[0] : toCenter);
-  const end = borderPoint(input.to, via.length ? via[via.length - 1] : fromCenter);
+  const start =
+    input.fromPort?.point ?? borderPoint(input.from, via.length ? via[0] : toCenter);
+  const end =
+    input.toPort?.point ?? borderPoint(input.to, via.length ? via[via.length - 1] : fromCenter);
   const points = join([start], via, [end]).map((p) => ({ x: round(p.x), y: round(p.y) }));
   return { points, from: points[0], to: points[points.length - 1] };
 }
@@ -512,7 +631,14 @@ function bezierSamples(start: Pt, c1: Pt, c2: Pt, end: Pt, steps = 24): Pt[] {
 }
 
 function softOrthoCurve(input: GeometryInput, start: Pt, end: Pt): Geometry | null {
-  const quick = quickElbow(input.from, input.to, input.obstacles, input.gap);
+  const quick = quickElbow(
+    input.from,
+    input.to,
+    input.obstacles,
+    input.gap,
+    input.fromPort,
+    input.toPort,
+  );
   const poly = quick ? quick.points : orthogonalPath(start, end, input.obstacles);
   if (poly.length < 2) return null;
   // Слишком изломанный обход хуже короткой дуги — оставляем Безье.
@@ -529,8 +655,8 @@ function curveGeometry(input: GeometryInput): Geometry {
   const via = input.via;
   const toCenter = { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 };
   const fromCenter = { x: input.from.x + input.from.width / 2, y: input.from.y + input.from.height / 2 };
-  let start = borderPoint(input.from, via.length ? via[0] : toCenter);
-  let end = borderPoint(input.to, via.length ? via[via.length - 1] : fromCenter);
+  let start = input.fromPort?.point ?? borderPoint(input.from, via.length ? via[0] : toCenter);
+  let end = input.toPort?.point ?? borderPoint(input.to, via.length ? via[via.length - 1] : fromCenter);
 
   if (via.length) {
     const points = join([start], via, [end]);
@@ -541,13 +667,31 @@ function curveGeometry(input: GeometryInput): Geometry {
   const dy = end.y - start.y;
   const len = Math.hypot(dx, dy) || 1;
   const lane = input.lane ?? 0;
+  // Короткая вертикаль (релиз рядом с подчинением): лёгкая дуга вбок, не вторая прямая.
+  // Obstacles раздуты gap'ом и покрывают сами порты — curveHits тут бесполезен.
+  // Почти вертикаль (после even-slots/clamp dx может быть пару пикселей).
+  if (Math.abs(dx) < 8 && len >= 24 && len <= 140) {
+    const bow = Math.max(22, Math.min(40, len * 0.45)) + Math.abs(lane) * 10;
+    const side = lane === 0 ? 1 : Math.sign(lane);
+    const c1 = { x: start.x + side * bow, y: start.y + dy * 0.25 };
+    const c2 = { x: end.x + side * bow, y: end.y - dy * 0.25 };
+    return { points: bezierSamples(start, c1, c2, end), from: start, to: end };
+  }
+
   // Карточки на одной строке: дуга снизу, иначе получилась бы петля.
   const sameRow = Math.abs(dy) < 40;
   if (len < 90 && sameRow) {
     const below =
       Math.max(input.from.y + input.from.height, input.to.y + input.to.height) + 26 + Math.abs(lane) * 12;
-    start = { x: input.from.x + input.from.width / 2, y: input.from.y + input.from.height };
-    end = { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height };
+    // Даже короткая дуга — не с углов: берём назначенные порты или середину низа.
+    start = input.fromPort?.point ?? {
+      x: input.from.x + input.from.width / 2,
+      y: input.from.y + input.from.height,
+    };
+    end = input.toPort?.point ?? {
+      x: input.to.x + input.to.width / 2,
+      y: input.to.y + input.to.height,
+    };
     const samples: Pt[] = [];
     for (let i = 0; i <= 16; i += 1) {
       const t = i / 16;
@@ -560,10 +704,52 @@ function curveGeometry(input: GeometryInput): Geometry {
     return { points: samples, from: start, to: end };
   }
 
-  // Иерархический зазор (родитель ↔ потомок): мягкая ломаная читается лучше дуги
-  // и потом разводится по полосам вместе с подчинением.
-  const rankGap = Math.abs(dy) > Math.max(input.from.height, input.to.height) * 0.6;
-  if (rankGap || len > 220) {
+  // Боковые порты влияния — плавная дуга наружу, не ортогональ через чужие полки.
+  const sidePorts =
+    input.fromPort &&
+    input.toPort &&
+    Math.abs(input.fromPort.normal.x) + Math.abs(input.toPort.normal.x) > 0.5;
+  if (sidePorts && input.fromPort && input.toPort) {
+    const bow = Math.max(48, Math.min(140, len * 0.35)) + Math.abs(lane) * 14;
+    const outward = Math.sign(input.fromPort.normal.x || input.toPort.normal.x || 1);
+    const c1 = {
+      x: start.x + input.fromPort.normal.x * bow,
+      y: start.y + (end.y - start.y) * 0.25 + outward * Math.min(24, Math.abs(lane) * 8),
+    };
+    const c2 = {
+      x: end.x + input.toPort.normal.x * bow,
+      y: end.y - (end.y - start.y) * 0.25 + outward * Math.min(24, Math.abs(lane) * 8),
+    };
+    const sideObstacles = input.obstacles.filter((r) => {
+      const same =
+        Math.abs(r.x - input.from.x) < 0.6 &&
+        Math.abs(r.y - input.from.y) < 0.6 &&
+        Math.abs(r.width - input.from.width) < 0.6;
+      const sameTo =
+        Math.abs(r.x - input.to.x) < 0.6 &&
+        Math.abs(r.y - input.to.y) < 0.6 &&
+        Math.abs(r.width - input.to.width) < 0.6;
+      return !same && !sameTo;
+    });
+    for (const scale of [1, 1.4, 1.9, 2.5]) {
+      const amp = bow * scale;
+      const a1 = {
+        x: start.x + input.fromPort.normal.x * amp,
+        y: c1.y,
+      };
+      const a2 = {
+        x: end.x + input.toPort.normal.x * amp,
+        y: c2.y,
+      };
+      const samples = bezierSamples(start, a1, a2, end);
+      if (!curveHits(samples, sideObstacles)) {
+        return { points: samples, from: start, to: end };
+      }
+    }
+  }
+
+  // Иерархический зазор без боковых портов — мягкая ортогональ.
+  if (!sidePorts) {
     const soft = softOrthoCurve(input, start, end);
     if (soft) return soft;
   }

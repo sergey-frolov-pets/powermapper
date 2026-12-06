@@ -3,9 +3,9 @@ import { computed, inject, nextTick, onUnmounted, ref, watch } from "vue";
 import type { CSSProperties } from "vue";
 import ActionIcon from "@/components/icons/ActionIcon.vue";
 import IconButton from "@/components/IconButton.vue";
-import EffectKindSelect from "@/components/preview/EffectKindSelect.vue";
-import PresentationGlyph from "@/components/preview/PresentationGlyph.vue";
-import { presentationSessionKey } from "@/components/preview/presentation-session";
+import EffectKindSelect from "@/components/presentation/EffectKindSelect.vue";
+import PresentationGlyph from "@/components/presentation/PresentationGlyph.vue";
+import { presentationSessionKey } from "@/components/presentation/presentation-session";
 import { PRESENTATION_NOTE_TEXT_ROWS } from "@/core/present/constants";
 import { durationMsToSeconds, durationSecondsToMs } from "@/core/present/model";
 import {
@@ -29,17 +29,15 @@ import {
   PRESENTATION_PATH_KINDS,
   PRESENTATION_TEXT_BACKINGS,
 } from "@/core/present/types";
-import type { LocaleKey, TranslateFn } from "@/locales/types";
-import { presentT } from "@/locales/presentation";
+import type { LocaleKey, TranslateFn } from "@/core/present/locale";
 import {
   clampPresentationDockPosition,
   loadPresentationDockPosition,
   PRESENTATION_DOCK_Z_INDEX,
   savePresentationDockPosition,
   type PresentationDockPosition,
-} from "@/storage/presentation-dock";
+} from "@/core/present/presentation-dock";
 import type {
-  FrameEffect,
   PresentationArrowForm,
   PresentationMark,
   PresentationArrowHead,
@@ -48,17 +46,13 @@ import type {
   FrameEffectTargetKind,
   PresentationFont,
   PresentationLineStyle,
-  PresentationOverlay,
   PresentationPathKind,
   PresentationTextBacking,
 } from "@/core/present/types";
 
 const props = defineProps<{
-  /** i18n; по умолчанию — локальный словарь презентации. */
-  t?: TranslateFn;
+  t: TranslateFn;
 }>();
-
-const t: TranslateFn = (key, params) => (props.t ?? presentT)(key, params);
 
 const session = inject(presentationSessionKey);
 if (!session) {
@@ -119,9 +113,7 @@ const transition = computed(
   () => track.value?.transitions[session.playback.viewpointIndex.value] ?? null,
 );
 const selectedOverlay = computed(
-  () =>
-    track.value?.overlays.find((item: PresentationOverlay) => item.id === selectedOverlayId.value) ??
-    null,
+  () => track.value?.overlays.find((item) => item.id === selectedOverlayId.value) ?? null,
 );
 const canStep = computed(() => (track.value?.viewpoints.length ?? 0) > 1);
 const dimHeld = ref(false);
@@ -305,22 +297,20 @@ watch(mode, async () => {
 });
 const selectedEffectId = ref<string | null>(null);
 const selectedEffect = computed(
-  () =>
-    viewpoint.value?.effects.find((effect: FrameEffect) => effect.id === selectedEffectId.value) ??
-    null,
+  () => viewpoint.value?.effects.find((effect) => effect.id === selectedEffectId.value) ?? null,
 );
 const effectTargets = computed(() => {
   const targets: Array<{ id: string; label: string }> = [
-    { id: "diagram", label: t("presentation.effectTarget.diagram") },
+    { id: "diagram", label: props.t("presentation.effectTarget.diagram") },
   ];
   if (session.hasFrame.value) {
-    targets.unshift({ id: "frame", label: t("presentation.effectTarget.frame") });
+    targets.unshift({ id: "frame", label: props.t("presentation.effectTarget.frame") });
   }
   return targets;
 });
 
 watch(viewpoint, (next) => {
-  if (!next?.effects.some((effect: FrameEffect) => effect.id === selectedEffectId.value)) {
+  if (!next?.effects.some((effect) => effect.id === selectedEffectId.value)) {
     selectedEffectId.value = next?.effects[0]?.id ?? null;
   }
 });

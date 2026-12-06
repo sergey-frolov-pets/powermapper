@@ -96,6 +96,31 @@ export {
 export { previewLink, previewBridge, type PreviewBox } from "./preview";
 
 export {
+  assignPorts,
+  portAt,
+  preferredSidePair,
+  evenEdgeSlots,
+  edgeUsableRange,
+  PORT_GAP,
+  type Side,
+  type PortEnds,
+  type PortCard,
+  type PortLink,
+} from "./ports";
+
+export {
+  startEdgeDrag,
+  stepEdgeDrag,
+  inVisibilitySector,
+  nearestSide,
+  pickSideForDrag,
+  allowedSidesForStraight,
+  type EdgeDragModel,
+  type EdgeDragPhase,
+  type EdgeDragCards,
+} from "./edge-drag";
+
+export {
   projectOnPolyline,
   polylinePath,
   polylineMidpoint,

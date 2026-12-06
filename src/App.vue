@@ -1,17 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, provide, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from "vue";
 import AppSidebar from "@/components/shell/AppSidebar.vue";
 import AppStage from "@/components/shell/AppStage.vue";
 import AppDialogs from "@/components/shell/AppDialogs.vue";
-import { presentationSessionKey } from "@/components/preview/presentation-session";
 import { useDocumentSession } from "@/composables/useDocumentSession";
 import { useEditorChrome } from "@/composables/useEditorChrome";
 import { useEditorSelection } from "@/composables/useEditorSelection";
 import { useContextActions } from "@/composables/useContextActions";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { usePhotoImport } from "@/composables/usePhotoImport";
-import { usePresentationSession } from "@/composables/usePresentationSession";
-import { usePresentationExport } from "@/composables/usePresentationExport";
+import { usePresentationMode } from "@/composables/usePresentationMode";
 import { useFileIo } from "@/composables/useFileIo";
 import { useLibraryBackup } from "@/composables/useLibraryBackup";
 import { useLibraryTree } from "@/composables/useLibraryTree";
@@ -64,7 +62,7 @@ const {
   deleteRelationsOnly, duplicateSelection, addLink, relayoutAll, unpin, copySelected, pasteHere, expandTeam,
   saveTeam, deleteGroup, onGroupFile, insertGroups, onPanelAction, onContext, onSpotMenu, onCtxPick,
   onStripUpdate, addLinkType, patchLinkType, deleteLinkType, toggleComms, toggleLegend,
-  consumeLinkPick, cancelAddLink,
+  consumeLinkPick, cancelAddLink, cancelLabelMove, finishLabelMove, labelMoveEdge,
 } = actions;
 
 const issues = ref<ExtParseError[]>([]);
@@ -77,29 +75,13 @@ const {
   photosOpen, photoMatchOpen, photoIndex, photoError,
   openPhotos, onPhotosIndexed, backPhotoMatch, onPhotoMatchApply, newAssetId,
 } = photos;
-const presentExport = usePresentationExport({
-  doc, layout, themeTokens, cardView, say,
-  viewSize: () => stageRef.value?.viewSize() ?? { w: 0, h: 0 },
-});
-const present = usePresentationSession({
-  doc,
-  layout,
-  applyDoc,
-  say,
+const present = usePresentationMode({
+  doc, layout, themeTokens, cardView, applyDoc, say,
   getTarget: () => stageRef.value,
-  canEdit: computed(() => Boolean(doc.value)),
-  canUndo,
-  canRedo,
-  undo: () => {
-    if (!stageRef.value?.isDragging()) session.undo();
-  },
-  redo: () => {
-    if (!stageRef.value?.isDragging()) session.redo();
-  },
-  exportGif: () => presentExport.exportGif(),
-  exportHtml: () => presentExport.exportHtml(),
+  canUndo, canRedo,
+  undo: () => { if (!stageRef.value?.isDragging()) session.undo(); },
+  redo: () => { if (!stageRef.value?.isDragging()) session.redo(); },
 });
-provide(presentationSessionKey, present);
 const files = useFileIo({ doc, replaceDoc, clearSelection, say });
 const {
   mmdDialogOpen, mmdProfile, openMmdDialog, saveMmd, savePowermapJson, openPowermapJson,
@@ -258,6 +240,10 @@ registerNudgeShortcuts(shortcuts, {
 
 function onCanvasPick(target: Parameters<typeof onPick>[0], additive: boolean): void {
   if (consumeLinkPick(target)) return;
+  // Смена выделения сбрасывает режим «Передвинуть подпись».
+  if (labelMoveEdge.value && (!target || target.kind !== "edge" || target.id !== labelMoveEdge.value)) {
+    cancelLabelMove();
+  }
   onPick(target, additive);
   stageRef.value?.focusCanvas?.();
 }
@@ -271,6 +257,7 @@ shortcuts.register({
   id: "escape", label: "Снять выделение / закрыть диалог", combo: "Escape",
   run: () => {
     if (cancelAddLink()) return;
+    if (cancelLabelMove()) return;
     if (ctxMenu.value) { ctxMenu.value = null; return; }
     if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
@@ -332,7 +319,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
       @download-svg="downloadSvg" @download-png="downloadPng"
       @present="present.start(); drawerOpen = false" @present-stop="present.stop()"
-      @present-export-gif="presentExport.exportGif()" @present-export-html="presentExport.exportHtml()"
+      @present-export-gif="present.session.onExportGif()" @present-export-html="present.session.onExportHtml()"
       @present-rebuild="present.regenerate()"
       @save-mmd="openMmdDialog(); drawerOpen = false" @save-json="savePowermapJson(); drawerOpen = false"
       @open-json="openPowermapJson(); drawerOpen = false"
@@ -351,14 +338,15 @@ function setGroupFile(el: HTMLInputElement | null): void {
 
     <AppStage
       ref="stageRef" :doc="doc" :layout="layout" :card-view="cardView" :mono="theme === 'mono'"
-      :selection="selection" :panel="panel" :notice="notice" :coarse-pointer="coarsePointer"
+      :selection="selection" :panel="panel" :label-move-edge="labelMoveEdge" :notice="notice" :coarse-pointer="coarsePointer"
       :inspect-target="inspectTarget" :panel-open="panelOpen" :inspector-people="inspectorPeople"
       :inspector-relation="inspectorRelation" :inspector-at="inspectorAt" :inspector-waypoint="inspectorWaypoint"
       :photo-error="photoError" :pending-delete="pendingDelete"
-      :present-open="present.open.value || present.panelOpen.value"
+      :present-open="present.open.value || present.panelOpen.value" :present-session="present.session"
       @panel-action="onPanelAction" @spot-menu="onSpotMenu" @move="onMove" @move-many="onMoveMany"
       @expand-team="expandTeam" @pick="onCanvasPick" @inspect="onCanvasInspect" @marquee="onMarquee"
       @context="onContext" @link="(from, to) => addLink(from, to, 'influence')" @route="onRoute"
+      @label-move="finishLabelMove"
       @waypoint="onWaypointPick" @waypoint-remove="onWaypointDelete" @open-inspector="openInspector"
       @clear-selection="clearSelection" @do-delete="doDelete" @cancel-delete="pendingDelete = null"
       @start-sample="startSample" @open-import="importOpen = true" @patch="patchPerson" @patch-many="patchMany"
@@ -369,6 +357,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @delete-relations="deleteRelationsOnly" @ask-delete="askDelete" @duplicate="duplicateSelection"
       @unpin="unpin" @add-relation="addLink" @photo-upload="uploadPhoto" @photo-reset="resetPhoto"
       @close-inspector="closeInspector"
+      @present-stop="present.stop()" @present-regenerate="present.regenerate()"
     />
 
     <AppDialogs

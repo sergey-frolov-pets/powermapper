@@ -14,9 +14,11 @@ import {
   roundedPath,
   LINK_CORNER,
   type LinkShape,
+  type Port,
 } from "./link";
 import { inflate, type Rect as ObstacleRect } from "./ortho";
 import { refreshRouteDrawing, separateLinkLanes, type LaneRoute } from "./lanes";
+import { assignPorts, type PortEnds } from "./ports";
 import { textWidth } from "./text";
 import { measureCard, type CardMeasure, type CardView } from "./card";
 
@@ -176,9 +178,28 @@ export function linkObstacles(
   return out;
 }
 
+/** Глобальные якоря для всех связей документа по текущим карточкам. */
+function portsForCards(
+  doc: PowerMapDoc,
+  cards: Map<string, PlacedCard>,
+): Map<string, PortEnds> {
+  return assignPorts(
+    doc.relations.map((r) => ({
+      id: r.id,
+      fromId: r.from,
+      toId: r.to,
+      kind: r.kind,
+      via: r.via,
+      fromSide: r.fromSide,
+      toSide: r.toSide,
+    })),
+    cards,
+  );
+}
+
 /**
- * Геометрия одной связи: стиль линии (прямая/ломаная/кривая), скользящие порты
- * по периметру карточек, обязательные ручные изгибы.
+ * Геометрия одной связи: стиль линии (прямая/ломаная/кривая), якоря с глобальным
+ * разносом по кромкам (вне углов), обязательные ручные изгибы.
  */
 export function buildLinkPath(
   doc: PowerMapDoc,
@@ -188,6 +209,7 @@ export function buildLinkPath(
   theme?: Theme,
   viaObstacles?: readonly ObstacleRect[],
   lane = 0,
+  ports?: { from: Port; to: Port },
 ): LinkPath | null {
   const from = cards.get(relation.from);
   const to = cards.get(relation.to);
@@ -202,9 +224,10 @@ export function buildLinkPath(
     viaObstacles,
     gap: LINK_GAP,
     lane,
+    fromPort: ports?.from,
+    toPort: ports?.to,
   });
   const points = geometry.points;
-  const anchor = points[Math.floor((points.length - 1) / 2)] ?? points[0];
   const color =
     relation.kind === "reports"
       ? theme?.edge ?? "#6e7781"
@@ -213,6 +236,9 @@ export function buildLinkPath(
     relation.kind === "reports"
       ? relation.style !== undefined && relation.style !== "solid"
       : linkDashed(doc, relation.linkType);
+  const mid = relation.labelAt
+    ? { x: round(relation.labelAt.x), y: round(relation.labelAt.y) }
+    : labelAnchor(points, geometry.from, geometry.to);
   return {
     id: relation.id,
     relation,
@@ -220,7 +246,7 @@ export function buildLinkPath(
     d: geometryPath(geometry, shape),
     from: geometry.from,
     to: geometry.to,
-    mid: { x: round(anchor.x), y: round(anchor.y - 12) },
+    mid,
     color,
     dashed,
     both: relation.both === true,
@@ -251,7 +277,7 @@ function curveLaneIndex(
 }
 
 /** Развести порты и параллельные полки, обновить SVG-пути. */
-function beautifyLinks(links: LinkPath[], cards: PlacedCard[]): void {
+function beautifyLinks(links: LinkPath[], cards: PlacedCard[], frames: TeamFrame[] = []): void {
   if (links.length === 0) return;
   const routes: LaneRoute[] = links.map((link) => ({
     points: link.points,
@@ -264,9 +290,16 @@ function beautifyLinks(links: LinkPath[], cards: PlacedCard[]): void {
   separateLinkLanes(
     routes,
     cards.map((c) => ({ id: c.id, x: c.x, y: c.y, width: c.width, height: c.height })),
+    frames.map((f) => ({ id: f.id, x: f.x, y: f.y, width: f.width, height: f.height })),
   );
   for (const link of links) {
     refreshRouteDrawing(link, (pts, radius) => roundedPath(pts, radius ?? LINK_CORNER));
+    // Ручная подпись не должна уезжать после разноса полок.
+    if (link.relation.labelAt) {
+      link.mid = { x: round(link.relation.labelAt.x), y: round(link.relation.labelAt.y) };
+    } else if (link.relation.label) {
+      link.mid = labelAnchor(link.points, link.from, link.to);
+    }
   }
 }
 /** Ломаная ортогонального ребра подчинения — та же геометрия, что в SVG-пути. */
@@ -285,6 +318,39 @@ export function elbowPolyline(e: ReportingElbow): Point[] {
     { x: e.x2, y: e.midY },
     { x: e.x2, y: e.y2 },
   ];
+}
+
+/**
+ * Подпись рядом с трассой, не на штрихе: смещение по нормали к сегменту.
+ * Иначе пунктир «блокер» читается как красное подчёркивание текста.
+ */
+function labelAnchor(
+  points: readonly { x: number; y: number }[],
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): { x: number; y: number } {
+  if (points.length === 0) return { x: round(from.x), y: round(from.y - 14) };
+  const i = Math.min(points.length - 2, Math.max(0, Math.floor((points.length - 1) / 2)));
+  const a = points[i] ?? from;
+  const b = points[i + 1] ?? to;
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  // Нормаль «наружу» от хорды from→to (в сторону выпуклости кривой, если есть).
+  let nx = -dy / len;
+  let ny = dx / len;
+  const midChordX = (from.x + to.x) / 2;
+  const midChordY = (from.y + to.y) / 2;
+  const bow = (mx - midChordX) * nx + (my - midChordY) * ny;
+  if (bow < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  // Чуть вверх, если почти горизонталь — текст не режет линию.
+  const lift = Math.abs(nx) > Math.abs(ny) ? 0 : -4;
+  return { x: round(mx + nx * 16), y: round(my + ny * 16 + lift) };
 }
 
 function round(n: number): number {
@@ -311,9 +377,11 @@ export function elbowPath(
  */
 export function reportEdges(doc: PowerMapDoc, layout: LayoutResult): RenderedEdge[] {
   const cards = new Map(layout.cards.map((c) => [c.id, c]));
+  const ports = portsForCards(doc, cards);
   const out: RenderedEdge[] = [];
   for (const relation of doc.relations) {
     if (relation.kind !== "reports") continue;
+    const ends = ports.get(relation.id);
     const link = buildLinkPath(
       doc,
       cards,
@@ -321,6 +389,8 @@ export function reportEdges(doc: PowerMapDoc, layout: LayoutResult): RenderedEdg
       layout.obstacles,
       undefined,
       layout.viaObstacles,
+      0,
+      ends ? { from: ends.from, to: ends.to } : undefined,
     );
     if (!link) continue;
     out.push({
@@ -348,7 +418,17 @@ export function computeLink(
   theme?: Theme,
 ): LinkPath | null {
   const cards = new Map(layout.cards.map((c) => [c.id, c]));
-  return buildLinkPath(doc, cards, relation, layout.obstacles, theme, layout.viaObstacles);
+  const ends = portsForCards(doc, cards).get(relation.id);
+  return buildLinkPath(
+    doc,
+    cards,
+    relation,
+    layout.obstacles,
+    theme,
+    layout.viaObstacles,
+    0,
+    ends ? { from: ends.from, to: ends.to } : undefined,
+  );
 }
 
 /** Старое имя для кривых влияния: оставлено для совместимости вызовов. */
@@ -482,6 +562,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   const byId = new Map(placedCards.map((c) => [c.id, c]));
   const obstacles = linkObstacles(placedCards, frames);
   const viaObstacles = linkObstacles(placedCards, frames, VIA_GAP);
+  const ports = portsForCards(doc, byId);
   const links: LinkPath[] = [];
   const curveLanes: { cx: number; cy: number; count: number }[] = [];
   for (const r of doc.relations) {
@@ -489,10 +570,20 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
       linkShape(r) === "curve" && !(r.via && r.via.length)
         ? curveLaneIndex(r, byId, curveLanes)
         : 0;
-    const link = buildLinkPath(doc, byId, r, obstacles, theme, viaObstacles, lane);
+    const ends = ports.get(r.id);
+    const link = buildLinkPath(
+      doc,
+      byId,
+      r,
+      obstacles,
+      theme,
+      viaObstacles,
+      lane,
+      ends ? { from: ends.from, to: ends.to } : undefined,
+    );
     if (link) links.push(link);
   }
-  beautifyLinks(links, placedCards);
+  beautifyLinks(links, placedCards, frames);
   // Таблица коммуникаций и старые потребители смотрят на связи влияния.
   const influences = links.filter((l) => l.relation.kind === "influence");
 

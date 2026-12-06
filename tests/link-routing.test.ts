@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout, type LayoutResult, type LinkPath } from "@/core/layout/layout";
+import { cornerInset } from "@/core/layout/link";
 import { routePatch } from "@/core/edit/ops";
 import type { Rect } from "@/core/layout/ortho";
 
@@ -95,10 +96,14 @@ describe("трассировка связей", () => {
     if (reports) expect(reports.shape).toBe("elbow");
   });
 
-  it("порт скользит по кромке: сдвиг цели меняет точку прикрепления", () => {
+  it("одиночный якорь на грани — середина, не следует за сдвигом цели", () => {
     const doc = loadDoc(FILES[0]);
     const relation = doc.relations.find((r) => r.kind === "reports")!;
     const base = computeLayout(doc);
+    const fromCard = base.cards.find((c) => c.id === relation.from)!;
+    const before = base.links.find((l) => l.id === relation.id)!;
+    // Одна связь на грани → якорь в середине usable-диапазона.
+    expect(Math.abs(before.from.x - (fromCard.x + fromCard.width / 2))).toBeLessThan(2);
     const shifted = computeLayout({
       ...doc,
       positions: {
@@ -110,9 +115,76 @@ describe("трассировка связей", () => {
         },
       },
     });
-    const before = base.links.find((l) => l.id === relation.id)!;
     const after = shifted.links.find((l) => l.id === relation.id)!;
-    expect(after.from.x === before.from.x && after.from.y === before.from.y).toBe(false);
+    const afterCard = shifted.cards.find((c) => c.id === relation.from)!;
+    expect(Math.abs(after.from.x - (afterCard.x + afterCard.width / 2))).toBeLessThan(2);
+  });
+
+  it("ломаные не ползут по кромке своей карточки", () => {
+    for (const file of FILES) {
+      const layout = computeLayout(loadDoc(file));
+      const byId = new Map(layout.cards.map((c) => [c.id, c]));
+      for (const link of layout.links) {
+        if (link.shape !== "elbow" || link.points.length < 2) continue;
+        const ends = [byId.get(link.relation.from), byId.get(link.relation.to)];
+        for (let i = 0; i < link.points.length - 1; i += 1) {
+          const a = link.points[i];
+          const b = link.points[i + 1];
+          for (const card of ends) {
+            if (!card) continue;
+            const xOverlap =
+              Math.max(a.x, b.x) > card.x + 2 && Math.min(a.x, b.x) < card.x + card.width - 2;
+            const yOverlap =
+              Math.max(a.y, b.y) > card.y + 2 && Math.min(a.y, b.y) < card.y + card.height - 2;
+            const onBottom =
+              yOverlap &&
+              Math.abs(a.y - (card.y + card.height)) < 1.2 &&
+              Math.abs(b.y - (card.y + card.height)) < 1.2;
+            const onTop =
+              yOverlap && Math.abs(a.y - card.y) < 1.2 && Math.abs(b.y - card.y) < 1.2;
+            const onLeft =
+              xOverlap && Math.abs(a.x - card.x) < 1.2 && Math.abs(b.x - card.x) < 1.2;
+            const onRight =
+              xOverlap &&
+              Math.abs(a.x - (card.x + card.width)) < 1.2 &&
+              Math.abs(b.x - (card.x + card.width)) < 1.2;
+            const along = onBottom || onTop || onLeft || onRight;
+            const span = onBottom || onTop ? Math.abs(a.x - b.x) : Math.abs(a.y - b.y);
+            expect(along && span > 2, `${file}:${link.id} секция ${i} по кромке`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it("якоря всех связей вне углов карточек", () => {
+    for (const file of FILES) {
+      const layout = computeLayout(loadDoc(file));
+      const byId = new Map(layout.cards.map((c) => [c.id, c]));
+      for (const link of layout.links) {
+        for (const [end, cardId] of [
+          [link.from, link.relation.from],
+          [link.to, link.relation.to],
+        ] as const) {
+          const card = byId.get(cardId);
+          if (!card) continue;
+          const onTop = Math.abs(end.y - card.y) < 1.2;
+          const onBottom = Math.abs(end.y - (card.y + card.height)) < 1.2;
+          const onLeft = Math.abs(end.x - card.x) < 1.2;
+          const onRight = Math.abs(end.x - (card.x + card.width)) < 1.2;
+          if (onTop || onBottom) {
+            const inset = cornerInset(card.width);
+            expect(end.x, `${file}:${link.id}`).toBeGreaterThanOrEqual(card.x + inset - 0.6);
+            expect(end.x, `${file}:${link.id}`).toBeLessThanOrEqual(card.x + card.width - inset + 0.6);
+          }
+          if (onLeft || onRight) {
+            const inset = cornerInset(card.height);
+            expect(end.y, `${file}:${link.id}`).toBeGreaterThanOrEqual(card.y + inset - 0.6);
+            expect(end.y, `${file}:${link.id}`).toBeLessThanOrEqual(card.y + card.height - inset + 0.6);
+          }
+        }
+      }
+    }
   });
 
   it("ломаная обходит карточку, стоящую на прямой между концами", () => {
@@ -138,24 +210,33 @@ describe("трассировка связей", () => {
 });
 
 describe("изгиб прямой связи", () => {
-  it("первый изгиб делает из прямой ортогональную ломаную через узел", () => {
+  it("изгиб ломаной проходит через узел; прямая тип не меняет", () => {
     const doc = loadDoc(FILES[0]);
     const relation = doc.relations.find((r) => r.kind === "influence") ?? doc.relations[0];
     const base = computeLayout(doc);
     const a = base.cards.find((c) => c.id === relation.from)!;
     const b = base.cards.find((c) => c.id === relation.to)!;
     const via = [{ x: Math.round(a.x + a.width + 80), y: Math.round((a.y + b.y) / 2) }];
-    const source = {
+    const straight = {
       ...doc,
       relations: doc.relations.map((r) => (r.id === relation.id ? { ...r, line: "straight" as const } : r)),
     };
-    expect(computeLayout(source).links.find((l) => l.id === relation.id)!.shape).toBe("straight");
+    const straightPatch = routePatch(straight.relations.find((r) => r.id === relation.id)!, via);
+    expect(straightPatch.line).toBeUndefined();
+    expect(straightPatch.via).toBeUndefined();
+    expect(computeLayout(straight).links.find((l) => l.id === relation.id)!.shape).toBe("straight");
 
-    const patch = routePatch(source.relations.find((r) => r.id === relation.id)!, via);
-    expect(patch.line).toBe("elbow");
+    const elbowSource = {
+      ...doc,
+      relations: doc.relations.map((r) =>
+        r.id === relation.id ? { ...r, line: "elbow" as const } : r,
+      ),
+    };
+    const patch = routePatch(elbowSource.relations.find((r) => r.id === relation.id)!, via);
+    expect(patch.via).toEqual(via);
     const bumped = {
-      ...source,
-      relations: source.relations.map((r) => (r.id === relation.id ? { ...r, ...patch } : r)),
+      ...elbowSource,
+      relations: elbowSource.relations.map((r) => (r.id === relation.id ? { ...r, ...patch } : r)),
     };
     const link = computeLayout(bumped).links.find((l) => l.id === relation.id)!;
     expect(link.shape).toBe("elbow");

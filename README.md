@@ -64,7 +64,9 @@ npm run build      # APP_BUILD=123 npm run build — номер сборки
 npm run test:e2e   # Playwright smoke
 ```
 
-Версия на Pages: `curl -s https://powermap.code2graph.ru/version.json`
+Версия на бейдже — semver `X.Y.Z`: `X.Y` из `package.json`, `Z` — номер
+сборки (`APP_BUILD` − `versionBuildBase`). На Pages:
+`curl -s https://powermap.code2graph.ru/version.json`
 
 ## Структура
 

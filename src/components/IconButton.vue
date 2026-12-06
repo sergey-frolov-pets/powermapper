@@ -1,9 +1,11 @@
 <script setup lang="ts">
-/**
- * Кнопка-иконка — API как в code2graph IconButton, без long-press tooltip
- * (в powermapper хватает native title).
- */
-defineProps<{
+import { computed, inject, ref, toRef, watch } from 'vue';
+import {
+  iconButtonTooltipsSuspendedKey,
+  useLongPressTooltip,
+} from '@/composables/useLongPressTooltip';
+
+const props = defineProps<{
   label: string;
   disabled?: boolean;
   pressed?: boolean;
@@ -12,25 +14,107 @@ defineProps<{
   format?: boolean;
   extraClass?: string;
   preventMousedownDefault?: boolean;
+  /** Показывать подсказку, даже когда панель опций её гасит. */
   keepTooltip?: boolean;
 }>();
 
 const emit = defineEmits<{
   click: [event: MouseEvent];
 }>();
+
+const rootRef = ref<HTMLElement | null>(null);
+
+const {
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
+  onTouchStart,
+  onTouchEnd,
+  onTouchCancel,
+  onMouseEnter,
+  onMouseLeave,
+  hideTooltip,
+  consumeSuppressClick,
+} = useLongPressTooltip(rootRef, toRef(props, 'label'));
+
+const tooltipsSuspended = inject(iconButtonTooltipsSuspendedKey, computed(() => false));
+
+watch(tooltipsSuspended, (suspended) => {
+  if (suspended && !props.keepTooltip) {
+    hideTooltip();
+  }
+});
+
+function tooltipsBlocked(): boolean {
+  return tooltipsSuspended.value && !props.keepTooltip;
+}
+
+function onMouseEnterGuarded(): void {
+  if (tooltipsBlocked()) {
+    return;
+  }
+  onMouseEnter();
+}
+
+function onPointerDownGuarded(event: PointerEvent): void {
+  if (tooltipsBlocked()) {
+    return;
+  }
+  onPointerDown(event);
+}
+
+function onTouchStartGuarded(event: TouchEvent): void {
+  if (tooltipsBlocked()) {
+    return;
+  }
+  onTouchStart(event);
+}
+
+function onMousedown(event: MouseEvent): void {
+  if (props.preventMousedownDefault) {
+    event.preventDefault();
+  }
+}
+
+function onClick(event: MouseEvent): void {
+  if (consumeSuppressClick()) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+
+  emit('click', event);
+}
 </script>
 
 <template>
   <button
+    ref="rootRef"
     type="button"
-    class="icon-btn"
-    :class="[extraClass, { pressed, primary, success, format }]"
+    class="icon-btn btn btn-icon"
+    :class="[
+      props.extraClass,
+      {
+        'btn-primary': primary,
+        'btn-success': success,
+        'btn-format': format,
+        'icon-btn--pressed': pressed,
+      },
+    ]"
     :disabled="disabled"
     :aria-label="label"
-    :title="label"
-    :aria-pressed="pressed || undefined"
-    @mousedown="(e) => preventMousedownDefault && e.preventDefault()"
-    @click="emit('click', $event)"
+    :aria-pressed="pressed !== undefined ? pressed : undefined"
+    @pointerdown="onPointerDownGuarded"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerCancel"
+    @touchstart.passive="onTouchStartGuarded"
+    @touchend="onTouchEnd"
+    @touchcancel="onTouchCancel"
+    @mouseenter="onMouseEnterGuarded"
+    @mouseleave="onMouseLeave"
+    @contextmenu.prevent
+    @mousedown="onMousedown"
+    @click="onClick"
   >
     <slot />
   </button>
@@ -38,29 +122,15 @@ const emit = defineEmits<{
 
 <style scoped>
 .icon-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ui-ink-2, #5b6470);
-  cursor: pointer;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-.icon-btn:hover:not(:disabled) {
-  background: var(--ui-surface-2, #f6f8fa);
-  color: var(--ui-ink, #1b1f24);
-}
-.icon-btn.pressed,
-.icon-btn.primary {
-  background: var(--ui-accent-soft, #eaf1fe);
-  color: var(--ui-accent, #2f6feb);
-  border-color: color-mix(in srgb, var(--ui-accent, #2f6feb) 35%, transparent);
-}
-.icon-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
+
+.icon-btn--pressed {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
 }
 </style>

@@ -1,0 +1,318 @@
+/**
+ * Глобальное назначение якорей.
+ *
+ * На каждой грани карточки якоря равномерно: n связей → позиции i/(n+1)
+ * (1 — середина, 2 — концы центральной трети и т.д.). У одной связи оба конца
+ * по возможности на одном коридоре (без микро-Z).
+ */
+
+import { cornerInset, type Box, type Port } from "./link";
+
+export type Side = "top" | "bottom" | "left" | "right";
+
+/** Равномерные слоты на грани: 1 → середина, n → i/(n+1). */
+export function evenEdgeSlots(n: number, lo: number, hi: number): number[] {
+  if (n <= 0 || hi <= lo) return [];
+  if (n === 1) return [(lo + hi) / 2];
+  const out: number[] = [];
+  for (let i = 1; i <= n; i += 1) {
+    out.push(lo + (i / (n + 1)) * (hi - lo));
+  }
+  return out;
+}
+
+/** Диапазон usable вдоль грани. */
+export function edgeUsableRange(box: Box, side: Side): { lo: number; hi: number } {
+  const horizontal = side === "top" || side === "bottom";
+  const size = horizontal ? box.width : box.height;
+  const inset = cornerInset(size);
+  const lo = (horizontal ? box.x : box.y) + inset;
+  const hi = (horizontal ? box.x + box.width : box.y + box.height) - inset;
+  return { lo, hi };
+}
+
+export interface PortCard extends Box {
+  id: string;
+}
+
+export interface PortLink {
+  id: string;
+  fromId: string;
+  toId: string;
+  kind: string;
+  via?: readonly { x: number; y: number }[];
+  /** Явно заданные грани (после драга якоря). */
+  fromSide?: Side;
+  toSide?: Side;
+}
+
+export interface PortEnds {
+  from: Port;
+  to: Port;
+  fromSide: Side;
+  toSide: Side;
+}
+
+/** Минимальный шаг между коридорами одной пары. */
+export const PORT_GAP = 28;
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+function centerOf(box: Box): { x: number; y: number } {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+function isHorizontal(side: Side): boolean {
+  return side === "top" || side === "bottom";
+}
+
+function usableRange(box: Box, side: Side): { lo: number; hi: number; mid: number } {
+  const { lo, hi } = edgeUsableRange(box, side);
+  return { lo, hi, mid: (lo + hi) / 2 };
+}
+
+/** Якорь на стороне в абсолютной координате вдоль кромки. */
+export function portAt(box: Box, side: Side, along: number): Port {
+  const mx = cornerInset(box.width);
+  const my = cornerInset(box.height);
+  switch (side) {
+    case "top":
+      return {
+        point: { x: clamp(along, box.x + mx, box.x + box.width - mx), y: box.y },
+        normal: { x: 0, y: -1 },
+      };
+    case "bottom":
+      return {
+        point: {
+          x: clamp(along, box.x + mx, box.x + box.width - mx),
+          y: box.y + box.height,
+        },
+        normal: { x: 0, y: 1 },
+      };
+    case "left":
+      return {
+        point: { x: box.x, y: clamp(along, box.y + my, box.y + box.height - my) },
+        normal: { x: -1, y: 0 },
+      };
+    default:
+      return {
+        point: {
+          x: box.x + box.width,
+          y: clamp(along, box.y + my, box.y + box.height - my),
+        },
+        normal: { x: 1, y: 0 },
+      };
+  }
+}
+
+function facingSide(box: Box, toward: { x: number; y: number }): Side {
+  const c = centerOf(box);
+  const dx = toward.x - c.x;
+  const dy = toward.y - c.y;
+  if (Math.abs(dx) * box.height >= Math.abs(dy) * box.width) {
+    return dx >= 0 ? "right" : "left";
+  }
+  return dy >= 0 ? "bottom" : "top";
+}
+
+/**
+ * Стороны потока.
+ * Подчинение — низ→верх / верх→низ.
+ * Влияние через ранг (релиз child→parent) — тоже вертикально, якоря
+ * разводит even-slots на тех же гранях. Боковая петля не нужна.
+ * Соседи в ряду — боковые грани.
+ */
+export function preferredSidePair(
+  from: Box,
+  to: Box,
+  kind: string,
+  via?: readonly { x: number; y: number }[],
+): [Side, Side] {
+  if (via && via.length) {
+    return [facingSide(from, via[0]), facingSide(to, via[via.length - 1])];
+  }
+  const fc = centerOf(from);
+  const tc = centerOf(to);
+  const dx = tc.x - fc.x;
+  const dy = tc.y - fc.y;
+  const absDx = Math.abs(dx);
+  const absDy = Math.abs(dy);
+  const rankGap = absDy >= Math.max(from.height, to.height) * 0.55;
+
+  if (kind === "reports") {
+    return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
+  }
+  if (rankGap) {
+    return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
+  }
+  if (absDy < Math.max(36, Math.min(from.height, to.height) * 0.35)) {
+    return dx >= 0 ? ["right", "left"] : ["left", "right"];
+  }
+  return absDx >= absDy
+    ? dx >= 0
+      ? ["right", "left"]
+      : ["left", "right"]
+    : dy >= 0
+      ? ["bottom", "top"]
+      : ["top", "bottom"];
+}
+
+function alongKey(side: Side, peer: Box): number {
+  const c = centerOf(peer);
+  return isHorizontal(side) ? c.x : c.y;
+}
+
+function corridorBase(from: Box, to: Box, fromSide: Side, toSide: Side): number {
+  if (isHorizontal(fromSide) === isHorizontal(toSide)) {
+    const a = usableRange(from, fromSide);
+    const b = usableRange(to, toSide);
+    const lo = Math.max(a.lo, b.lo);
+    const hi = Math.min(a.hi, b.hi);
+    if (hi - lo >= 8) return (lo + hi) / 2;
+  }
+  const peer = isHorizontal(fromSide) ? centerOf(to).x : centerOf(to).y;
+  const range = usableRange(from, fromSide);
+  return clamp(peer, range.lo, range.hi);
+}
+
+function pairKey(a: string, b: string): string {
+  return a < b ? `${a}::${b}` : `${b}::${a}`;
+}
+
+/**
+ * Назначить якоря: равномерно по граням, без совпадений.
+ */
+export function assignPorts(
+  links: readonly PortLink[],
+  cards: ReadonlyMap<string, PortCard>,
+): Map<string, PortEnds> {
+  const sides = new Map<string, { fromSide: Side; toSide: Side }>();
+  const base = new Map<string, number>();
+  const axis = new Map<string, "x" | "y">();
+
+  for (const link of links) {
+    const from = cards.get(link.fromId);
+    const to = cards.get(link.toId);
+    if (!from || !to) continue;
+    const auto = preferredSidePair(from, to, link.kind, link.via);
+    // Явные грани (после драга якоря) не трогаем — иначе связь «возвращается».
+    // Авто для рангового влияния уже даёт верх/низ в preferredSidePair.
+    const fromSide = link.fromSide ?? auto[0];
+    const toSide = link.toSide ?? auto[1];
+    sides.set(link.id, { fromSide, toSide });
+    base.set(link.id, corridorBase(from, to, fromSide, toSide));
+    axis.set(link.id, isHorizontal(fromSide) ? "x" : "y");
+  }
+
+  // Пары на одной оси — слегка развести базовые коридоры.
+  const pairGroups = new Map<string, string[]>();
+  for (const link of links) {
+    if (!sides.has(link.id)) continue;
+    const key = `${pairKey(link.fromId, link.toId)}|${axis.get(link.id)}`;
+    const list = pairGroups.get(key) ?? [];
+    list.push(link.id);
+    pairGroups.set(key, list);
+  }
+
+  const corridor = new Map<string, number>();
+  for (const ids of pairGroups.values()) {
+    const sorted = [...ids].sort((a, b) => {
+      const ka = base.get(a)!;
+      const kb = base.get(b)!;
+      return ka - kb || a.localeCompare(b);
+    });
+    if (sorted.length === 1) {
+      corridor.set(sorted[0], base.get(sorted[0])!);
+      continue;
+    }
+    const mid = sorted.reduce((sum, id) => sum + (base.get(id) ?? 0), 0) / sorted.length;
+    const span = PORT_GAP * (sorted.length - 1);
+    let cursor = mid - span / 2;
+    for (const id of sorted) {
+      corridor.set(id, cursor);
+      cursor += PORT_GAP;
+    }
+  }
+
+  type EdgeSlot = { linkId: string; end: "from" | "to"; prefer: number };
+  const edgeSlots = new Map<string, EdgeSlot[]>();
+  for (const link of links) {
+    const side = sides.get(link.id);
+    const along = corridor.get(link.id);
+    if (!side || along === undefined) continue;
+    const from = cards.get(link.fromId);
+    const to = cards.get(link.toId);
+    if (!from || !to) continue;
+    edgeSlots.set(`${link.fromId}|${side.fromSide}`, [
+      ...(edgeSlots.get(`${link.fromId}|${side.fromSide}`) ?? []),
+      { linkId: link.id, end: "from", prefer: alongKey(side.fromSide, to) || along },
+    ]);
+    edgeSlots.set(`${link.toId}|${side.toSide}`, [
+      ...(edgeSlots.get(`${link.toId}|${side.toSide}`) ?? []),
+      { linkId: link.id, end: "to", prefer: alongKey(side.toSide, from) || along },
+    ]);
+  }
+
+  // Слоты на грани: сортируем по prefer, ставим равномерно i/(n+1).
+  const adjusted = new Map<string, { fromAlong?: number; toAlong?: number }>();
+  for (const [key, slots] of edgeSlots) {
+    const [cardId, side] = key.split("|") as [string, Side];
+    const card = cards.get(cardId);
+    if (!card) continue;
+    const { lo, hi } = usableRange(card, side);
+    if (hi <= lo) continue;
+    const sorted = [...slots].sort(
+      (a, b) => a.prefer - b.prefer || a.linkId.localeCompare(b.linkId),
+    );
+    // Уникальные linkId на грани (from и to одной связи на одной грани — редко).
+    const unique: EdgeSlot[] = [];
+    const seen = new Set<string>();
+    for (const s of sorted) {
+      const id = `${s.linkId}|${s.end}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      unique.push(s);
+    }
+    const positions = evenEdgeSlots(unique.length, lo, hi);
+    for (let i = 0; i < unique.length; i += 1) {
+      const slot = unique[i];
+      const bucket = adjusted.get(slot.linkId) ?? {};
+      if (slot.end === "from") bucket.fromAlong = positions[i];
+      else bucket.toAlong = positions[i];
+      adjusted.set(slot.linkId, bucket);
+    }
+  }
+
+  // Параллельные грани: to клеим к from, если fromAlong лежит в usable to.
+  // from не двигаем — even-slot / одиночная середина остаются на своей карточке.
+  for (const link of links) {
+    const side = sides.get(link.id);
+    const bucket = adjusted.get(link.id);
+    const to = cards.get(link.toId);
+    if (!side || !bucket || !to) continue;
+    if (bucket.fromAlong === undefined || bucket.toAlong === undefined) continue;
+    if (isHorizontal(side.fromSide) !== isHorizontal(side.toSide)) continue;
+    const bt = usableRange(to, side.toSide);
+    if (bucket.fromAlong < bt.lo || bucket.fromAlong > bt.hi) continue;
+    bucket.toAlong = bucket.fromAlong;
+    adjusted.set(link.id, bucket);
+  }
+
+  const out = new Map<string, PortEnds>();
+  for (const link of links) {
+    const from = cards.get(link.fromId);
+    const to = cards.get(link.toId);
+    const side = sides.get(link.id);
+    const along = adjusted.get(link.id);
+    if (!from || !to || !side || !along || along.fromAlong === undefined || along.toAlong === undefined) {
+      continue;
+    }
+    out.set(link.id, {
+      from: portAt(from, side.fromSide, along.fromAlong),
+      to: portAt(to, side.toSide, along.toAlong),
+      fromSide: side.fromSide,
+      toSide: side.toSide,
+    });
+  }
+  return out;
+}

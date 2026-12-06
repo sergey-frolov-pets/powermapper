@@ -1,16 +1,22 @@
-/**
- * Сессия презентации — порт `usePresentationSession` из code2graph.
- * Persist: `doc.presentation` через applyDoc (без mermaid-кодека).
- */
 import { computed, onUnmounted, ref, watch, type Ref } from "vue";
+import { useAppDialog } from "@/composables/usePresentAlert";
+import { useLocale } from "@/composables/usePresentLocale";
 import { usePresentationPlayback } from "@/composables/usePresentationPlayback";
+import { localeDirection } from "@/core/present/locale";
 import { PRESENTATION_CHROME_REVEAL_MS } from "@/core/present/constants";
+import { renderPresentationGif, type PresentationGifTheme } from "@/core/present/gif-export";
+import { presentationGifFileName } from "@/core/present/gif-timeline";
+import {
+  PRESENTATION_HTML_MIME,
+  presentationHtmlFileName,
+  renderPresentationHtml,
+} from "@/core/present/html-export";
+import { sanitizePresentationDocument } from "@/core/present/model";
 import {
   activeTrack,
   addEffect,
   addOverlay,
   addTrack,
-  buildPresentation,
   captureViewpoint,
   createPresentation,
   deleteTrack,
@@ -18,7 +24,6 @@ import {
   duplicateTrack,
   duplicateViewpoint,
   durationSecondsToMs,
-  frameToWorldPan,
   insertPolylinePoint,
   moveEffect,
   moveViewpoint,
@@ -27,7 +32,6 @@ import {
   removeOverlay,
   removeViewpoint,
   renameTrack,
-  sanitizePresentationDocument,
   selectTrack,
   setShowOverlays,
   setTransitionPath,
@@ -37,12 +41,10 @@ import {
   updateTransitionDuration,
   updateViewpointDwell,
   updateViewpointFrame,
-  worldPanToFrame,
-  type CameraFrame,
-} from "@/core/present";
-import type { LayoutResult } from "@/core/layout";
-import type { PowerMapDoc } from "@/core/model/doc";
+} from "@/core/present/model";
+import { downloadBlob, downloadTextFile } from "@/core/files";
 import type {
+  CameraFrame,
   FrameEffectKind,
   FrameEffectTargetKind,
   NormPoint,
@@ -53,39 +55,44 @@ import type {
   PresentationPathKind,
   PresentationTrack,
 } from "@/core/present/types";
+import { resolveLocalizedErrorMessage } from "@/core/present/svg-export-shim";
+
+export interface PresentationGifContext {
+  svg: string;
+  frameHref: string | null;
+  imageWidth: number;
+  imageHeight: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  theme: PresentationGifTheme;
+}
 
 export type PresentationMode = "view" | "edit";
 export type PresentationBarMode = "play" | "arrange";
 export type OverlayAttachTarget = "viewpoint" | "transition";
 
-export interface PresentationCameraTarget {
-  applyCamera: (tx: number, ty: number, scale: number) => void;
-  viewSize: () => { w: number; h: number };
-  getCamera?: () => { tx: number; ty: number; scale: number; w: number; h: number };
-  setPresentationLock?: (locked: boolean) => void;
-  enterFullscreen?: () => void | Promise<void>;
-  exitFullscreen?: () => void | Promise<void>;
-  toggleFullscreen?: () => void | Promise<void>;
-}
-
 export function usePresentationSession(options: {
-  doc: Ref<PowerMapDoc | null>;
-  layout: Ref<LayoutResult | null>;
-  applyDoc: (next: PowerMapDoc, label: string) => void;
-  getTarget: () => PresentationCameraTarget | null | undefined;
   canEdit: Ref<boolean>;
-  say: (msg: string) => void;
+  /** Документ презентации из PowerMapDoc.presentation. */
+  presentation: Ref<unknown>;
+  readFrame: () => CameraFrame | null;
+  setFrame: (frame: CameraFrame) => void;
+  setLocked: (locked: boolean) => void;
+  onPresentation: (next: PresentationDocument | null, label: string) => void;
+  getGifContext: () => PresentationGifContext | null;
   canUndo?: Ref<boolean>;
   canRedo?: Ref<boolean>;
   undo?: () => void;
   redo?: () => void;
-  exportGif?: () => void | Promise<void>;
-  exportHtml?: () => void;
+  /** Опциональный фон-кадр (в code2graph — из mermaid); у нас обычно null. */
+  frameHref?: Ref<string | null>;
 }) {
+
   const open = ref(false);
   const panelOpen = ref(false);
   const mode = ref<PresentationMode>("view");
   const barMode = ref<PresentationBarMode>("play");
+  const document = ref<PresentationDocument | null>(null);
   const selectedOverlayId = ref<string | null>(null);
   const addPointArmed = ref(false);
   const attachTarget = ref<OverlayAttachTarget>("viewpoint");
@@ -93,47 +100,27 @@ export function usePresentationSession(options: {
   const exportingGif = ref(false);
   const exportingHtml = ref(false);
   const repeat = ref(false);
-  const locked = ref(false);
-  const headerDimHeld = ref(false);
+  const { alert } = useAppDialog();
+  const { t, locale } = useLocale();
   let revealTimer: ReturnType<typeof setTimeout> | undefined;
-
-  const document = computed(() =>
-    sanitizePresentationDocument(options.doc.value?.presentation),
-  );
-
-  function setFrame(frame: CameraFrame): void {
-    const layout = options.layout.value;
-    const target = options.getTarget();
-    if (!layout || !target) return;
-    const size = target.viewSize();
-    if (size.w <= 0 || size.h <= 0) return;
-    const pan = frameToWorldPan(
-      frame,
-      { width: layout.width, height: layout.height, origin: layout.origin },
-      size.w,
-      size.h,
-    );
-    target.applyCamera(pan.tx, pan.ty, pan.scale);
-  }
+  let suppressExternalSync = false;
 
   const playback = usePresentationPlayback({
     getTrack: () => currentTrack.value,
-    setFrame,
-    setLocked: (value) => {
-      locked.value = value;
-      options.getTarget()?.setPresentationLock?.(value);
-    },
+    setFrame: options.setFrame,
+    setLocked: options.setLocked,
     getRepeat: () => repeat.value,
   });
 
-  const enabled = computed(() => options.doc.value !== null);
+  const enabled = computed(() => open.value);
 
   const currentTrack = computed<PresentationTrack | null>(() =>
     document.value ? activeTrack(document.value) : null,
   );
 
-  /** У powermap нет frame-href как в code2graph diagram preview. */
-  const hasFrame = computed(() => false);
+  const hasFrame = computed(() => Boolean(options.frameHref?.value));
+
+  const headerDimHeld = ref(false);
 
   const dimChrome = computed(() => enabled.value && playback.playing.value);
 
@@ -143,27 +130,26 @@ export function usePresentationSession(options: {
 
   const editing = computed(() => arranging.value && mode.value === "edit");
 
-  function commit(next: PresentationDocument | null, label: string): void {
-    const doc = options.doc.value;
-    if (!doc) return;
-    options.applyDoc({ ...doc, presentation: next ?? undefined }, label);
+  function commit(next: PresentationDocument | null, label = "Презентация"): void {
+    document.value = next;
+    suppressExternalSync = true;
+    options.onPresentation(next, label);
   }
 
-  function readFrame(): CameraFrame | null {
-    const layout = options.layout.value;
-    const cam = options.getTarget()?.getCamera?.();
-    if (!layout || !cam || cam.w <= 0 || cam.h <= 0) return null;
-    return worldPanToFrame(
-      {
-        tx: cam.tx,
-        ty: cam.ty,
-        scale: cam.scale,
-        viewportWidth: cam.w,
-        viewportHeight: cam.h,
-      },
-      { width: layout.width, height: layout.height, origin: layout.origin },
-    );
-  }
+  watch(
+    () => options.presentation.value,
+    (value) => {
+      if (suppressExternalSync) {
+        suppressExternalSync = false;
+        return;
+      }
+      document.value = sanitizePresentationDocument(value);
+      playback.viewpointIndex.value = 0;
+      playback.phase.value = "dwell";
+      selectedOverlayId.value = null;
+    },
+    { immediate: true },
+  );
 
   watch(mode, (value) => {
     if (value === "edit") {
@@ -175,29 +161,39 @@ export function usePresentationSession(options: {
   watch(
     () => options.canEdit.value,
     (value) => {
-      if (!value) mode.value = "view";
+      if (!value) {
+        mode.value = "view";
+      }
     },
   );
+
+  function revealChrome(event: PointerEvent): void {
+    if (!dimChrome.value || event.pointerType === "mouse") {
+      return;
+    }
+    chromeRevealed.value = true;
+    if (revealTimer) {
+      clearTimeout(revealTimer);
+    }
+    revealTimer = setTimeout(() => {
+      chromeRevealed.value = false;
+    }, PRESENTATION_CHROME_REVEAL_MS);
+  }
+
+  function toggleOpen(): void {
+    open.value = !open.value;
+  }
 
   watch(
     () => playback.playing.value,
     (value) => {
       if (value) {
-        panelOpen.value = true;
+        panelOpen.value = false;
         return;
       }
       headerDimHeld.value = false;
     },
   );
-
-  function revealChrome(event: PointerEvent): void {
-    if (!dimChrome.value || event.pointerType === "mouse") return;
-    chromeRevealed.value = true;
-    if (revealTimer) clearTimeout(revealTimer);
-    revealTimer = setTimeout(() => {
-      chromeRevealed.value = false;
-    }, PRESENTATION_CHROME_REVEAL_MS);
-  }
 
   function holdHeaderDim(): void {
     headerDimHeld.value = true;
@@ -211,151 +207,116 @@ export function usePresentationSession(options: {
     panelOpen.value = !panelOpen.value;
   }
 
-  function ensureScenes(): PresentationDocument | null {
-    const doc = options.doc.value;
-    const layout = options.layout.value;
-    if (!doc || !layout) return null;
-    const existing = sanitizePresentationDocument(doc.presentation);
-    if (existing && activeTrack(existing)?.viewpoints.length) return existing;
-    const built = buildPresentation(doc, layout);
-    commit(built, "Сцены из карты");
-    return built;
-  }
-
-  function regenerate(): void {
-    const doc = options.doc.value;
-    const layout = options.layout.value;
-    if (!doc || !layout) {
-      options.say("Нет карты для сцен");
-      return;
-    }
-    playback.pause();
-    const built = buildPresentation(doc, layout);
-    commit(built, "Сцены из карты");
-    playback.goToViewpoint(0);
-    options.say(`Сцен: ${activeTrack(built)?.viewpoints.length ?? 0}`);
-  }
-
-  function start(): void {
-    if (!options.doc.value || !options.layout.value) {
-      options.say("Сначала откройте карту");
-      return;
-    }
-    const scenes = ensureScenes();
-    if (!scenes || !activeTrack(scenes)?.viewpoints.length) {
-      options.say("Не удалось построить сцены");
-      return;
-    }
-    open.value = true;
-    panelOpen.value = true;
-    playback.goToViewpoint(0);
-    if (!playback.playing.value) playback.togglePlay();
-  }
-
-  function stop(): void {
-    playback.pause();
-    open.value = false;
-    panelOpen.value = false;
-    locked.value = false;
-    options.getTarget()?.setPresentationLock?.(false);
-  }
-
-  function toggle(): void {
-    if (open.value && playback.playing.value) {
-      playback.pause();
-      return;
-    }
-    if (open.value) {
-      playback.togglePlay();
-      return;
-    }
-    start();
-  }
-
   function onCreateTrack(name: string): void {
-    if (!options.canEdit.value) return;
+    if (!options.canEdit.value) {
+      return;
+    }
     const current = document.value;
     if (!current) {
-      commit(createPresentation(name), "Новый трек");
+      commit(createPresentation(name));
       playback.goToViewpoint(0);
       return;
     }
-    commit(addTrack(current, name), "Новый трек");
+    commit(addTrack(current, name));
     playback.goToViewpoint(0);
   }
 
   function onRenameTrack(name: string): void {
     const current = document.value;
     const track = currentTrack.value;
-    if (!current || !track || !options.canEdit.value) return;
-    commit(renameTrack(current, track.id, name), "Имя трека");
+    if (!current || !track || !options.canEdit.value) {
+      return;
+    }
+    commit(renameTrack(current, track.id, name));
   }
 
   function onDeleteTrack(): void {
     const current = document.value;
     const track = currentTrack.value;
-    if (!current || !track || !options.canEdit.value) return;
-    commit(deleteTrack(current, track.id), "Удалить трек");
+    if (!current || !track || !options.canEdit.value) {
+      return;
+    }
+    commit(deleteTrack(current, track.id));
     playback.goToViewpoint(0);
   }
 
   function onDuplicateTrack(name: string): void {
     const current = document.value;
     const track = currentTrack.value;
-    if (!current || !track || !options.canEdit.value) return;
-    commit(duplicateTrack(current, track.id, name), "Копия трека");
+    if (!current || !track || !options.canEdit.value) {
+      return;
+    }
+    commit(duplicateTrack(current, track.id, name));
     selectedOverlayId.value = null;
     playback.pause();
     playback.goToViewpoint(0);
   }
 
   function onSelectTrack(trackId: string): void {
-    if (!document.value) return;
-    commit(selectTrack(document.value, trackId), "Трек");
+    if (!document.value) {
+      return;
+    }
+    commit(selectTrack(document.value, trackId));
     playback.pause();
     playback.goToViewpoint(0);
   }
 
   function onToggleOverlays(show: boolean): void {
-    if (!document.value || !options.canEdit.value) return;
-    commit(setShowOverlays(document.value, show), "Оверлеи");
+    if (!document.value || !options.canEdit.value) {
+      if (document.value) {
+        document.value = { ...document.value, showOverlays: show };
+      }
+      return;
+    }
+    commit(setShowOverlays(document.value, show));
   }
 
   function onCapture(): void {
     const track = currentTrack.value;
-    const frame = readFrame();
+    const frame = options.readFrame();
     if (!track || !frame || !document.value || !options.canEdit.value) {
-      options.say("Нет вида для кадра");
       return;
     }
-    commit(captureViewpoint(document.value, track.id, frame), "Новый кадр");
+    commit(captureViewpoint(document.value, track.id, frame));
     const updated = currentTrack.value;
-    if (updated) playback.goToViewpoint(updated.viewpoints.length - 1);
+    if (updated) {
+      playback.goToViewpoint(updated.viewpoints.length - 1);
+    }
   }
 
   function onUpdateFrame(): void {
     const track = currentTrack.value;
-    const frame = readFrame();
+    const frame = options.readFrame();
     const viewpoint = track?.viewpoints[playback.viewpointIndex.value];
-    if (!track || !frame || !viewpoint || !document.value || !options.canEdit.value) return;
-    commit(updateViewpointFrame(document.value, track.id, viewpoint.id, frame), "Кадр из вида");
+    if (!track || !frame || !viewpoint || !document.value || !options.canEdit.value) {
+      return;
+    }
+    commit(updateViewpointFrame(document.value, track.id, viewpoint.id, frame));
     playback.showViewpoint(playback.viewpointIndex.value);
   }
 
   function onDwellSeconds(seconds: number): void {
     const track = currentTrack.value;
     const viewpoint = track?.viewpoints[playback.viewpointIndex.value];
-    if (!track || !viewpoint || !document.value) return;
+    if (!track || !viewpoint || !document.value) {
+      return;
+    }
     commit(
-      updateViewpointDwell(document.value, track.id, viewpoint.id, durationSecondsToMs(seconds)),
-      "Пауза кадра",
+      updateViewpointDwell(
+        document.value,
+        track.id,
+        viewpoint.id,
+        durationSecondsToMs(seconds),
+      ),
     );
   }
 
   function onTransitionSeconds(seconds: number): void {
     const track = currentTrack.value;
     const transition = track?.transitions[playback.viewpointIndex.value];
-    if (!track || !transition || !document.value) return;
+    if (!track || !transition || !document.value) {
+      return;
+    }
     commit(
       updateTransitionDuration(
         document.value,
@@ -363,42 +324,51 @@ export function usePresentationSession(options: {
         transition.id,
         durationSecondsToMs(seconds),
       ),
-      "Длительность перехода",
     );
   }
 
   function onPathKind(kind: PresentationPathKind): void {
     const track = currentTrack.value;
     const transition = track?.transitions[playback.viewpointIndex.value];
-    if (!track || !transition || !document.value) return;
+    if (!track || !transition || !document.value) {
+      return;
+    }
     addPointArmed.value = false;
-    commit(setTransitionPath(document.value, track.id, transition.id, kind), "Путь перехода");
+    commit(setTransitionPath(document.value, track.id, transition.id, kind));
   }
 
   function onDuplicateViewpoint(): void {
     const track = currentTrack.value;
     const viewpoint = track?.viewpoints[playback.viewpointIndex.value];
-    if (!track || !viewpoint || !document.value) return;
+    if (!track || !viewpoint || !document.value) {
+      return;
+    }
     const nextIndex = playback.viewpointIndex.value + 1;
-    commit(duplicateViewpoint(document.value, track.id, viewpoint.id), "Копия кадра");
+    commit(duplicateViewpoint(document.value, track.id, viewpoint.id));
     playback.goToViewpoint(nextIndex);
   }
 
   function onMoveViewpoint(direction: -1 | 1): void {
     const track = currentTrack.value;
     const viewpoint = track?.viewpoints[playback.viewpointIndex.value];
-    if (!track || !viewpoint || !document.value) return;
+    if (!track || !viewpoint || !document.value) {
+      return;
+    }
     const nextIndex = playback.viewpointIndex.value + direction;
-    if (nextIndex < 0 || nextIndex >= track.viewpoints.length) return;
-    commit(moveViewpoint(document.value, track.id, viewpoint.id, direction), "Порядок сцен");
+    if (nextIndex < 0 || nextIndex >= track.viewpoints.length) {
+      return;
+    }
+    commit(moveViewpoint(document.value, track.id, viewpoint.id, direction));
     playback.goToViewpoint(nextIndex);
   }
 
   function onAddEffect(target: FrameEffectTargetKind, overlayId = ""): void {
     const track = currentTrack.value;
     const viewpoint = track?.viewpoints[playback.viewpointIndex.value];
-    if (!track || !viewpoint || !document.value) return;
-    commit(addEffect(document.value, track.id, viewpoint.id, target, overlayId), "Эффект");
+    if (!track || !viewpoint || !document.value) {
+      return;
+    }
+    commit(addEffect(document.value, track.id, viewpoint.id, target, overlayId));
   }
 
   function onUpdateEffect(
@@ -413,37 +383,47 @@ export function usePresentationSession(options: {
   ): void {
     const track = currentTrack.value;
     const viewpoint = track?.viewpoints[playback.viewpointIndex.value];
-    if (!track || !viewpoint || !document.value) return;
-    commit(updateEffect(document.value, track.id, viewpoint.id, effectId, patch), "Эффект");
+    if (!track || !viewpoint || !document.value) {
+      return;
+    }
+    commit(updateEffect(document.value, track.id, viewpoint.id, effectId, patch));
   }
 
   function onDuplicateEffect(effectId: string): void {
     const track = currentTrack.value;
     const viewpoint = track?.viewpoints[playback.viewpointIndex.value];
-    if (!track || !viewpoint || !document.value) return;
-    commit(duplicateEffect(document.value, track.id, viewpoint.id, effectId), "Копия эффекта");
+    if (!track || !viewpoint || !document.value) {
+      return;
+    }
+    commit(duplicateEffect(document.value, track.id, viewpoint.id, effectId));
   }
 
   function onMoveEffect(effectId: string, direction: -1 | 1): void {
     const track = currentTrack.value;
     const viewpoint = track?.viewpoints[playback.viewpointIndex.value];
-    if (!track || !viewpoint || !document.value) return;
-    commit(moveEffect(document.value, track.id, viewpoint.id, effectId, direction), "Порядок эффектов");
+    if (!track || !viewpoint || !document.value) {
+      return;
+    }
+    commit(moveEffect(document.value, track.id, viewpoint.id, effectId, direction));
   }
 
   function onRemoveEffect(effectId: string): void {
     const track = currentTrack.value;
     const viewpoint = track?.viewpoints[playback.viewpointIndex.value];
-    if (!track || !viewpoint || !document.value) return;
-    commit(removeEffect(document.value, track.id, viewpoint.id, effectId), "Удалить эффект");
+    if (!track || !viewpoint || !document.value) {
+      return;
+    }
+    commit(removeEffect(document.value, track.id, viewpoint.id, effectId));
   }
 
   function onRemoveViewpoint(): void {
     const track = currentTrack.value;
     const viewpoint = track?.viewpoints[playback.viewpointIndex.value];
-    if (!track || !viewpoint || !document.value) return;
+    if (!track || !viewpoint || !document.value) {
+      return;
+    }
     const nextIndex = Math.max(0, playback.viewpointIndex.value - 1);
-    commit(removeViewpoint(document.value, track.id, viewpoint.id), "Удалить кадр");
+    commit(removeViewpoint(document.value, track.id, viewpoint.id));
     playback.goToViewpoint(nextIndex);
   }
 
@@ -451,10 +431,9 @@ export function usePresentationSession(options: {
     const track = currentTrack.value;
     const transition = track?.transitions[playback.viewpointIndex.value];
     const from = track?.viewpoints[playback.viewpointIndex.value];
-    const to =
-      track && from
-        ? track.viewpoints[(playback.viewpointIndex.value + 1) % track.viewpoints.length]
-        : undefined;
+    const to = track && from
+      ? track.viewpoints[(playback.viewpointIndex.value + 1) % track.viewpoints.length]
+      : undefined;
     if (!track || !transition || !from || !to || !document.value || transition.path !== "polyline") {
       addPointArmed.value = false;
       return;
@@ -466,7 +445,6 @@ export function usePresentationSession(options: {
         transition.id,
         insertPolylinePoint(transition.points, from.anchor, to.anchor, point),
       ),
-      "Точка пути",
     );
     addPointArmed.value = false;
   }
@@ -474,15 +452,19 @@ export function usePresentationSession(options: {
   function onMovePoint(index: number, point: NormPoint): void {
     const track = currentTrack.value;
     const transition = track?.transitions[playback.viewpointIndex.value];
-    if (!track || !transition || !document.value) return;
+    if (!track || !transition || !document.value) {
+      return;
+    }
     const points = transition.points.map((item, itemIndex) => (itemIndex === index ? point : item));
-    commit(setTransitionPoints(document.value, track.id, transition.id, points), "Точка пути");
+    commit(setTransitionPoints(document.value, track.id, transition.id, points));
   }
 
   function onRemovePoint(index: number): void {
     const track = currentTrack.value;
     const transition = track?.transitions[playback.viewpointIndex.value];
-    if (!track || !transition || !document.value) return;
+    if (!track || !transition || !document.value) {
+      return;
+    }
     commit(
       setTransitionPoints(
         document.value,
@@ -490,33 +472,34 @@ export function usePresentationSession(options: {
         transition.id,
         transition.points.filter((_, itemIndex) => itemIndex !== index),
       ),
-      "Удалить точку",
     );
   }
 
   function onMoveControl(index: number, point: NormPoint): void {
     const track = currentTrack.value;
     const transition = track?.transitions[playback.viewpointIndex.value];
-    if (!track || !transition || !document.value) return;
-    commit(
-      placeTransitionControl(document.value, track.id, transition.id, index, point),
-      "Контроль пути",
-    );
+    if (!track || !transition || !document.value) {
+      return;
+    }
+    commit(placeTransitionControl(document.value, track.id, transition.id, index, point));
   }
 
   function onAddOverlay(shape: PresentationOverlayKind, mark?: PresentationMark): void {
     const track = currentTrack.value;
-    if (!track || !document.value) return;
+    if (!track || !document.value) {
+      return;
+    }
     const viewpoint = track.viewpoints[playback.viewpointIndex.value];
     const transition = track.transitions[playback.viewpointIndex.value];
-    const owner =
-      attachTarget.value === "transition" && transition
-        ? { kind: "transition" as const, id: transition.id }
-        : viewpoint
-          ? { kind: "viewpoint" as const, id: viewpoint.id }
-          : null;
-    if (!owner) return;
-    commit(addOverlay(document.value, track.id, owner, shape, mark), "Оверлей");
+    const owner = attachTarget.value === "transition" && transition
+      ? { kind: "transition" as const, id: transition.id }
+      : viewpoint
+        ? { kind: "viewpoint" as const, id: viewpoint.id }
+        : null;
+    if (!owner) {
+      return;
+    }
+    commit(addOverlay(document.value, track.id, owner, shape, mark));
     const created = currentTrack.value?.overlays.at(-1);
     selectedOverlayId.value = created?.id ?? null;
   }
@@ -526,32 +509,116 @@ export function usePresentationSession(options: {
     patch: Partial<Omit<PresentationOverlay, "id" | "owner" | "shape">>,
   ): void {
     const track = currentTrack.value;
-    if (!track || !document.value) return;
-    commit(updateOverlay(document.value, track.id, overlayId, patch), "Оверлей");
+    if (!track || !document.value) {
+      return;
+    }
+    commit(updateOverlay(document.value, track.id, overlayId, patch));
   }
 
   function onRemoveOverlay(overlayId: string): void {
     const track = currentTrack.value;
-    if (!track || !document.value) return;
-    commit(removeOverlay(document.value, track.id, overlayId), "Удалить оверлей");
-    if (selectedOverlayId.value === overlayId) selectedOverlayId.value = null;
+    if (!track || !document.value) {
+      return;
+    }
+    commit(removeOverlay(document.value, track.id, overlayId));
+    if (selectedOverlayId.value === overlayId) {
+      selectedOverlayId.value = null;
+    }
   }
 
   async function onExportGif(): Promise<void> {
-    if (exportingGif.value || !options.exportGif) return;
+    const track = currentTrack.value;
+    const gifContext = options.getGifContext();
+    if (!track || track.viewpoints.length === 0 || !gifContext || exportingGif.value) {
+      return;
+    }
     exportingGif.value = true;
     try {
-      await options.exportGif();
+      const blob = await renderPresentationGif({
+        svg: gifContext.svg,
+        frameHref: gifContext.frameHref,
+        track,
+        showOverlays: document.value?.showOverlays !== false,
+        imageWidth: gifContext.imageWidth,
+        imageHeight: gifContext.imageHeight,
+        viewportWidth: gifContext.viewportWidth,
+        viewportHeight: gifContext.viewportHeight,
+        theme: gifContext.theme,
+      });
+      downloadBlob(blob, presentationGifFileName(track.name));
+    } catch (error) {
+      const message = resolveLocalizedErrorMessage(error, t, "app.exportGifFailed");
+      void alert({
+        title: t("app.exportError"),
+        message,
+        variant: "error",
+      });
     } finally {
       exportingGif.value = false;
     }
   }
 
   function onExportHtml(): void {
-    if (exportingHtml.value || !options.exportHtml) return;
+    const track = currentTrack.value;
+    const gifContext = options.getGifContext();
+    if (!track || track.viewpoints.length === 0 || !gifContext || exportingHtml.value) {
+      return;
+    }
     exportingHtml.value = true;
     try {
-      options.exportHtml();
+      const html = renderPresentationHtml({
+        svg: gifContext.svg,
+        frameHref: gifContext.frameHref,
+        track,
+        showOverlays: document.value?.showOverlays !== false,
+        imageWidth: gifContext.imageWidth,
+        imageHeight: gifContext.imageHeight,
+        theme: gifContext.theme,
+        lang: locale.value,
+        dir: localeDirection(locale.value),
+        labels: {
+          first: t("presentation.first"),
+          prev: t("presentation.prev"),
+          next: t("presentation.next"),
+          play: t("presentation.play"),
+          pause: t("presentation.pause"),
+          repeat: t("presentation.repeat"),
+          explore: t("presentation.explore"),
+          playback: t("presentation.playback"),
+          zoomIn: t("toolbar.zoomIn"),
+          zoomOut: t("toolbar.zoomOut"),
+          zoomLevel: t("toolbar.zoomLevel"),
+          resetView: t("presentation.resetView"),
+          savePng: t("presentation.savePng"),
+          addSticker: t("presentation.addSticker"),
+          removeSticker: t("presentation.removeSticker"),
+          resizeSticker: t("presentation.resizeSticker"),
+          moveSticker: t("presentation.moveSticker"),
+          sticker: t("presentation.sticker"),
+          stickerColor: t("presentation.stickerColor"),
+          stickerFontSmaller: t("presentation.stickerFontSmaller"),
+          stickerFontLarger: t("presentation.stickerFontLarger"),
+          saveCopy: t("presentation.saveCopy"),
+          hideMarks: t("presentation.hideMarks"),
+          showMarks: t("presentation.showMarks"),
+          pen: t("presentation.pen"),
+          eraser: t("presentation.eraser"),
+          penColor: t("presentation.penColor"),
+          penWidth: t("presentation.penWidth"),
+          copySuffix: t("presentation.copySuffix"),
+          keys: t("presentation.keys"),
+          keysClose: t("presentation.keysClose"),
+          keysHelp: t("presentation.keysHelp"),
+        },
+      });
+      downloadTextFile(html, presentationHtmlFileName(track.name), PRESENTATION_HTML_MIME);
+    } catch (error) {
+      const message = resolveLocalizedErrorMessage(error, t, "app.exportHtmlFailed");
+      void alert({
+        title: t("app.exportError"),
+        message,
+        variant: "error",
+      });
     } finally {
       exportingHtml.value = false;
     }
@@ -563,42 +630,10 @@ export function usePresentationSession(options: {
     selectedOverlayId.value = null;
   }
 
-  function bindShortcuts(register: (item: {
-    id: string;
-    label: string;
-    combo: string;
-    run: () => void;
-  }) => void): void {
-    register({ id: "present", label: "Презентация", combo: "P", run: () => toggle() });
-  }
-
-  function handlePlayerKey(e: KeyboardEvent): boolean {
-    if (!open.value && !panelOpen.value) return false;
-    if (e.key === " " || e.code === "Space") {
-      e.preventDefault();
-      playback.togglePlay();
-      return true;
-    }
-    if (e.key === "ArrowRight") {
-      e.preventDefault();
-      playback.step(1);
-      return true;
-    }
-    if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      playback.step(-1);
-      return true;
-    }
-    if (e.key === "f" || e.key === "F") {
-      e.preventDefault();
-      void options.getTarget()?.toggleFullscreen?.();
-      return true;
-    }
-    return false;
-  }
-
   onUnmounted(() => {
-    if (revealTimer) clearTimeout(revealTimer);
+    if (revealTimer) {
+      clearTimeout(revealTimer);
+    }
   });
 
   return {
@@ -629,19 +664,13 @@ export function usePresentationSession(options: {
     exportingGif,
     exportingHtml,
     repeat,
-    locked,
     addPointArmed,
     attachTarget,
     playback,
     hasFrame,
     revealChrome,
-    toggleOpen: toggle,
+    toggleOpen,
     togglePanel,
-    start,
-    stop,
-    toggle,
-    regenerate,
-    ensureScenes,
     onCreateTrack,
     onRenameTrack,
     onDeleteTrack,
@@ -671,7 +700,5 @@ export function usePresentationSession(options: {
     onExportGif,
     onExportHtml,
     selectViewpoint,
-    bindShortcuts,
-    handlePlayerKey,
   };
 }

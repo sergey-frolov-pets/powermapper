@@ -83,5 +83,12 @@ export {
 } from "@/core/present/gif-timeline";
 export { renderPresentationGif } from "@/core/present/gif-export";
 export type { PresentationGifSource, PresentationGifTheme } from "@/core/present/gif-export";
-export { renderPresentationHtml, presentationHtmlFileName } from "@/core/present/html-export";
-export type { PresentationHtmlSource } from "@/core/present/html-export";
+export {
+  renderPresentationHtml,
+  presentationHtmlFileName,
+  PRESENTATION_HTML_MIME,
+} from "@/core/present/html-export";
+export type {
+  PresentationHtmlSource,
+  PresentationHtmlLabels,
+} from "@/core/present/html-export";

@@ -24,8 +24,8 @@ import {
 } from "@lucide/vue";
 import { FRAME_EFFECT_KINDS } from "@/core/present/types";
 import type { FrameEffectKind } from "@/core/present/types";
-import type { TranslateFn } from "@/locales/types";
-import { PRESENTATION_EFFECT_MENU_Z_INDEX } from "@/storage/presentation-dock";
+import type { TranslateFn } from "@/core/present/locale";
+import { PRESENTATION_EFFECT_MENU_Z_INDEX } from "@/core/present/presentation-dock";
 
 const EFFECT_ICON_SIZE = 16;
 const EFFECT_ICON_STROKE = 1.8;

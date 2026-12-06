@@ -110,7 +110,7 @@ describe("разведение дорожек связей", () => {
     expect(xs[2] - xs[1]).toBeGreaterThanOrEqual(8);
   });
 
-  it("шина одного родителя остаётся общей, влияние уходит с неё", () => {
+  it("полки одного родителя разведены, влияние не лежит на них", () => {
     const cards: LaneCard[] = [
       { id: "p", x: 100, y: 0, width: 100, height: 60 },
       { id: "c1", x: 0, y: 160, width: 100, height: 60 },
@@ -145,9 +145,12 @@ describe("разведение дорожек связей", () => {
       },
       {
         points: [
-          { x: 450, y: 60 },
-          { x: 450, y: 100 },
-          { x: 450, y: 160 },
+          { x: 40, y: 30 },
+          { x: 20, y: 30 },
+          { x: 20, y: 100 },
+          { x: 200, y: 100 },
+          { x: 200, y: 190 },
+          { x: 180, y: 190 },
         ],
         shape: "elbow",
         kind: "influence",
@@ -155,20 +158,16 @@ describe("разведение дорожек связей", () => {
         toId: "y",
       },
     ];
-    // Влияние с полкой на той же y и с перекрытием по X — должно уйти с шины.
-    routes[2].points = [
-      { x: 40, y: 30 },
-      { x: 20, y: 30 },
-      { x: 20, y: 100 },
-      { x: 200, y: 100 },
-      { x: 200, y: 190 },
-      { x: 180, y: 190 },
-    ];
     separateHorizontals(routes, cards);
-    const busY = routes[0].points[1].y;
-    expect(routes[1].points[1].y).toBe(busY);
+    const y0 = routes[0].points[1].y;
+    const y1 = routes[1].points[1].y;
+    expect(Math.abs(y0 - y1)).toBeGreaterThanOrEqual(10);
+    // Якоря родителя на месте.
+    expect(routes[0].points[0].y).toBe(60);
+    expect(routes[1].points[0].y).toBe(60);
     const influenceShelfY = routes[2].points[2].y;
-    expect(Math.abs(influenceShelfY - busY)).toBeGreaterThanOrEqual(10);
+    expect(Math.abs(influenceShelfY - y0)).toBeGreaterThanOrEqual(10);
+    expect(Math.abs(influenceShelfY - y1)).toBeGreaterThanOrEqual(10);
   });
 
   it("compressLane убирает коллинеарные точки", () => {
@@ -258,6 +257,8 @@ describe("разведение дорожек связей", () => {
     let hits = 0;
     for (const link of layout.links) {
       if (link.relation.kind !== "influence") continue;
+      // Кривые — свободная дуга; полки шины проверяем у ломаных.
+      if (link.shape !== "elbow") continue;
       for (let i = 1; i < link.points.length - 2; i += 1) {
         const a = link.points[i];
         const b = link.points[i + 1];
@@ -314,5 +315,52 @@ describe("разведение дорожек связей", () => {
       }
     }
     expect(Math.abs(routes[0].points[1].y - routes[1].points[1].y)).toBeGreaterThanOrEqual(10);
+  });
+
+  it("полки не лежат на границах рамки команды", () => {
+    const cards: LaneCard[] = [
+      { id: "a", x: 40, y: 40, width: 80, height: 60 },
+      { id: "b", x: 240, y: 200, width: 80, height: 60 },
+    ];
+    const frames: LaneCard[] = [{ id: "t", x: 20, y: 20, width: 320, height: 260 }];
+    const routes: LaneRoute[] = [
+      {
+        points: [
+          { x: 80, y: 100 },
+          { x: 80, y: 20 },
+          { x: 280, y: 20 },
+          { x: 280, y: 200 },
+        ],
+        shape: "elbow",
+        kind: "influence",
+        fromId: "a",
+        toId: "b",
+      },
+      {
+        points: [
+          { x: 100, y: 100 },
+          { x: 100, y: 30 },
+          { x: 260, y: 30 },
+          { x: 260, y: 200 },
+        ],
+        shape: "elbow",
+        kind: "influence",
+        fromId: "a",
+        toId: "b",
+      },
+    ];
+    separateLinkLanes(routes, cards, frames);
+    for (const route of routes) {
+      for (let i = 1; i < route.points.length - 2; i += 1) {
+        const a = route.points[i];
+        const b = route.points[i + 1];
+        if (Math.abs(a.y - b.y) > 0.6) continue;
+        const x0 = Math.min(a.x, b.x);
+        const x1 = Math.max(a.x, b.x);
+        if (!(x1 > frames[0].x && x0 < frames[0].x + frames[0].width)) continue;
+        expect(Math.abs(a.y - frames[0].y)).toBeGreaterThanOrEqual(10);
+        expect(Math.abs(a.y - (frames[0].y + frames[0].height))).toBeGreaterThanOrEqual(10);
+      }
+    }
   });
 });

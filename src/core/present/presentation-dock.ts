@@ -23,7 +23,7 @@ export interface PresentationDockPosition {
 }
 
 export function loadPresentationDockPosition(): PresentationDockPosition | null {
-  return readStorageJson(STORAGE_KEY_PRESENTATION_DOCK_POSITION, (parsed) => {
+  return readStorageJson(STORAGE_KEY_PRESENTATION_DOCK_POSITION, (parsed: unknown) => {
     if (!parsed || typeof parsed !== "object") {
       return null;
     }

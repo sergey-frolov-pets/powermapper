@@ -32,7 +32,7 @@ import type {
   PresentationOverlay,
   PresentationTrack,
 } from "@/core/present/types";
-import type { PanZoomSnapshot } from "@/core/present/pan-zoom-types";
+import type { PanZoomSnapshot } from "@/core/present/pan-zoom-snapshot";
 import type { PresentationPhase } from "@/composables/usePresentationPlayback";
 import {
   effectClipPoints,

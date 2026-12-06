@@ -18,6 +18,8 @@ export type PanelIcon =
   | "group"
   | "subgroup"
   | "plus"
+  | "minus"
+  | "text-move"
   | "import"
   | "levels";
 

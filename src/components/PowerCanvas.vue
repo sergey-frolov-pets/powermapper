@@ -27,6 +27,7 @@ const props = defineProps<{
   selection?: Selection;
   picked?: { edge: string; index: number } | null;
   panel?: PanelSpec | null;
+  labelMoveEdge?: string | null;
 }>();
 
 const hostAriaLabel = computed(() => canvasAriaLabel(props.doc));
@@ -49,6 +50,7 @@ const emit = defineEmits<{
   panelAction: [id: string];
   spotMenu: [point: { x: number; y: number }, screen: { x: number; y: number }];
   expandTeam: [teamId: string];
+  labelMove: [id: string, at: { x: number; y: number }];
 }>();
 
 const {
@@ -57,7 +59,7 @@ const {
   linking, linkTarget, spaceDown, dragging, panelPos, fit, applyCamera, getCamera, setPresentationLock,
   isDragging, pointerWorld,
   onWheel, onMiniNavigate, onContextMenu, onCanvasTouchDown, onBackgroundDown, onLinkStart,
-  onCardDown, onEdgeDown, onFrameDown, onWaypointGrab, onWaypointRemove, onPointerMove,
+  onCardDown, onEdgeDown, onFrameDown, onLabelGrab, onWaypointGrab, onWaypointRemove, onPointerMove,
   onPointerUp, onPointerCancel,
 } = usePowerCanvas(props, emit);
 
@@ -70,6 +72,8 @@ defineExpose({
   applyCamera,
   getCamera,
   setPresentationLock,
+  /** Реактивная камера для оверлеев презентации. */
+  pan,
   viewSize: () => ({ w: size.value.w, h: size.value.h }),
   focusHost: () => host.value?.focus({ preventScroll: true }),
 });
@@ -139,9 +143,15 @@ defineExpose({
             :key="p.id"
             :link="p"
             :selected="selectedEdges.has(p.id)"
+            :label-draggable="labelMoveEdge === p.id"
+            @label-grab="onLabelGrab"
           />
         </g>
-        <EdgeHits :edges="linkEdges" @press="onEdgeDown" />
+        <!-- В режиме сдвига подписи убираем hit этой связи — иначе широкая полоса перекрывает текст. -->
+        <EdgeHits
+          :edges="labelMoveEdge ? linkEdges.filter((e) => e.id !== labelMoveEdge) : linkEdges"
+          @press="onEdgeDown"
+        />
         <EdgeWaypoints
           :edges="waypointEdges"
           :picked="picked ?? null"
