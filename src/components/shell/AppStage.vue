@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, provide, ref, watch } from "vue";
 import PowerCanvas from "@/components/PowerCanvas.vue";
-import PresentationBar from "@/components/PresentationBar.vue";
-import PresentationEditor from "@/components/PresentationEditor.vue";
+import PresentationPanel from "@/components/presentation/PresentationPanel.vue";
+import PresentationStage from "@/components/presentation/PresentationStage.vue";
 import InspectorPanel from "@/components/InspectorPanel.vue";
+import { presentationSessionKey } from "@/components/presentation/presentation-session";
 import { usePresentationFullscreen } from "@/composables/usePresentationFullscreen";
+import { translatePresentation } from "@/core/present/locale";
+import type { PanZoomSnapshot } from "@/core/present/pan-zoom-snapshot";
 import type { PanelSpec } from "@/core/edit/panel";
 import type { CardView } from "@/core/layout";
 import type { LayoutResult } from "@/core/layout";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
-import type { PresentationPathKind, PresentationTrack } from "@/core/present";
 import { announceSelection } from "@/core/a11y/announce";
 import {
   describeSelection,
@@ -17,6 +19,9 @@ import {
   type Selection,
   type Target,
 } from "@/core/selection";
+import type { usePresentationSession } from "@/composables/usePresentationSession";
+
+type PresentationSession = ReturnType<typeof usePresentationSession>;
 
 const props = defineProps<{
   doc: PowerMapDoc | null;
@@ -36,11 +41,7 @@ const props = defineProps<{
   photoError: string | null;
   pendingDelete: { cards: string[]; edges: string[] } | null;
   presentOpen?: boolean;
-  presentPlaying?: boolean;
-  presentIndex?: number;
-  presentTotal?: number;
-  presentNote?: string;
-  presentTrack?: PresentationTrack | null;
+  presentSession: PresentationSession;
 }>();
 
 const emit = defineEmits<{
@@ -77,22 +78,8 @@ const emit = defineEmits<{
   photoUpload: [file: File];
   photoReset: [];
   closeInspector: [];
-  presentPlay: [];
   presentStop: [];
-  presentPrev: [];
-  presentNext: [];
   presentRegenerate: [];
-  presentExportGif: [];
-  presentExportHtml: [];
-  presentSelect: [index: number];
-  presentDwell: [viewpointId: string, seconds: number];
-  presentTransition: [transitionId: string, seconds: number];
-  presentPath: [transitionId: string, kind: PresentationPathKind];
-  presentNoteEdit: [viewpointId: string, text: string];
-  presentCapture: [];
-  presentUpdateFrame: [];
-  presentRemove: [];
-  presentMove: [direction: -1 | 1];
 }>();
 
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
@@ -108,6 +95,37 @@ watch(
 );
 
 const selectionAnnounce = computed(() => announceSelection(props.doc, props.selection));
+
+// Объект сессии стабилен (создаётся один раз в usePresentationMode).
+provide(presentationSessionKey, props.presentSession);
+const presentSession = computed(() => props.presentSession);
+
+const effectsLive = computed(
+  () =>
+    Boolean(
+      presentSession.value.playback.playing.value
+        || presentSession.value.playback.animating.value,
+    ),
+);
+
+/** Снимок камеры в контракте PresentationStage (нормализованные оверлеи). */
+const presentSnapshot = computed<PanZoomSnapshot>(() => {
+  const pan = canvasRef.value?.pan;
+  const tx = pan?.tx.value ?? 0;
+  const ty = pan?.ty.value ?? 0;
+  const scale = pan?.scale.value || 1;
+  const layout = props.layout;
+  const origin = layout?.origin ?? { x: 0, y: 0 };
+  return {
+    panX: tx + origin.x * scale,
+    panY: ty + origin.y * scale,
+    scale,
+    imageWidth: layout?.width ?? 1,
+    imageHeight: layout?.height ?? 1,
+    isDragging: false,
+    isPinching: false,
+  };
+});
 
 defineExpose({
   fit: () => canvasRef.value?.fit(),
@@ -127,8 +145,17 @@ defineExpose({
 </script>
 
 <template>
-  <section class="stage" :class="{ 'is-presenting': presentOpen }">
-    <div ref="canvasWrapRef" class="canvas-wrap" :class="{ 'is-fullscreen': fullscreen.active.value }">
+  <section
+    class="stage"
+    :class="{ 'is-presenting': presentOpen }"
+    style="--surface: var(--ui-surface); --text: var(--ui-ink); --text-muted: var(--ui-ink-2); --border: var(--ui-border); --accent: var(--ui-accent);"
+  >
+    <div
+      ref="canvasWrapRef"
+      class="canvas-wrap"
+      :class="{ 'is-fullscreen': fullscreen.active.value }"
+      @pointerdown="presentSession?.revealChrome($event)"
+    >
       <PowerCanvas
         v-if="doc && layout"
         ref="canvasRef"
@@ -152,25 +179,44 @@ defineExpose({
         @waypoint="(id, i) => emit('waypoint', id, i)"
         @waypoint-remove="(id, i) => emit('waypointRemove', id, i)"
       />
+      <PresentationStage
+        v-if="presentOpen && presentSession"
+        :snapshot="presentSnapshot"
+        :effects-live="effectsLive"
+        :effect-elapsed-ms="presentSession.playback.phaseElapsedMs.value"
+        :track="presentSession.currentTrack.value"
+        :arranging="presentSession.arranging.value"
+        :editing="presentSession.editing.value"
+        :show-overlays="presentSession.document.value?.showOverlays !== false"
+        :viewpoint-index="presentSession.playback.viewpointIndex.value"
+        :phase="presentSession.playback.phase.value"
+        :travel-origin="presentSession.playback.travelOrigin.value"
+        :selected-overlay-id="presentSession.selectedOverlayId.value"
+        :add-point-armed="presentSession.addPointArmed.value"
+        @insert-point="presentSession.onInsertPoint"
+        @move-point="presentSession.onMovePoint"
+        @move-control="presentSession.onMoveControl"
+        @select-overlay="presentSession.selectedOverlayId.value = $event"
+        @change-overlay="presentSession.onChangeOverlay"
+      />
       <p class="visually-hidden" role="status" aria-live="polite">{{ selectionAnnounce }}</p>
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
-      <PresentationBar
-        v-if="presentOpen"
-        :playing="Boolean(presentPlaying)"
-        :index="presentIndex ?? 0"
-        :total="presentTotal ?? 0"
-        :note="presentNote"
-        :fullscreen="fullscreen.active.value"
-        @play="emit('presentPlay')"
-        @stop="emit('presentStop')"
-        @prev="emit('presentPrev')"
-        @next="emit('presentNext')"
-        @regenerate="emit('presentRegenerate')"
-        @fullscreen="fullscreen.toggle()"
-        @export-gif="emit('presentExportGif')"
-        @export-html="emit('presentExportHtml')"
-      />
-      <div v-if="!isSelectionEmpty(selection)" class="selection-bar" aria-label="Выделение">
+      <div v-if="presentOpen" class="present-extra" role="toolbar" aria-label="Презентация · доп.">
+        <button type="button" class="btn" data-testid="present-rebuild" @click="emit('presentRegenerate')">
+          Сцены заново
+        </button>
+        <button
+          type="button"
+          class="btn"
+          data-testid="present-fullscreen"
+          :aria-pressed="fullscreen.active.value"
+          @click="fullscreen.toggle()"
+        >
+          {{ fullscreen.active.value ? "Свернуть" : "На весь экран" }}
+        </button>
+        <button type="button" class="btn" data-testid="present-stop" @click="emit('presentStop')">Закрыть</button>
+      </div>
+      <div v-if="!isSelectionEmpty(selection) && !presentOpen" class="selection-bar" aria-label="Выделение">
         <span>{{ describeSelection(selection) }}</span>
         <button v-if="inspectTarget" type="button" :class="{ primary: coarsePointer }" @click="emit('openInspector')">
           Свойства
@@ -196,23 +242,13 @@ defineExpose({
       </div>
     </div>
 
-    <PresentationEditor
-      v-if="presentOpen && !fullscreen.active.value"
-      :track="presentTrack ?? null"
-      :index="presentIndex ?? 0"
-      @select="emit('presentSelect', $event)"
-      @dwell="(id, s) => emit('presentDwell', id, s)"
-      @transition-ms="(id, s) => emit('presentTransition', id, s)"
-      @path="(id, kind) => emit('presentPath', id, kind)"
-      @note="(id, text) => emit('presentNoteEdit', id, text)"
-      @capture="emit('presentCapture')"
-      @update-frame="emit('presentUpdateFrame')"
-      @remove="emit('presentRemove')"
-      @move="emit('presentMove', $event)"
+    <PresentationPanel
+      v-if="presentOpen && presentSession && !fullscreen.active.value"
+      :t="translatePresentation"
     />
 
     <InspectorPanel
-      v-else-if="doc && panelOpen && (inspectorPeople.length || inspectorRelation)"
+      v-else-if="doc && panelOpen && (inspectorPeople.length || inspectorRelation) && !presentOpen"
       ref="inspectorRef"
       :doc="doc"
       :people="inspectorPeople"
@@ -237,3 +273,24 @@ defineExpose({
     />
   </section>
 </template>
+
+<style scoped>
+.present-extra {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 7;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.present-extra .btn {
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  border-radius: 8px;
+  padding: 0.35rem 0.7rem;
+  font: inherit;
+  cursor: pointer;
+}
+</style>

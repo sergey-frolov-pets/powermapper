@@ -70,6 +70,8 @@ defineExpose({
   applyCamera,
   getCamera,
   setPresentationLock,
+  /** Реактивная камера для оверлеев презентации. */
+  pan,
   viewSize: () => ({ w: size.value.w, h: size.value.h }),
   focusHost: () => host.value?.focus({ preventScroll: true }),
 });
