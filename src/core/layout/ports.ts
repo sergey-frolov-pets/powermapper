@@ -279,7 +279,8 @@ export function assignPorts(
     }
   }
 
-  // Выровнять концы одной связи при общем коридоре.
+  // Выровнять концы только если на каждой грани ровно один якорь —
+  // иначе even-slots на многолюдной грани нельзя ломать ради «прямого» коридора.
   for (const link of links) {
     const side = sides.get(link.id);
     const bucket = adjusted.get(link.id);
@@ -289,6 +290,9 @@ export function assignPorts(
     if (bucket.fromAlong === undefined || bucket.toAlong === undefined) continue;
     if (isHorizontal(side.fromSide) !== isHorizontal(side.toSide)) continue;
     if (Math.abs(bucket.fromAlong - bucket.toAlong) < 1) continue;
+    const fromBusy = (edgeSlots.get(`${link.fromId}|${side.fromSide}`) ?? []).length;
+    const toBusy = (edgeSlots.get(`${link.toId}|${side.toSide}`) ?? []).length;
+    if (fromBusy > 1 || toBusy > 1) continue;
     const a = usableRange(from, side.fromSide);
     const b = usableRange(to, side.toSide);
     const lo = Math.max(a.lo, b.lo);

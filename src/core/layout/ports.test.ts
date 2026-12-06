@@ -128,7 +128,7 @@ describe("assignPorts", () => {
     expect(onBottom || onTop).toBe(false);
   });
 
-  it("демо-карта: якоря на одной кромке не совпадают, полки не слипаются", () => {
+  it("демо-карта: якоря равномерно i/(n+1) по всей грани, полки не слипаются", () => {
     const doc = parseMermaid(SAMPLE_TEAMS).doc!;
     const layout = computeLayout(doc);
     const ceo = layout.cards.find((c) => c.id === "ceo")!;
@@ -141,11 +141,14 @@ describe("assignPorts", () => {
       expect(Math.abs(p.y - (ceo.y + ceo.height))).toBeLessThan(1.2);
     }
     const inset = cornerInset(ceo.width);
-    const usable = ceo.width - 2 * inset;
-    const minGap = Math.max(12, Math.min(PORT_GAP, usable / Math.max(1, bottomPorts.length - 1)));
-    for (let i = 1; i < bottomPorts.length; i += 1) {
-      expect(bottomPorts[i].x - bottomPorts[i - 1].x).toBeGreaterThanOrEqual(minGap - 0.5);
+    const lo = ceo.x + inset;
+    const hi = ceo.x + ceo.width - inset;
+    const expected = evenEdgeSlots(3, lo, hi);
+    for (let i = 0; i < bottomPorts.length; i += 1) {
+      expect(bottomPorts[i].x).toBeCloseTo(expected[i], 0);
     }
+    // Якоря реально занимают грань, а не узкую середину.
+    expect(bottomPorts[2].x - bottomPorts[0].x).toBeGreaterThanOrEqual(ceo.width * 0.35);
     const shelves = layout.links
       .filter((l) => l.relation.from === "ceo" && l.relation.kind === "reports")
       .map((l) => {
@@ -159,7 +162,7 @@ describe("assignPorts", () => {
       .filter((y): y is number => y !== null)
       .sort((a, b) => a - b);
     expect(shelves.length).toBe(3);
-    expect(shelves[1] - shelves[0]).toBeGreaterThanOrEqual(10);
-    expect(shelves[2] - shelves[1]).toBeGreaterThanOrEqual(10);
+    expect(shelves[1] - shelves[0]).toBeGreaterThanOrEqual(16);
+    expect(shelves[2] - shelves[1]).toBeGreaterThanOrEqual(16);
   });
 });

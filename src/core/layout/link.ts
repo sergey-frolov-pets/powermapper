@@ -36,10 +36,13 @@ export interface Port {
 }
 
 const EPS = 0.5;
-/** Минимальный отступ якоря от угла (карточки rx≈10 — нужен запас). */
-const CORNER_INSET_MIN = 40;
-/** Доля стороны у каждого угла, куда якорь не пускаем. */
-const CORNER_INSET_RATIO = 0.35;
+/**
+ * Отступ от угла: небольшой, чтобы n якорей реально занимали грань
+ * (even slots i/(n+1) — как в orthogonal pipeline / GD'23), а не
+ * скучивались в узкой середине из‑за inset≈⅓ стороны.
+ */
+const CORNER_INSET_MIN = 12;
+const CORNER_INSET_RATIO = 0.1;
 
 const SIDES = ["top", "right", "bottom", "left"] as const;
 type Side = (typeof SIDES)[number];
@@ -53,10 +56,10 @@ const round = (n: number): number => Math.round(n * 10) / 10;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-/** Отступ от углов по горизонтали/вертикали — не меньше 40 px и не больше ⅓ стороны. */
+/** Отступ от углов: не меньше 12 px, ~10% стороны, не больше ⅙. */
 export function cornerInset(size: number): number {
   if (size <= 0) return 0;
-  return Math.min(Math.max(CORNER_INSET_MIN, size * CORNER_INSET_RATIO), size / 3);
+  return Math.min(Math.max(CORNER_INSET_MIN, size * CORNER_INSET_RATIO), size / 6);
 }
 
 /**
