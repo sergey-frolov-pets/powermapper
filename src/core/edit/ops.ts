@@ -564,7 +564,7 @@ export function addRelative(
   return { doc: next, id: added.id };
 }
 
-// ─── Буфер обмена: копировать / вставить (BL-166) ───────────────────────────
+// ─── Буфер обмена: копировать / вставить (BL-166 / BL-204) ───────────────────
 
 export interface ClipboardPayload {
   people: Person[];
@@ -572,22 +572,37 @@ export interface ClipboardPayload {
   positions: Record<string, Point>;
 }
 
-/** Снимок выделенного: карточки и связи, у которых оба конца внутри выделения. */
-export function copySelection(doc: PowerMapDoc, ids: string[]): ClipboardPayload {
+function cloneRelation(relation: Relation): Relation {
+  const copy: Relation = { ...relation };
+  if (relation.via) copy.via = relation.via.map((p) => ({ x: p.x, y: p.y }));
+  if (relation.labelAt) copy.labelAt = { x: relation.labelAt.x, y: relation.labelAt.y };
+  return copy;
+}
+
+/**
+ * Снимок выделенного: карточки и только связи, у которых оба конца внутри
+ * выделения. Внешние рёбра не копируются. `layoutPositions` — экранные
+ * координаты из раскладки (у незакреплённых нет записи в doc.positions).
+ */
+export function copySelection(
+  doc: PowerMapDoc,
+  ids: string[],
+  layoutPositions?: Record<string, Point>,
+): ClipboardPayload {
   const inside = new Set(ids);
   const people = doc.people.filter((p) => inside.has(p.id)).map((p) => ({ ...p }));
   const relations = doc.relations
     .filter((r) => inside.has(r.from) && inside.has(r.to))
-    .map((r) => ({ ...r }));
+    .map(cloneRelation);
   const positions: Record<string, Point> = {};
   for (const id of ids) {
-    const p = doc.positions[id];
+    const p = layoutPositions?.[id] ?? doc.positions[id];
     if (p) positions[id] = { x: p.x, y: p.y };
   }
   return { people, relations, positions };
 }
 
-/** Вставка: новые id, сохранённая геометрия относительно точки вставки. */
+/** Вставка: новые id, взаимная геометрия и via/labelAt со сдвигом к точке. */
 export function pasteClipboard(
   doc: PowerMapDoc,
   payload: ClipboardPayload,
@@ -597,6 +612,8 @@ export function pasteClipboard(
   const known = Object.values(payload.positions);
   const minX = known.length ? Math.min(...known.map((p) => p.x)) : 0;
   const minY = known.length ? Math.min(...known.map((p) => p.y)) : 0;
+  const dx = at.x - minX;
+  const dy = at.y - minY;
 
   const people = doc.people.slice();
   const positions = { ...doc.positions };
@@ -620,8 +637,22 @@ export function pasteClipboard(
   for (const relation of payload.relations) {
     const from = idMap.get(relation.from);
     const to = idMap.get(relation.to);
+    // Только рёбра между вставляемыми карточками — внешних id в idMap нет.
     if (!from || !to) continue;
-    relations.push({ ...relation, id: relationId({ ...doc, relations }, from, to, relation.kind), from, to });
+    const next = cloneRelation(relation);
+    next.id = relationId({ ...doc, relations }, from, to, relation.kind);
+    next.from = from;
+    next.to = to;
+    if (next.via?.length) {
+      next.via = next.via.map((p) => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) }));
+    }
+    if (next.labelAt) {
+      next.labelAt = {
+        x: Math.round(next.labelAt.x + dx),
+        y: Math.round(next.labelAt.y + dy),
+      };
+    }
+    relations.push(next);
   }
   return { doc: { ...doc, people, positions, relations }, ids: created };
 }

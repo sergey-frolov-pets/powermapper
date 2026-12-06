@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * Всплывающая панель иконок у карточки, связи или группы (BL-166 / BL-197).
- * Полупрозрачная, при открытом замке; у связи — рядом с трассой, не на ней.
+ * Всплывающая панель иконок у карточки, связи или группы (BL-166 / BL-197 / BL-204).
+ * Компактная колонка; подписи — тултипы на hover / long-press.
  */
+import ActionPanelButton from "./ActionPanelButton.vue";
 import type { PanelAction, PanelIcon } from "@/core/edit/panel";
 
 defineProps<{
@@ -21,6 +22,7 @@ const ICONS: Record<PanelIcon, string[]> = {
   link: ["M6.2 9.8 9.8 6.2", "M7.4 4.2l1.2-1.2a2.4 2.4 0 0 1 3.4 3.4L10.8 7.6", "M5.2 8.4l-1.2 1.2a2.4 2.4 0 0 0 3.4 3.4l1.2-1.2"],
   duplicate: ["M2.5 2.5h6v6h-6z", "M7.5 7.5h6v6h-6z"],
   copy: ["M5.5 5.5h8v8h-8z", "M2.5 10.5v-8h8"],
+  paste: ["M5.2 2.8h5.6v2.2H5.2z", "M3.2 4.2h9.6v9.6H3.2z", "M6 8.2h4", "M6 10.6h4"],
   trash: ["M2.6 4.3h10.8", "M6.2 4.3V2.8h3.6v1.5", "M4.2 4.3l.6 9h6.4l.6-9"],
   props: ["M2.5 4.5h11", "M2.5 11.5h11", "M5.8 2.7v3.6", "M10.2 9.7v3.6"],
   group: ["M2.4 4.4h4l1 1.5h6.2v7H2.4z", "M8 8v3.6", "M6.2 9.8h3.6"],
@@ -41,21 +43,16 @@ const ICONS: Record<PanelIcon, string[]> = {
 
 <template>
   <div class="action-panel" :style="{ left: `${left}px`, top: `${top}px` }" @pointerdown.stop @click.stop>
-    <button
+    <ActionPanelButton
       v-for="a in actions"
+      :id="a.id"
       :key="a.id"
-      type="button"
-      class="action"
-      :class="{ danger: a.danger }"
-      :disabled="a.disabled"
       :title="a.title"
-      :aria-label="a.title"
-      @click="emit('action', a.id)"
-    >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path v-for="(d, i) in ICONS[a.icon]" :key="i" :d="d" />
-      </svg>
-    </button>
+      :danger="a.danger"
+      :disabled="a.disabled"
+      :paths="ICONS[a.icon]"
+      @action="(id) => emit('action', id)"
+    />
   </div>
 </template>
 
@@ -65,71 +62,22 @@ const ICONS: Record<PanelIcon, string[]> = {
   z-index: 6;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 5px;
+  gap: 2px;
+  padding: 3px;
   max-height: 70vh;
   overflow-y: auto;
-  border-radius: 12px;
-  background: rgba(22, 26, 34, 0.62);
+  border-radius: 8px;
+  background: rgba(22, 26, 34, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
   backdrop-filter: blur(8px);
   animation: panel-in 120ms ease-out;
 }
 
-.action {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #eef2f8;
-  cursor: pointer;
-}
-
-.action:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.action:focus-visible {
-  outline: 2px solid #6ea8ff;
-  outline-offset: 1px;
-}
-
-.action:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.action.danger:hover:not(:disabled) {
-  background: rgba(232, 84, 84, 0.32);
-}
-
-.action svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.35;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 @media (pointer: coarse) {
   .action-panel {
-    gap: 6px;
-    padding: 6px;
-  }
-  .action {
-    width: 44px;
-    height: 44px;
-  }
-  .action svg {
-    width: 20px;
-    height: 20px;
+    gap: 3px;
+    padding: 4px;
   }
 }
 

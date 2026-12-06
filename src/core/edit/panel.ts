@@ -13,6 +13,7 @@ export type PanelIcon =
   | "link"
   | "duplicate"
   | "copy"
+  | "paste"
   | "trash"
   | "props"
   | "group"
@@ -54,8 +55,18 @@ export interface PanelSpec {
  * не на path; панель центрируется, иначе «левая» сторона растёт в линию).
  */
 export const EDGE_PANEL_GAP = 96;
-/** Ширина колонки кнопок (padding + 44px на таче). */
-export const EDGE_PANEL_W = 56;
+/** Компактная кнопка панели (desktop); на таче CSS чуть крупнее. */
+export const EDGE_PANEL_BTN = 28;
+export const EDGE_PANEL_PAD = 3;
+export const EDGE_PANEL_GAP_Y = 2;
+/** Ширина колонки кнопок (padding + кнопка). */
+export const EDGE_PANEL_W = EDGE_PANEL_PAD * 2 + EDGE_PANEL_BTN;
+
+/** Высота панели по числу действий — для раскладки у связи. */
+export function edgePanelHeight(actionCount: number): number {
+  if (actionCount <= 0) return EDGE_PANEL_PAD * 2;
+  return actionCount * EDGE_PANEL_BTN + (actionCount - 1) * EDGE_PANEL_GAP_Y + EDGE_PANEL_PAD * 2;
+}
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -119,7 +130,7 @@ export function edgePanelAt(
   cards: readonly Box[],
   actionCount: number,
 ): Point {
-  const panelH = actionCount * 42 + 12;
+  const panelH = edgePanelHeight(actionCount);
   const poly = link.points.length ? link.points : [link.from, link.to];
   // Якорь — середина хорды (не выпуклость Безье: иначе панель липнет к дуге).
   const mx = (link.from.x + link.to.x) / 2;
