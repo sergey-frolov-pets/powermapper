@@ -29,7 +29,7 @@ describe("кривые влияния без ломаных зигзагов", (
     }
   });
 
-  it("локоть на боковой грани — ≤3 изгиба, без горба", () => {
+  it("локоть на боковой грани — ≤4 изгиба, без горба", () => {
     const doc = parseMermaid(SAMPLE_TEAMS).doc!;
     const layout = computeLayout(doc);
     const ceo = layout.cards.find((c) => c.id === "ceo")!;
@@ -46,7 +46,7 @@ describe("кривые влияния без ломаных зигзагов", (
       fromPort,
       toPort,
     });
-    expect(bendCount(geo.points)).toBeLessThanOrEqual(3);
+    expect(bendCount(geo.points)).toBeLessThanOrEqual(4);
     // Нет «горба»: вертикальный ход туда-обратно на соседних сегментах.
     for (let i = 1; i < geo.points.length - 2; i += 1) {
       const a = geo.points[i - 1];
@@ -61,5 +61,30 @@ describe("кривые влияния без ломаных зигзагов", (
         Math.sign(b.y - a.y) !== 0;
       expect(upDown).toBe(false);
     }
+  });
+
+  it("релиз right→right: far-U, не змей по шву hr", () => {
+    const doc = parseMermaid(SAMPLE_TEAMS).doc!;
+    const layout = computeLayout(doc);
+    const ops = layout.cards.find((c) => c.id === "ops")!;
+    const dev = layout.cards.find((c) => c.id === "dev")!;
+    const hr = layout.cards.find((c) => c.id === "hr")!;
+    const fromPort = portAt(ops, "right", ops.y + ops.height / 2);
+    const toPort = portAt(dev, "right", dev.y + dev.height / 2);
+    const geo = linkGeometry({
+      from: ops,
+      to: dev,
+      shape: "elbow",
+      via: [],
+      obstacles: layout.obstacles,
+      gap: 12,
+      fromPort,
+      toPort,
+    });
+    expect(bendCount(geo.points)).toBeLessThanOrEqual(4);
+    const xs = geo.points.map((p) => p.x);
+    const busX = Math.max(...xs);
+    // Шина справа от hr, не в щели ops|hr.
+    expect(busX).toBeGreaterThanOrEqual(hr.x + hr.width - 0.5);
   });
 });

@@ -375,38 +375,71 @@ function quickElbow(
     candidates.push({ points: clean, cost: routeCost(clean) });
   };
 
-  // С портами — только через пятачки (шина под/над/сбоку карточки).
+  // С портами — пятачки; длины удлиняем, пока не выйдем из чужих obstacle.
+  // Короткие stub в узком зазоре (ops|hr) блокируются → A* ползёт по шву.
   if (fromPort && toPort) {
-    const stubLen = Math.max(gap, 18);
-    const stubA = {
-      x: a.x + fromPort.normal.x * stubLen,
-      y: a.y + fromPort.normal.y * stubLen,
+    const stubLens = [Math.max(gap, 18), 30, 42, 60, 90, 120, 160];
+    const farBus = (na: Pt, nb: Pt, sa: Pt, sb: Pt): Pt | null => {
+      // Шина снаружи обоих пятачков по доминирующей нормали (far-U).
+      if (Math.abs(na.x) > 0.5 && Math.abs(nb.x) > 0.5 && Math.sign(na.x) === Math.sign(nb.x)) {
+        const dir = Math.sign(na.x);
+        let bus = dir > 0 ? Math.max(sa.x, sb.x) : Math.min(sa.x, sb.x);
+        for (const r of others) {
+          const yLo = Math.min(sa.y, sb.y) - gap;
+          const yHi = Math.max(sa.y, sb.y) + gap;
+          if (r.y + r.height < yLo || r.y > yHi) continue;
+          if (dir > 0) bus = Math.max(bus, r.x + r.width + gap);
+          else bus = Math.min(bus, r.x - gap);
+        }
+        return { x: bus, y: (sa.y + sb.y) / 2 };
+      }
+      if (Math.abs(na.y) > 0.5 && Math.abs(nb.y) > 0.5 && Math.sign(na.y) === Math.sign(nb.y)) {
+        const dir = Math.sign(na.y);
+        let bus = dir > 0 ? Math.max(sa.y, sb.y) : Math.min(sa.y, sb.y);
+        for (const r of others) {
+          const xLo = Math.min(sa.x, sb.x) - gap;
+          const xHi = Math.max(sa.x, sb.x) + gap;
+          if (r.x + r.width < xLo || r.x > xHi) continue;
+          if (dir > 0) bus = Math.max(bus, r.y + r.height + gap);
+          else bus = Math.min(bus, r.y - gap);
+        }
+        return { x: (sa.x + sb.x) / 2, y: bus };
+      }
+      return null;
     };
-    const stubB = {
-      x: b.x + toPort.normal.x * stubLen,
-      y: b.y + toPort.normal.y * stubLen,
-    };
-    if (!insideRect(stubA, ownInflated[0]) && !insideRect(stubB, ownInflated[1])) {
-      // Уже на одной оси — прямая между пятачками (без усреднения портов).
+    for (const stubLen of stubLens) {
+      const stubA = {
+        x: a.x + fromPort.normal.x * stubLen,
+        y: a.y + fromPort.normal.y * stubLen,
+      };
+      const stubB = {
+        x: b.x + toPort.normal.x * stubLen,
+        y: b.y + toPort.normal.y * stubLen,
+      };
+      if (insideRect(stubA, ownInflated[0]) || insideRect(stubB, ownInflated[1])) continue;
+      if (others.some((r) => insideRect(stubA, r) || insideRect(stubB, r))) continue;
+      const sameSide =
+        Math.abs(fromPort.normal.x) === Math.abs(toPort.normal.x) &&
+        Math.abs(fromPort.normal.y) === Math.abs(toPort.normal.y) &&
+        Math.sign(fromPort.normal.x || fromPort.normal.y) ===
+          Math.sign(toPort.normal.x || toPort.normal.y);
+      if (sameSide) {
+        // Только far-U: короткий Z в щели ops|hr режет соседа / ползёт по шву.
+        const bus = farBus(fromPort.normal, toPort.normal, stubA, stubB);
+        if (bus) {
+          if (Math.abs(fromPort.normal.y) > 0) {
+            consider([a, stubA, { x: stubA.x, y: bus.y }, { x: stubB.x, y: bus.y }, stubB, b]);
+          } else {
+            consider([a, stubA, { x: bus.x, y: stubA.y }, { x: bus.x, y: stubB.y }, stubB, b]);
+          }
+        }
+        continue;
+      }
       if (Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5) {
         consider([a, stubA, stubB, b]);
       }
       consider([a, stubA, { x: stubB.x, y: stubA.y }, stubB, b]);
       consider([a, stubA, { x: stubA.x, y: stubB.y }, stubB, b]);
-      if (
-        Math.abs(fromPort.normal.x) === Math.abs(toPort.normal.x) &&
-        Math.abs(fromPort.normal.y) === Math.abs(toPort.normal.y)
-      ) {
-        const mid =
-          Math.abs(fromPort.normal.y) > 0
-            ? (stubA.y + stubB.y) / 2
-            : (stubA.x + stubB.x) / 2;
-        consider(
-          Math.abs(fromPort.normal.y) > 0
-            ? [a, stubA, { x: stubA.x, y: mid }, { x: stubB.x, y: mid }, stubB, b]
-            : [a, stubA, { x: mid, y: stubA.y }, { x: mid, y: stubB.y }, stubB, b],
-        );
-      }
     }
     if (candidates.length) {
       candidates.sort((c0, c1) => c0.cost - c1.cost);
@@ -442,11 +475,16 @@ function finishElbow(points: Pt[], from: Pt, to: Pt): Geometry {
 }
 
 /**
- * Простой L/Z через пятачки без проверки препятствий — когда A* дал змея.
- * Лучше одна полка сбоку, чем петля с горбом.
+ * Простой L/Z/U через пятачки — когда A* дал змея.
+ * Same-side: шина снаружи чужих карточек (far-U), не Z сквозь соседа.
  */
-function forcedStubElbow(fromPort: Port, toPort: Port, gap: number): Pt[] {
-  const stubLen = Math.max(gap, 18);
+function forcedStubElbow(
+  fromPort: Port,
+  toPort: Port,
+  gap: number,
+  obstacles: readonly Rect[] = [],
+): Pt[] {
+  const stubLen = Math.max(gap, 42);
   const a = fromPort.point;
   const b = toPort.point;
   const stubA = {
@@ -457,6 +495,57 @@ function forcedStubElbow(fromPort: Port, toPort: Port, gap: number): Pt[] {
     x: b.x + toPort.normal.x * stubLen,
     y: b.y + toPort.normal.y * stubLen,
   };
+  const na = fromPort.normal;
+  const nb = toPort.normal;
+  // Same-side → far-U за соседями. Если горизонталь на y порта режет карточку
+  // (ops→вправо сквозь hr) — сначала уводим на свободный y.
+  if (Math.abs(na.x) > 0.5 && Math.abs(nb.x) > 0.5 && Math.sign(na.x) === Math.sign(nb.x)) {
+    const dir = Math.sign(na.x);
+    let bus = dir > 0 ? Math.max(stubA.x, stubB.x) : Math.min(stubA.x, stubB.x);
+    for (const r of obstacles) {
+      const yLo = Math.min(a.y, b.y) - gap;
+      const yHi = Math.max(a.y, b.y) + gap;
+      if (r.y + r.height < yLo || r.y > yHi) continue;
+      if (dir > 0) bus = Math.max(bus, r.x + r.width + gap);
+      else bus = Math.min(bus, r.x - gap);
+    }
+    const hClear = (y: number, x0: number, x1: number): boolean =>
+      !obstacles.some(
+        (r) =>
+          y > r.y + 0.5 &&
+          y < r.y + r.height - 0.5 &&
+          Math.min(x0, x1) < r.x + r.width - 0.5 &&
+          Math.max(x0, x1) > r.x + 0.5,
+      );
+    const escapeY = (y: number, x0: number, x1: number): number => {
+      if (hClear(y, x0, x1)) return y;
+      let below = y;
+      let above = y;
+      for (const r of obstacles) {
+        if (Math.min(x0, x1) >= r.x + r.width - 0.5 || Math.max(x0, x1) <= r.x + 0.5) continue;
+        below = Math.max(below, r.y + r.height + gap);
+        above = Math.min(above, r.y - gap);
+      }
+      // Ближе к середине хорды.
+      const mid = (a.y + b.y) / 2;
+      return Math.abs(below - mid) <= Math.abs(above - mid) ? below : above;
+    };
+    const yA = escapeY(a.y, a.x, bus);
+    const yB = escapeY(b.y, b.x, bus);
+    return join([a, { x: a.x, y: yA }, { x: bus, y: yA }, { x: bus, y: yB }, { x: b.x, y: yB }, b]);
+  }
+  if (Math.abs(na.y) > 0.5 && Math.abs(nb.y) > 0.5 && Math.sign(na.y) === Math.sign(nb.y)) {
+    const dir = Math.sign(na.y);
+    let bus = dir > 0 ? Math.max(stubA.y, stubB.y) : Math.min(stubA.y, stubB.y);
+    for (const r of obstacles) {
+      const xLo = Math.min(a.x, b.x) - gap;
+      const xHi = Math.max(a.x, b.x) + gap;
+      if (r.x + r.width < xLo || r.x > xHi) continue;
+      if (dir > 0) bus = Math.max(bus, r.y + r.height + gap);
+      else bus = Math.min(bus, r.y - gap);
+    }
+    return join([a, { x: a.x, y: bus }, { x: b.x, y: bus }, b]);
+  }
   const z1 = join([a, stubA, { x: stubB.x, y: stubA.y }, stubB, b]);
   const z2 = join([a, stubA, { x: stubA.x, y: stubB.y }, stubB, b]);
   return routeCost(z1) <= routeCost(z2) ? z1 : z2;
@@ -473,7 +562,8 @@ function elbowGeometry(input: GeometryInput): Geometry {
       input.fromPort,
       input.toPort,
     );
-    if (quick && bendCount(quick.points) <= 3) {
+    // Far-U с пятачками даёт до 4 изгибов — это норма, не A*-змей.
+    if (quick && bendCount(quick.points) <= 4) {
       return finishElbow(quick.points, quick.points[0], quick.points[quick.points.length - 1]);
     }
   }
@@ -491,10 +581,23 @@ function elbowGeometry(input: GeometryInput): Geometry {
     );
     const joined = join([portA.point], [stubA], core.slice(1, -1), [stubB], [portB.point]);
     const points = via.length ? ensurePoints(joined, via) : joined;
-    // Змей без via (>4 изгиба) — простой L/Z, даже если чуть ближе к препятствию.
-    if (!via.length && bendCount(points) > 4) {
-      const simple = forcedStubElbow(portA, portB, input.gap);
-      if (bendCount(simple) < bendCount(points)) {
+    // Змей без via (≥4 изгиба) — far-U/L, но не прямая сквозь чужие карточки.
+    if (!via.length && bendCount(points) >= 4) {
+      const simple = forcedStubElbow(portA, portB, input.gap, input.obstacles);
+      const ownInf = [inflate(input.from, input.gap), inflate(input.to, input.gap)];
+      const foreign = input.obstacles.filter((r) => !ownInf.some((o) => sameRect(o, r)));
+      let hitsOther = false;
+      for (let i = 0; i < simple.length - 1; i += 1) {
+        if (Math.hypot(simple[i + 1].x - simple[i].x, simple[i + 1].y - simple[i].y) < 0.5) {
+          continue;
+        }
+        if (blocked(simple[i], simple[i + 1], foreign)) {
+          hitsOther = true;
+          break;
+        }
+      }
+      // = изгибов: far-U всё равно лучше A*-шва.
+      if (bendCount(simple) <= bendCount(points) && bendCount(simple) >= 1 && !hitsOther) {
         return finishElbow(simple, simple[0], simple[simple.length - 1]);
       }
     }

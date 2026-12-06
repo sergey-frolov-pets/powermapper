@@ -7,7 +7,7 @@ import {
   startEdgeDrag,
   stepEdgeDrag,
 } from "./edge-drag";
-import { evenEdgeSlots } from "./ports";
+import { evenEdgeSlots, portAt } from "./ports";
 
 describe("evenEdgeSlots", () => {
   it("1 связь — середина грани", () => {
@@ -285,5 +285,39 @@ describe("edge-drag: якорь до via", () => {
     // Явный уход вправо — переключаемся.
     const clear = stepEdgeDrag(jitter, { from: box, to: peer }, { x: 150, y: 40 });
     expect(clear.fromSide).toBe("right");
+  });
+
+  it("обход угла: порт не прыгает на ~19px", () => {
+    const box = { id: "a", x: 0, y: 0, width: 120, height: 144 };
+    const peer = { id: "b", x: 0, y: 200, width: 120, height: 80 };
+    let model = startEdgeDrag({
+      pointer: { x: 116, y: 144 },
+      from: { x: 116, y: 144 },
+      to: { x: 60, y: 200 },
+      via: [],
+      fromSide: "bottom",
+      fromAlong: 116,
+      toSide: "top",
+      straight: false,
+    });
+    // Мелкие шаги вокруг угла.
+    const steps = [
+      { x: 118, y: 148 },
+      { x: 122, y: 144 },
+      { x: 128, y: 136 },
+      { x: 132, y: 120 },
+      { x: 136, y: 100 },
+      { x: 140, y: 80 },
+    ];
+    let prev = portAt(box, model.fromSide, model.fromAlong ?? 116).point;
+    let sawRight = false;
+    for (const p of steps) {
+      model = stepEdgeDrag(model, { from: box, to: peer }, p);
+      const next = portAt(box, model.fromSide, model.fromAlong ?? 0).point;
+      expect(Math.hypot(next.x - prev.x, next.y - prev.y)).toBeLessThanOrEqual(14);
+      if (model.fromSide === "right") sawRight = true;
+      prev = next;
+    }
+    expect(sawRight).toBe(true);
   });
 });

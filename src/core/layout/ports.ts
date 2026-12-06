@@ -76,8 +76,10 @@ function usableRange(box: Box, side: Side): { lo: number; hi: number; mid: numbe
 
 /** Якорь на стороне в абсолютной координате вдоль кромки. */
 export function portAt(box: Box, side: Side, along: number): Port {
-  const mx = cornerInset(box.width);
-  const my = cornerInset(box.height);
+  // Even-slots держат inset≥12; драг по периметру допускает ближе к углу (~4),
+  // иначе смена грани даёт скачок ~19px.
+  const mx = Math.min(4, cornerInset(box.width));
+  const my = Math.min(4, cornerInset(box.height));
   switch (side) {
     case "top":
       return {
@@ -302,8 +304,14 @@ export function assignPorts(
     let autoIndex = 0;
     for (const slot of unique) {
       const bucket = adjusted.get(slot.linkId) ?? {};
+      // Фиксированный along после драга: мягкий inset (как portAt), не even-slot 12px.
+      const softLo = (side === "top" || side === "bottom" ? card.x : card.y) + 4;
+      const softHi =
+        (side === "top" || side === "bottom" ? card.x + card.width : card.y + card.height) - 4;
       const value =
-        slot.fixed !== undefined ? clamp(slot.fixed, lo, hi) : positions[autoIndex++];
+        slot.fixed !== undefined
+          ? clamp(slot.fixed, softLo, softHi)
+          : positions[autoIndex++];
       if (slot.end === "from") bucket.fromAlong = value;
       else bucket.toAlong = value;
       adjusted.set(slot.linkId, bucket);
