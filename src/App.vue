@@ -10,7 +10,6 @@ import { useContextActions } from "@/composables/useContextActions";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { usePhotoImport } from "@/composables/usePhotoImport";
 import { usePresentationMode } from "@/composables/usePresentationMode";
-import { usePresentationExport } from "@/composables/usePresentationExport";
 import { useFileIo } from "@/composables/useFileIo";
 import { useLibraryBackup } from "@/composables/useLibraryBackup";
 import { useMapExport } from "@/composables/useMapExport";
@@ -75,12 +74,11 @@ const {
   openPhotos, onPhotosIndexed, backPhotoMatch, onPhotoMatchApply, newAssetId,
 } = photos;
 const present = usePresentationMode({
-  doc, layout, applyDoc, say,
+  doc, layout, themeTokens, cardView, applyDoc, say,
   getTarget: () => stageRef.value,
-});
-const presentExport = usePresentationExport({
-  doc, layout, themeTokens, cardView, say,
-  viewSize: () => stageRef.value?.viewSize() ?? { w: 0, h: 0 },
+  canUndo, canRedo,
+  undo: () => { if (!stageRef.value?.isDragging()) session.undo(); },
+  redo: () => { if (!stageRef.value?.isDragging()) session.redo(); },
 });
 const files = useFileIo({ doc, replaceDoc, clearSelection, say });
 const {
@@ -301,7 +299,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :inspect-target="inspectTarget" :panel-open="panelOpen" :inspector-people="inspectorPeople"
       :inspector-relation="inspectorRelation" :inspector-at="inspectorAt" :inspector-waypoint="inspectorWaypoint"
       :photo-error="photoError" :pending-delete="pendingDelete"
-      :present-open="present.open.value" :present-playing="present.playback.playing.value" :present-index="present.playback.viewpointIndex.value" :present-total="present.track.value?.viewpoints.length ?? 0" :present-note="present.currentNote.value" :present-track="present.track.value"
+      :present-open="present.open.value" :present-session="present.session"
       @panel-action="onPanelAction" @spot-menu="onSpotMenu" @move="onMove" @move-many="onMoveMany"
       @expand-team="expandTeam" @pick="onCanvasPick" @inspect="onCanvasInspect" @marquee="onMarquee"
       @context="onContext" @link="(from, to) => addLink(from, to, 'influence')" @route="onRoute"
@@ -315,15 +313,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @delete-relations="deleteRelationsOnly" @ask-delete="askDelete" @duplicate="duplicateSelection"
       @unpin="unpin" @add-relation="addLink" @photo-upload="uploadPhoto" @photo-reset="resetPhoto"
       @close-inspector="closeInspector"
-      @present-play="present.playback.togglePlay()" @present-stop="present.stop()"
-      @present-prev="present.playback.step(-1)" @present-next="present.playback.step(1)"
-      @present-regenerate="present.regenerate()"
-      @present-export-gif="presentExport.exportGif()" @present-export-html="presentExport.exportHtml()"
-      @present-select="present.playback.goToViewpoint($event)"
-      @present-dwell="present.setDwell" @present-transition="present.setTransitionSeconds"
-      @present-path="present.setPath" @present-note-edit="present.setNote"
-      @present-capture="present.capture()" @present-update-frame="present.updateFrameFromView()"
-      @present-remove="present.removeCurrent()" @present-move="present.moveCurrent"
+      @present-stop="present.stop()" @present-regenerate="present.regenerate()"
     />
 
     <AppDialogs

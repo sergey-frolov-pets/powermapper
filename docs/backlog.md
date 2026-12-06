@@ -95,6 +95,7 @@ _Оптимизация 06.12.2026: закрыты фактически сдел
 - [x] M4 · Плеер: play/pause/seek, клавиатура, fullscreen, заметки текущего кадра — BL-111
 - [x] M4 · Ручной редактор сцен: кадры, длительности, путь, заметки, захват вида (без полного stage-drag code2graph) — BL-112
 - [x] M4 · Экспорт GIF (`gifenc`) + автономный HTML с плеером и правкой заметок — BL-113
+- [x] M4 · Порт UI презентации code2graph: Panel/Stage/Glyph, сессия, полный html-export (не «по мотивам») — BL-185
 - [x] M5 · Сохранение `.mmd`: UI профиля (code2graph / coords) + File System Access / download — BL-144
 - [x] M5 · Открытие и сохранение `.powermap.json` (File System Access + fallback) — BL-115
 - [x] M5 · Экспорт PNG/SVG 2x с прозрачным фоном и кадрированием — BL-116

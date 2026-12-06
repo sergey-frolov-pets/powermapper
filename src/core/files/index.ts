@@ -1,5 +1,6 @@
 export {
   downloadText,
+  downloadTextFile,
   downloadBlob,
   saveTextFile,
   saveBlobFile,

@@ -40,6 +40,11 @@ export function downloadText(text: string, fileName: string, mimeType: string): 
   downloadBlob(blob, fileName);
 }
 
+/** Алиас как в code2graph `downloadTextFile` — для порта презентации. */
+export function downloadTextFile(text: string, fileName: string, mimeType: string): void {
+  downloadText(text, fileName, mimeType);
+}
+
 /** Скачивание Blob (ZIP, PNG и т.п.). */
 export function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
