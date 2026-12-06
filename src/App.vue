@@ -645,6 +645,7 @@ function downloadSvg(): void {
     background: true,
     selection: selection.value,
     view: cardView.value,
+    legend: true,
   });
   const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
   const url = URL.createObjectURL(blob);

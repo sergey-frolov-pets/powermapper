@@ -164,6 +164,31 @@ describe("полоса свойств", () => {
     ]);
   });
 
+  it("печать/экспорт: легенда в SVG, выключена в тестах по умолчанию", () => {
+    const doc: PowerMapDoc = {
+      ...base,
+      strip: numberStrip(),
+      people: base.people.map((p) =>
+        p.id === "ceo" ? { ...p, fields: { ...(p.fields ?? {}), influenceScore: "80" } } : p,
+      ),
+    };
+    const layout = computeLayout(doc, THEMES.light, "full");
+    const plain = renderSvg(doc, layout, { theme: THEMES.light });
+    expect(plain).not.toContain('class="legend"');
+
+    const svg = renderSvg(doc, layout, { theme: THEMES.light, legend: true });
+    expect(svg).toContain('class="legend"');
+    expect(svg).toContain("<linearGradient");
+    expect(svg).toContain("Влияние, 0–100");
+    expect(svg).toContain("0…100");
+  });
+
+  it("печать/экспорт: выключенная легенда документа не рисуется", () => {
+    const doc: PowerMapDoc = { ...base, legend: { on: false } };
+    const layout = computeLayout(doc, THEMES.light, "full");
+    expect(renderSvg(doc, layout, { theme: THEMES.light, legend: true })).not.toContain('class="legend"');
+  });
+
   it("битая строка strip не роняет разбор", () => {
     const text = `powermap\ntitle Тест\nlegend on\nstrip section {не json}\nemployee [Иван]\n`;
     const parsed = parseMermaid(text);
