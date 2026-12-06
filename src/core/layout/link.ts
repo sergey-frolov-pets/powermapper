@@ -667,6 +667,17 @@ function curveGeometry(input: GeometryInput): Geometry {
   const dy = end.y - start.y;
   const len = Math.hypot(dx, dy) || 1;
   const lane = input.lane ?? 0;
+  // Короткая вертикаль (релиз рядом с подчинением): лёгкая дуга вбок, не вторая прямая.
+  // Obstacles раздуты gap'ом и покрывают сами порты — curveHits тут бесполезен.
+  // Почти вертикаль (после even-slots/clamp dx может быть пару пикселей).
+  if (Math.abs(dx) < 8 && len >= 24 && len <= 140) {
+    const bow = Math.max(22, Math.min(40, len * 0.45)) + Math.abs(lane) * 10;
+    const side = lane === 0 ? 1 : Math.sign(lane);
+    const c1 = { x: start.x + side * bow, y: start.y + dy * 0.25 };
+    const c2 = { x: end.x + side * bow, y: end.y - dy * 0.25 };
+    return { points: bezierSamples(start, c1, c2, end), from: start, to: end };
+  }
+
   // Карточки на одной строке: дуга снизу, иначе получилась бы петля.
   const sameRow = Math.abs(dy) < 40;
   if (len < 90 && sameRow) {

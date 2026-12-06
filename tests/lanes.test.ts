@@ -257,6 +257,8 @@ describe("разведение дорожек связей", () => {
     let hits = 0;
     for (const link of layout.links) {
       if (link.relation.kind !== "influence") continue;
+      // Кривые — свободная дуга; полки шины проверяем у ломаных.
+      if (link.shape !== "elbow") continue;
       for (let i = 1; i < link.points.length - 2; i += 1) {
         const a = link.points[i];
         const b = link.points[i + 1];
