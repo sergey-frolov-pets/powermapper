@@ -134,7 +134,6 @@ function onMoveSave(folderId: string | null): void {
 
 function onConfirm(): void {
   const d = confirmDlg.value;
-  confirmDlg.value = null;
   if (!d) return;
   if (d.kind === "delete-doc") {
     emit("deleteDoc", d.doc.id);
@@ -142,6 +141,10 @@ function onConfirm(): void {
   } else {
     emit("deleteFolder", d.folder.id);
   }
+  // Снимаем оверлей после тика: иначе touch ghost-click попадает в scrim drawer.
+  queueMicrotask(() => {
+    if (confirmDlg.value === d) confirmDlg.value = null;
+  });
 }
 </script>
 

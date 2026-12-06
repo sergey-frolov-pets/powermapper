@@ -33,11 +33,11 @@ const emit = defineEmits<{
           class="primary"
           :class="{ danger: danger !== false }"
           data-testid="confirm-ok"
-          @click="emit('confirm')"
+          @click.stop="emit('confirm')"
         >
           {{ confirmLabel ?? "Удалить" }}
         </button>
-        <button type="button" data-testid="confirm-cancel" @click="emit('close')">Отмена</button>
+        <button type="button" data-testid="confirm-cancel" @click.stop="emit('close')">Отмена</button>
       </div>
     </div>
   </div>
@@ -47,7 +47,8 @@ const emit = defineEmits<{
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  /* Выше .scrim (40), чтобы тап по модалке не пробивал drawer */
+  z-index: 60;
   display: grid;
   place-items: center;
   padding: 16px;

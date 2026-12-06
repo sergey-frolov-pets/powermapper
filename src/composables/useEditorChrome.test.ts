@@ -35,4 +35,17 @@ describe("useEditorChrome drawer", () => {
     } as MouseEvent);
     expect(chrome.drawerOpen.value).toBe(false);
   });
+
+  it("не закрывает drawer при удалении/действиях без data-close-drawer", () => {
+    const chrome = useEditorChrome();
+    chrome.drawerOpen.value = true;
+    chrome.onSidebarAct({
+      target: targetWithClosest({
+        "[data-keep-drawer]": true,
+        "[data-close-drawer]": false,
+        "button:not(.drawer-close)": true,
+      }),
+    } as MouseEvent);
+    expect(chrome.drawerOpen.value).toBe(true);
+  });
 });

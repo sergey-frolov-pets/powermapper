@@ -311,7 +311,8 @@ function setGroupFile(el: HTMLInputElement | null): void {
       <button type="button" class="mb-btn" aria-label="Отменить" :disabled="!canUndo" @click="undo">↶</button>
       <button type="button" class="mb-btn" aria-label="Повторить" :disabled="!canRedo" @click="redo">↷</button>
     </header>
-    <div v-if="drawerOpen" class="scrim" @click="drawerOpen = false" />
+    <!-- pointerdown, не click: иначе после модалки библиотеки ghost-click закрывает drawer -->
+    <div v-if="drawerOpen" class="scrim" @pointerdown="drawerOpen = false" />
 
     <AppSidebar
       :doc="doc" :docs="docs" :library-tree="libraryTree" :library-root-maps="libraryRootMaps"
