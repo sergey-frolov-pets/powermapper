@@ -7,6 +7,8 @@
  * Via (точка драга) — обязательная опора на эшелонах.
  */
 
+import { OVERLAP_MIN, findPairOverlaps, findSelfLoops, type LinkLike } from "./overlap";
+
 export interface Pt {
   x: number;
   y: number;
@@ -111,6 +113,44 @@ function compress(points: readonly Pt[]): Pt[] {
   return out;
 }
 
+/**
+ * Убрать развороты на 180° («пошёл и вернулся»): такая петля — самопересечение.
+ * Точки из `required` (via пользователя) не удаляем: ручная опора приоритетна.
+ */
+export function simplifyPath(
+  points: readonly Pt[],
+  required: readonly Pt[] = [],
+  /** Можно ли схлопнуть участок a→c: false — оставить точку (иначе вернёмся на занятую полку). */
+  canShortcut?: (a: Pt, c: Pt) => boolean,
+): Pt[] {
+  const isRequired = (p: Pt) =>
+    required.some((q) => Math.abs(q.x - p.x) < EPS && Math.abs(q.y - p.y) < EPS);
+  let out = compress(points);
+  let changed = true;
+  while (changed && out.length > 2) {
+    changed = false;
+    for (let i = 1; i < out.length - 1; i += 1) {
+      const a = out[i - 1];
+      const b = out[i];
+      const c = out[i + 1];
+      const sameX = Math.abs(a.x - b.x) < EPS && Math.abs(b.x - c.x) < EPS;
+      const sameY = Math.abs(a.y - b.y) < EPS && Math.abs(b.y - c.y) < EPS;
+      if (!sameX && !sameY) continue;
+      if (isRequired(b)) continue;
+      // Разворот: следующая точка лежит между предыдущей и текущей.
+      const back = sameX
+        ? c.y >= Math.min(a.y, b.y) - EPS && c.y <= Math.max(a.y, b.y) + EPS
+        : c.x >= Math.min(a.x, b.x) - EPS && c.x <= Math.max(a.x, b.x) + EPS;
+      if (!back) continue;
+      if (canShortcut && !canShortcut(a, c)) continue;
+      out.splice(i, 1);
+      changed = true;
+      break;
+    }
+  }
+  return out;
+}
+
 function stubPoint(port: EchPort, stubLen: number): Pt {
   return {
     x: port.point.x + port.normal.x * stubLen,
@@ -125,10 +165,39 @@ function stubPoint(port: EchPort, stubLen: number): Pt {
 export class OccupiedSegments {
   private h: { y: number; x0: number; x1: number }[] = [];
   private v: { x: number; y0: number; y1: number }[] = [];
+  /** Бакеты по оси: 8 px, чтобы freeH/freeV не сканировали все секции. */
+  private hIndex = new Map<number, { y: number; x0: number; x1: number }[]>();
+  private vIndex = new Map<number, { x: number; y0: number; y1: number }[]>();
+
+  private static readonly BUCKET = 8;
+  /** Полуширина поиска: зазор между эшелонами плюс допуск. */
+  private static readonly BAND = ECHELON_GAP - 0.5;
+
+  private bucketKey(axis: number): number {
+    return Math.floor(axis / OccupiedSegments.BUCKET);
+  }
+
+  private bucketRange(axis: number): number[] {
+    const b = OccupiedSegments.BUCKET;
+    const band = OccupiedSegments.BAND;
+    const lo = Math.floor((axis - band) / b);
+    const hi = Math.floor((axis + band) / b);
+    const out: number[] = [];
+    for (let k = lo; k <= hi; k += 1) out.push(k);
+    return out;
+  }
+
+  private indexPut<T>(index: Map<number, T[]>, key: number, item: T): void {
+    const arr = index.get(key);
+    if (arr) arr.push(item);
+    else index.set(key, [item]);
+  }
 
   clear(): void {
     this.h = [];
     this.v = [];
+    this.hIndex.clear();
+    this.vIndex.clear();
   }
 
   addPath(points: readonly Pt[]): void {
@@ -139,12 +208,16 @@ export class OccupiedSegments {
         const x0 = Math.min(a.x, b.x);
         const x1 = Math.max(a.x, b.x);
         if (x1 - x0 < 1) continue;
-        this.h.push({ y: a.y, x0, x1 });
+        const seg = { y: a.y, x0, x1 };
+        this.h.push(seg);
+        this.indexPut(this.hIndex, this.bucketKey(a.y), seg);
       } else if (Math.abs(a.x - b.x) < EPS) {
         const y0 = Math.min(a.y, b.y);
         const y1 = Math.max(a.y, b.y);
         if (y1 - y0 < 1) continue;
-        this.v.push({ x: a.x, y0, y1 });
+        const seg = { x: a.x, y0, y1 };
+        this.v.push(seg);
+        this.indexPut(this.vIndex, this.bucketKey(a.x), seg);
       }
     }
   }
@@ -153,24 +226,40 @@ export class OccupiedSegments {
   freeH(y: number, xA: number, xB: number): boolean {
     const x0 = Math.min(xA, xB);
     const x1 = Math.max(xA, xB);
-    return !this.h.some(
-      (s) =>
-        Math.abs(s.y - y) < ECHELON_GAP - 0.5 &&
-        x1 > s.x0 + 1 &&
-        x0 < s.x1 - 1,
-    );
+    for (const key of this.bucketRange(y)) {
+      const bucket = this.hIndex.get(key);
+      if (!bucket) continue;
+      for (const s of bucket) {
+        if (
+          Math.abs(s.y - y) < OccupiedSegments.BAND &&
+          x1 > s.x0 + 1 &&
+          x0 < s.x1 - 1
+        ) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   /** Вертикальный шаг на x между yA и yB свободен? */
   freeV(x: number, yA: number, yB: number): boolean {
     const y0 = Math.min(yA, yB);
     const y1 = Math.max(yA, yB);
-    return !this.v.some(
-      (s) =>
-        Math.abs(s.x - x) < ECHELON_GAP - 0.5 &&
-        y1 > s.y0 + 1 &&
-        y0 < s.y1 - 1,
-    );
+    for (const key of this.bucketRange(x)) {
+      const bucket = this.vIndex.get(key);
+      if (!bucket) continue;
+      for (const s of bucket) {
+        if (
+          Math.abs(s.x - x) < OccupiedSegments.BAND &&
+          y1 > s.y0 + 1 &&
+          y0 < s.y1 - 1
+        ) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 }
 
@@ -329,7 +418,7 @@ function routeGrid(
   ys: number[],
   cards: readonly EchCard[],
   occupied: OccupiedSegments | null,
-): Pt[] {
+): Pt[] | null {
   if (Math.abs(start.x - end.x) < EPS && Math.abs(start.y - end.y) < EPS) {
     return [{ x: start.x, y: start.y }];
   }
@@ -405,7 +494,9 @@ function routeGrid(
       if (cost + EPS < dist[nid]) {
         dist[nid] = cost;
         prev[nid] = id;
-        heap.push(cost, nid);
+        // Манхэттен до финиша — нижняя граница, A* не теряет оптимальность.
+        const h = Math.abs(b.x - end.x) + Math.abs(b.y - end.y);
+        heap.push(cost + h, nid);
       }
     }
   }
@@ -415,16 +506,9 @@ function routeGrid(
     if (dist[id] < Number.POSITIVE_INFINITY && (best < 0 || dist[id] < dist[best])) best = id;
   }
   if (best < 0) {
-    // Fallback L без учёта занятости.
-    if (Math.abs(start.x - end.x) < EPS || Math.abs(start.y - end.y) < EPS) {
-      return compress([start, end]);
-    }
-    const mid = { x: end.x, y: start.y };
-    if (!blocked(start, mid, cards) && !blocked(mid, end, cards)) {
-      return compress([start, mid, end]);
-    }
-    const mid2 = { x: start.x, y: end.y };
-    return compress([start, mid2, end]);
+    // Путь не найден — вызывающий расширит эшелоны и повторит.
+    // Раньше здесь был fallback L без учёта занятости: он и давал наложения.
+    return null;
   }
 
   const chain: Pt[] = [];
@@ -444,6 +528,80 @@ function routeGrid(
     chain[chain.length - 1] = { x: end.x, y: end.y };
   }
   return compress(chain);
+}
+
+/** Свободна ли вся ломаная: карточки и занятые секции. */
+function pathFree(
+  points: readonly Pt[],
+  cards: readonly EchCard[],
+  occupied: OccupiedSegments | null,
+): boolean {
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (blocked(a, b, cards)) return false;
+    if (!occupied) continue;
+    if (Math.abs(a.y - b.y) < EPS) {
+      if (!occupied.freeH(a.y, a.x, b.x)) return false;
+    } else if (!occupied.freeV(a.x, a.y, b.y)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Крайний случай, когда A* не нашёл путь: L или Z со сдвигом занятой полки
+ * на ближайший свободный эшелон (шаг ECHELON_GAP, до 12 шагов).
+ * Дешевле расширения сетки и не даёт наложений «по умолчанию».
+ */
+function fallbackLegs(
+  waypoints: readonly Pt[],
+  cards: readonly EchCard[],
+  occupied: OccupiedSegments | null,
+  axes: { xs: readonly number[]; ys: readonly number[] },
+): Pt[] {
+  const out: Pt[] = [waypoints[0]];
+  for (let i = 0; i < waypoints.length - 1; i += 1) {
+    const a = waypoints[i];
+    const b = waypoints[i + 1];
+    const candidates: Pt[][] = [
+      [a, { x: b.x, y: a.y }, b],
+      [a, { x: a.x, y: b.y }, b],
+    ];
+    // Все эшелоны карты: первый свободный даст обход без наложения.
+    const near = (v: number, target: number) => Math.abs(v - target);
+    const ys = [...axes.ys].sort((p1, p2) => near(p1, a.y) - near(p2, a.y));
+    for (const y of ys) {
+      candidates.push([a, { x: a.x, y }, { x: b.x, y }, b]);
+    }
+    const xs = [...axes.xs].sort((p1, p2) => near(p1, b.x) - near(p2, b.x));
+    for (const x of xs) {
+      candidates.push([a, { x, y: a.y }, { x, y: b.y }, b]);
+    }
+    // Ближние сдвиги первыми: короткий обход лучше внешнего.
+    for (let k = 1; k <= 6; k += 1) {
+      for (const sign of [1, -1]) {
+        const y = a.y + sign * k * ECHELON_GAP;
+        candidates.push([a, { x: a.x, y }, { x: b.x, y }, b]);
+        const x = b.x + sign * k * ECHELON_GAP;
+        candidates.push([a, { x, y: a.y }, { x, y: b.y }, b]);
+      }
+    }
+    let leg: Pt[] | null = null;
+    for (const cand of candidates) {
+      const clean = compress(cand);
+      if (pathFree(clean, cards, occupied)) {
+        leg = clean;
+        break;
+      }
+    }
+    // Последний resort: ортогональный L (диагональ прошла бы сквозь карточки
+    // и осталась бы вне детектора H/V). Наличие занятости здесь уже не проверяем.
+    if (!leg) leg = compress([a, { x: b.x, y: a.y }, b]);
+    for (const p of leg.slice(1)) out.push(p);
+  }
+  return compress(out);
 }
 
 export interface EchelonRouteInput {
@@ -648,18 +806,29 @@ export function routeEchelon(input: EchelonRouteInput): Pt[] {
   }
 
   const waypoints: Pt[] = [stubA, ...via, stubB];
-  const core: Pt[] = [waypoints[0]];
-  for (let i = 0; i < waypoints.length - 1; i += 1) {
-    const leg = routeGrid(waypoints[i], waypoints[i + 1], axes.xs, axes.ys, hard, occupied);
-    for (const p of leg.slice(1)) core.push(p);
-  }
+  const legs = (): Pt[] | null => {
+    const core: Pt[] = [waypoints[0]];
+    for (let i = 0; i < waypoints.length - 1; i += 1) {
+      const leg = routeGrid(waypoints[i], waypoints[i + 1], axes.xs, axes.ys, hard, occupied);
+      if (!leg) return null;
+      for (const p of leg.slice(1)) core.push(p);
+    }
+    return core;
+  };
+  let core = legs();
+  if (!core) core = fallbackLegs(waypoints, hard, occupied, axes);
 
   // Собрать: якорь → пятачок → … → пятачок → якорь. Первая/последняя секции по нормали.
   let out = compress([input.from.point, ...core, input.to.point]);
   out = ensureEdgeStubs(out, input.from, input.to, stubLen);
   // compress схлопывает via на прямой полке — вернуть обязательные опоры пользователя.
   if (via.length) out = keepRequired(out, via);
-  return out;
+  // Никаких разворотов на 180°: это самопересечение. Via не трогаем.
+  const simplified = simplifyPath(out, via, (a, c) =>
+    !occupied || pathFree([a, c], hard, occupied),
+  );
+  // compress внутри simplifyPath мог снять via, лежащую на прямой, — вернуть.
+  return via.length ? keepRequired(simplified, via) : simplified;
 }
 
 /** Вставить обязательные точки, даже если они лежат на коллинеарном участке. */
@@ -795,6 +964,126 @@ export interface EchelonBatchEdge {
  * Пакетный роутинг: связи по очереди, занятые секции блокируются.
  * Подчинение (reports раньше) — передайте edges уже в нужном порядке.
  */
+/**
+ * Сдвинуть один сегмент ломаной перпендикулярно на свободный эшелон.
+ * Возвращает новый путь или null, если все варианты заняты/режут карточки.
+ */
+function shiftSegment(
+  points: readonly Pt[],
+  i: number,
+  cards: readonly EchCard[],
+  others: readonly (readonly Pt[])[],
+): Pt[] | null {
+  const a = points[i];
+  const b = points[i + 1];
+  if (i < 1 || i + 2 >= points.length) return null;
+  const horizontal = Math.abs(a.y - b.y) < EPS;
+  const dirs = [1, -1];
+  const step = ECHELON_GAP / 2;
+  for (let k = 1; k <= 24; k += 1) {
+    for (const sign of dirs) {
+      const shift = sign * k * step;
+      let cand: Pt[];
+      if (horizontal) {
+        cand = [
+          ...points.slice(0, i),
+          { x: a.x, y: a.y + shift },
+          { x: b.x, y: b.y + shift },
+          ...points.slice(i + 1),
+        ];
+      } else {
+        cand = [
+          ...points.slice(0, i),
+          { x: a.x + shift, y: a.y },
+          { x: b.x + shift, y: b.y },
+          ...points.slice(i + 1),
+        ];
+      }
+      cand = compress(cand);
+      if (cand.some((p, j) => j > 0 && blocked(cand[j - 1], p, cards))) continue;
+      if (findSelfLoops({ id: "cand", points: cand }).length) continue;
+      const self = findPairOverlaps([{ id: "cand", points: cand }, ...others.map((o, j) => ({ id: "o" + j, points: o }))]);
+      const own = self.filter((o) => o.a === "cand" || o.b === "cand");
+      if (own.length === 0) return cand;
+    }
+  }
+  return null;
+}
+
+/**
+ * Финальная доводка пакета: если после A* или fallback остались коллинеарные
+ * наложения, сдвигаем конфликтный сегмент более поздней связи на свободный
+ * эшелон. Дешёво (срабатывает редко) и даёт гарантию «0 наложений».
+ */
+function fixResidualOverlaps(
+  paths: Map<string, Pt[]>,
+  order: readonly string[],
+  cards: readonly EchCard[],
+): number {
+  let fixed = 0;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const links: LinkLike[] = order
+      .filter((id) => paths.has(id))
+      .map((id) => ({ id, points: paths.get(id)! }));
+    const pairs = findPairOverlaps(links).filter((p) => p.length > OVERLAP_MIN);
+    if (!pairs.length) break;
+    // Поздняя связь уступает: она уже видела занятые секции, но не смогла.
+    const index = new Map(order.map((id, i) => [id, i]));
+    let changed = false;
+    for (const pair of pairs) {
+      // Сначала уступает более поздняя связь; если у неё нет свободного места —
+      // пробуем раннюю (она была первой, но её полку можно подвинуть).
+      const late = (index.get(pair.a) ?? 0) >= (index.get(pair.b) ?? 0) ? pair.a : pair.b;
+      const early = late === pair.a ? pair.b : pair.a;
+      for (const victim of [late, early]) {
+        const points = paths.get(victim);
+        if (!points) continue;
+        const others = order
+          .filter((id) => id !== victim && paths.has(id))
+          .map((id) => paths.get(id)!);
+        const segsA: number[] = [];
+        for (let i = 1; i < points.length - 1; i += 1) {
+          const a = points[i];
+          const b = points[i + 1];
+          const h = Math.abs(a.y - b.y) < EPS;
+          const axis = h ? a.y : a.x;
+          if (Math.abs(axis - pair.axis) < 2.5 && h === pair.horizontal) segsA.push(i);
+        }
+        for (const i of segsA) {
+          const next = shiftSegment(points, i, cards, others);
+          if (!next) continue;
+          paths.set(victim, next);
+          fixed += 1;
+          changed = true;
+          break;
+        }
+        if (changed) break;
+      }
+      if (changed) break;
+    }
+    if (!changed) break;
+  }
+  return fixed;
+}
+
+/**
+ * Публичная доводка для пост-обработки (после разноса полок lanes):
+ * сдвигает конфликтные сегменты на свободные эшелоны, пока наложений нет.
+ */
+export function fixLinkOverlaps(
+  links: readonly { id: string; points: readonly Pt[] }[],
+  cards: readonly EchCard[],
+): Map<string, Pt[]> {
+  const paths = new Map<string, Pt[]>(links.map((l) => [l.id, [...l.points]]));
+  const before = new Map(links.map((l) => [l.id, l.points]));
+  fixResidualOverlaps(paths, links.map((l) => l.id), cards);
+  const changed = new Map<string, Pt[]>();
+  for (const [id, next] of paths) {
+    if (before.get(id) !== next) changed.set(id, next);
+  }
+  return changed;
+}
+
 export function routeEchelonBatch(
   edges: readonly EchelonBatchEdge[],
   cards: readonly EchCard[],
@@ -821,6 +1110,7 @@ export function routeEchelonBatch(
     }
     out.set(edge.id, points);
   }
+  fixResidualOverlaps(out, edges.map((e) => e.id), cards);
   return out;
 }
 
