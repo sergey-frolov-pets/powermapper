@@ -116,6 +116,26 @@ describe("наложения связей", () => {
     expect(report.self, summarize(report)).toHaveLength(0);
   }, 60000);
 
+  it("повторный расчёт даёт те же точки (детерминизм)", () => {
+    const doc = synthDoc(60, 3);
+    const a = computeLayout(doc);
+    const b = computeLayout(doc);
+    expect(b.links.length).toBe(a.links.length);
+    for (const link of a.links) {
+      const twin = b.links.find((l) => l.id === link.id)!;
+      expect(twin.points, link.id).toEqual(link.points);
+    }
+  }, 60000);
+
+  it("curve-стиль на 120 карточках: без наложений", () => {
+    const doc = synthDoc(120, 3);
+    for (const r of doc.relations) (r as unknown as { line: string }).line = "curve";
+    const layout = computeLayout(doc);
+    const report = significant(checkLinks(layout.links));
+    expect(report.pairs, summarize(report)).toHaveLength(0);
+    expect(report.self, summarize(report)).toHaveLength(0);
+  }, 60000);
+
   it("полный layout 200 карточек укладывается в бюджет", () => {
     const doc = synthDoc(200, 2);
     const started = performance.now();
