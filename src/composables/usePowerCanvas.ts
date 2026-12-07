@@ -13,7 +13,6 @@ import {
   measureScoreLegend,
 } from "@/core/render/legend";
 import {
-  computeLink,
   preferredSidePair,
   startEdgeDrag,
   stepEdgeDrag,
@@ -21,6 +20,8 @@ import {
   teamSubtreeIds,
   snapCard,
   previewLink,
+  dragRoutePoints,
+  portAt,
   type EdgeDragModel,
   type LayoutResult,
   type LinkPath,
@@ -419,10 +420,43 @@ const linkEdges = computed<LinkPath[]>(() => {
   let links: LinkPath[];
   if (drag) {
     const relation = routeDoc.value.relations.find((r) => r.id === drag.id);
-    if (!relation) links = props.layout.links;
+    const base = props.layout.links.find((l) => l.id === drag.id);
+    const fromCard = props.layout.cards.find((c) => c.id === relation?.from);
+    const toCard = props.layout.cards.find((c) => c.id === relation?.to);
+    if (!relation || !base || !fromCard || !toCard) links = props.layout.links;
     else {
-      const next = computeLink(routeDoc.value, props.layout, relation);
-      links = next ? props.layout.links.map((l) => (l.id === drag.id ? next : l)) : props.layout.links;
+      // Live при драге: smoothstep (мобильный UX), полный A* — на drop.
+      const m = drag.model;
+      const fromAlong =
+        m.fromAlong ??
+        (m.fromSide === "top" || m.fromSide === "bottom"
+          ? fromCard.x + fromCard.width / 2
+          : fromCard.y + fromCard.height / 2);
+      const toAlong =
+        m.toAlong ??
+        (m.toSide === "top" || m.toSide === "bottom"
+          ? toCard.x + toCard.width / 2
+          : toCard.y + toCard.height / 2);
+      const start = portAt(fromCard, m.fromSide, fromAlong).point;
+      const end = portAt(toCard, m.toSide, toAlong).point;
+      const via = relation.line === "straight" ? [] : m.via;
+      const points = dragRoutePoints(start, end, m.fromSide, m.toSide, via);
+      const d = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+      const next: LinkPath = {
+        ...base,
+        relation,
+        from: start,
+        to: end,
+        points,
+        d,
+        mid: relation.labelAt
+          ? { ...relation.labelAt }
+          : {
+              x: Math.round(((start.x + end.x) / 2) * 10) / 10,
+              y: Math.round(((start.y + end.y) / 2 - 12) * 10) / 10,
+            },
+      };
+      links = props.layout.links.map((l) => (l.id === drag.id ? next : l));
     }
   } else {
     const moved = previewCards.value;

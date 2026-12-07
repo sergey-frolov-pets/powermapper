@@ -19,6 +19,7 @@ import {
   type Pt,
   type Rect,
 } from "./ortho";
+import { polylineLen, smoothStepPoints } from "./smoothstep";
 
 export type LinkShape = "straight" | "elbow" | "curve";
 
@@ -375,12 +376,36 @@ function quickElbow(
     candidates.push({ points: clean, cost: routeCost(clean) });
   };
 
-  // С портами — пятачки; длины удлиняем, пока не выйдем из чужих obstacle.
-  // Короткие stub в узком зазоре (ops|hr) блокируются → A* ползёт по шву.
+  // С портами — сначала compact smoothstep (мобильный UX), потом пятачки/far-U.
   if (fromPort && toPort) {
-    const stubLens = [Math.max(gap, 18), 30, 42, 60, 90, 120, 160];
+    const sideOf = (n: Pt): "top" | "bottom" | "left" | "right" => {
+      if (n.y < -0.5) return "top";
+      if (n.y > 0.5) return "bottom";
+      if (n.x < -0.5) return "left";
+      return "right";
+    };
+    const sameSide =
+      Math.abs(fromPort.normal.x) === Math.abs(toPort.normal.x) &&
+      Math.abs(fromPort.normal.y) === Math.abs(toPort.normal.y) &&
+      Math.sign(fromPort.normal.x || fromPort.normal.y) ===
+        Math.sign(toPort.normal.x || toPort.normal.y);
+
+    // Compact U/Z как в React Flow: offset 20…42, без шины за всей картой.
+    for (const off of [20, 28, 36, 48]) {
+      const smooth = smoothStepPoints({
+        source: a,
+        target: b,
+        sourceSide: sideOf(fromPort.normal),
+        targetSide: sideOf(toPort.normal),
+        offset: off,
+      });
+      consider(smooth);
+    }
+
+    const stubLens = sameSide
+      ? [Math.max(gap, 24), 36, 48, 72]
+      : [Math.max(gap, 18), 30, 42, 60, 90];
     const farBus = (na: Pt, nb: Pt, sa: Pt, sb: Pt): Pt | null => {
-      // Шина снаружи обоих пятачков по доминирующей нормали (far-U).
       if (Math.abs(na.x) > 0.5 && Math.abs(nb.x) > 0.5 && Math.sign(na.x) === Math.sign(nb.x)) {
         const dir = Math.sign(na.x);
         let bus = dir > 0 ? Math.max(sa.x, sb.x) : Math.min(sa.x, sb.x);
@@ -418,13 +443,8 @@ function quickElbow(
       };
       if (insideRect(stubA, ownInflated[0]) || insideRect(stubB, ownInflated[1])) continue;
       if (others.some((r) => insideRect(stubA, r) || insideRect(stubB, r))) continue;
-      const sameSide =
-        Math.abs(fromPort.normal.x) === Math.abs(toPort.normal.x) &&
-        Math.abs(fromPort.normal.y) === Math.abs(toPort.normal.y) &&
-        Math.sign(fromPort.normal.x || fromPort.normal.y) ===
-          Math.sign(toPort.normal.x || toPort.normal.y);
       if (sameSide) {
-        // Только far-U: короткий Z в щели ops|hr режет соседа / ползёт по шву.
+        // Fallback far-U только если compact не прошёл clear().
         const bus = farBus(fromPort.normal, toPort.normal, stubA, stubB);
         if (bus) {
           if (Math.abs(fromPort.normal.y) > 0) {
@@ -442,7 +462,11 @@ function quickElbow(
       consider([a, stubA, { x: stubA.x, y: stubB.y }, stubB, b]);
     }
     if (candidates.length) {
-      candidates.sort((c0, c1) => c0.cost - c1.cost);
+      // При равных изгибах — короче (compact U лучше далёкого).
+      candidates.sort(
+        (c0, c1) =>
+          c0.cost - c1.cost || polylineLen(c0.points) - polylineLen(c1.points),
+      );
       return { points: candidates[0].points };
     }
   }
@@ -478,15 +502,39 @@ function finishElbow(points: Pt[], from: Pt, to: Pt): Geometry {
  * Простой L/Z/U через пятачки — когда A* дал змея.
  * Same-side: шина снаружи чужих карточек (far-U), не Z сквозь соседа.
  */
+function sideFromNormal(n: Pt): "top" | "bottom" | "left" | "right" {
+  if (n.y < -0.5) return "top";
+  if (n.y > 0.5) return "bottom";
+  if (n.x < -0.5) return "left";
+  return "right";
+}
+
 function forcedStubElbow(
   fromPort: Port,
   toPort: Port,
   gap: number,
   obstacles: readonly Rect[] = [],
 ): Pt[] {
-  const stubLen = Math.max(gap, 42);
   const a = fromPort.point;
   const b = toPort.point;
+  // Сначала compact smoothstep — короче far-U на мобильном.
+  const compact = smoothStepPoints({
+    source: a,
+    target: b,
+    sourceSide: sideFromNormal(fromPort.normal),
+    targetSide: sideFromNormal(toPort.normal),
+    offset: Math.max(gap, 24),
+  });
+  let hits = false;
+  for (let i = 0; i < compact.length - 1; i += 1) {
+    if (blocked(compact[i], compact[i + 1], obstacles)) {
+      hits = true;
+      break;
+    }
+  }
+  if (!hits) return compact;
+
+  const stubLen = Math.max(gap, 42);
   const stubA = {
     x: a.x + fromPort.normal.x * stubLen,
     y: a.y + fromPort.normal.y * stubLen,
