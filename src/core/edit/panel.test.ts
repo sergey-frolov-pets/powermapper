@@ -27,7 +27,7 @@ describe("emptySpotActions", () => {
 });
 
 describe("edgePanelAt", () => {
-  it("не накрывает горизонтальную связь: зазор до хорды ≥ половины панели", () => {
+  it("не накрывает горизонтальную связь: зазор до сегмента ≥ половины панели", () => {
     const link = {
       from: { x: 0, y: 40 },
       to: { x: 200, y: 40 },
@@ -40,9 +40,34 @@ describe("edgePanelAt", () => {
     const panelH = edgePanelHeight(3);
     const cx = at.x + EDGE_PANEL_W / 2;
     const cy = at.y + panelH / 2;
-    // Центр панели далеко от хорды y=40.
+    // Центр панели сбоку от сегмента y=40, не на линии.
     expect(Math.abs(cy - 40)).toBeGreaterThanOrEqual(EDGE_PANEL_GAP - 8);
-    expect(Math.abs(cx - 100)).toBeLessThan(EDGE_PANEL_GAP + 60);
+    expect(Math.abs(cx - 100)).toBeLessThan(EDGE_PANEL_GAP + 40);
+  });
+
+  it("на U-образной связи панель не садится на горизонтальную полку", () => {
+    const link = {
+      from: { x: 100, y: 120 },
+      to: { x: 280, y: 260 },
+      points: [
+        { x: 100, y: 120 },
+        { x: 100, y: 310 },
+        { x: 280, y: 310 },
+        { x: 280, y: 260 },
+      ],
+    };
+    const at = edgePanelAt(link, [], 4);
+    const panelH = edgePanelHeight(4);
+    const rect = { x: at.x, y: at.y, w: EDGE_PANEL_W, h: panelH };
+    // Ни одна точка трассы не внутри панели.
+    for (const p of link.points) {
+      const inside =
+        p.x >= rect.x && p.x <= rect.x + rect.w && p.y >= rect.y && p.y <= rect.y + rect.h;
+      expect(inside).toBe(false);
+    }
+    // Центр не на полке y=310.
+    const cy = at.y + panelH / 2;
+    expect(Math.abs(cy - 310)).toBeGreaterThanOrEqual(EDGE_PANEL_W * 0.5);
   });
 
   it("у вертикального «релиз» панель не пересекает трассу", () => {

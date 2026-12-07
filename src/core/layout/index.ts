@@ -94,7 +94,13 @@ export {
   type SnapResult,
 } from "./snap";
 
-export { previewLink, previewBridge, type PreviewBox } from "./preview";
+export {
+  previewLink,
+  previewBridge,
+  dragRoutePoints,
+  type PreviewBox,
+} from "./preview";
+export { smoothStepPoints } from "./smoothstep";
 
 export {
   assignPorts,

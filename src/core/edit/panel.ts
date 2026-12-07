@@ -65,10 +65,10 @@ export function emptySpotActions(clipboardReady: boolean): PanelAction[] {
 }
 
 /**
- * Зазор от трассы до центра панели (React Flow / Fragiola: toolbar beside path,
- * не на path; панель центрируется, иначе «левая» сторона растёт в линию).
+ * Зазор от трассы до центра панели (React Flow / Figma: toolbar beside longest
+ * segment, не на path). На таче чуть больше — палец не перекрывает линию.
  */
-export const EDGE_PANEL_GAP = 96;
+export const EDGE_PANEL_GAP = 56;
 /** Компактная кнопка панели (desktop); на таче CSS чуть крупнее. */
 export const EDGE_PANEL_BTN = 28;
 export const EDGE_PANEL_PAD = 3;
@@ -131,9 +131,36 @@ function distRectToPoly(rect: Box, poly: readonly Point[]): number {
   return best;
 }
 
+/** Длиннейший сегмент трассы — якорь тулбара (как labelX/Y в React Flow). */
+function longestSegment(poly: readonly Point[]): { a: Point; b: Point; mid: Point; nx: number; ny: number } {
+  let bestA = poly[0];
+  let bestB = poly[poly.length - 1] ?? poly[0];
+  let bestLen = -1;
+  for (let i = 0; i < poly.length - 1; i += 1) {
+    const a = poly[i];
+    const b = poly[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len > bestLen) {
+      bestLen = len;
+      bestA = a;
+      bestB = b;
+    }
+  }
+  const dx = bestB.x - bestA.x;
+  const dy = bestB.y - bestA.y;
+  const len = Math.hypot(dx, dy) || 1;
+  return {
+    a: bestA,
+    b: bestB,
+    mid: { x: (bestA.x + bestB.x) / 2, y: (bestA.y + bestB.y) / 2 },
+    nx: -dy / len,
+    ny: dx / len,
+  };
+}
+
 /**
- * Точка привязки панели у связи (top-left): центр смещён по нормали к хорде,
- * кандидаты скорятся по зазору до трассы и карточек (не поверх «релиз»).
+ * Точка привязки панели у связи (top-left): сбоку от длиннейшего сегмента трассы,
+ * не от хорды (иначе на U-образной связи панель садится на горизонтальную полку).
  */
 export function edgePanelAt(
   link: {
@@ -145,30 +172,23 @@ export function edgePanelAt(
   actionCount: number,
 ): Point {
   const panelH = edgePanelHeight(actionCount);
-  const poly = link.points.length ? link.points : [link.from, link.to];
-  // Якорь — середина хорды (не выпуклость Безье: иначе панель липнет к дуге).
-  const mx = (link.from.x + link.to.x) / 2;
-  const my = (link.from.y + link.to.y) / 2;
-  const dx = link.to.x - link.from.x;
-  const dy = link.to.y - link.from.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len;
-  const ny = dx / len;
-  // Касательная — запасной сдвиг «вдоль» если нормаль забита карточками.
-  const tx = dx / len;
-  const ty = dy / len;
-
-  const amps = [EDGE_PANEL_GAP, EDGE_PANEL_GAP + 24, EDGE_PANEL_GAP + 48];
+  const poly = link.points.length >= 2 ? link.points : [link.from, link.to];
+  const seg = longestSegment(poly);
+  const mx = seg.mid.x;
+  const my = seg.mid.y;
+  // Нормаль к сегменту + запасные направления (тач: больше кандидатов).
   const dirs: Point[] = [
-    { x: nx, y: ny },
-    { x: -nx, y: -ny },
-    { x: -ny, y: nx },
-    { x: ny, y: -nx },
-    { x: tx, y: ty },
-    { x: -tx, y: -ty },
+    { x: seg.nx, y: seg.ny },
+    { x: -seg.nx, y: -seg.ny },
+    { x: -seg.ny, y: seg.nx },
+    { x: seg.ny, y: -seg.nx },
   ];
+  const amps = [EDGE_PANEL_GAP, EDGE_PANEL_GAP + 20, EDGE_PANEL_GAP + 40, EDGE_PANEL_GAP + 64];
 
-  let bestTopLeft = { x: mx + EDGE_PANEL_GAP - EDGE_PANEL_W / 2, y: my - panelH / 2 };
+  let bestTopLeft = {
+    x: mx + EDGE_PANEL_GAP - EDGE_PANEL_W / 2,
+    y: my - panelH / 2,
+  };
   let bestScore = -Infinity;
   for (const dir of dirs) {
     for (const amp of amps) {
@@ -181,13 +201,13 @@ export function edgePanelAt(
         height: panelH,
       };
       const pathClear = distRectToPoly(rect, poly);
+      // Жёстко: панель не должна накрывать трассу (центр и углы).
+      if (pathClear < EDGE_PANEL_W * 0.55) continue;
       let cardClear = Infinity;
       for (const c of cards) cardClear = Math.min(cardClear, clearance(center, c));
-      // Сильный штраф за наезд на трассу / карточку.
-      let score = Math.min(pathClear, 80) * 3;
-      score += cardClear < 0 ? cardClear * 10 : Math.min(cardClear, 48);
-      // Чуть предпочитаем меньшую амплитуду при равном зазоре.
-      score -= (amp - EDGE_PANEL_GAP) * 0.05;
+      let score = Math.min(pathClear, 96) * 4;
+      score += cardClear < 0 ? cardClear * 12 : Math.min(cardClear, 56);
+      score -= (amp - EDGE_PANEL_GAP) * 0.08;
       if (score > bestScore) {
         bestScore = score;
         bestTopLeft = topLeft;
