@@ -352,13 +352,29 @@ function clientToWorld(e: { clientX: number; clientY: number }): Point {
 /**
  * Windows/Chrome: без отмены дефолта браузер начинает нативную протяжку
  * (изображение, выделение), присылает pointercancel — жест срывается.
- * Гасим только для мыши: у касаний своя обработка жестов.
+ * Только левая кнопка: у правой своя роль (панель действий), у касаний — жесты.
  */
 function suppressNativeDrag(e: PointerEvent): void {
-  if (e.pointerType === "mouse") e.preventDefault();
+  if (e.button === 0 && e.pointerType === "mouse") e.preventDefault();
+}
+
+/** Панель действий, открытая на pointerdown с правой кнопкой (Linux/Windows, тачпад). */
+let ctxOpenedAt = 0;
+
+function openContext(
+  target: Target | null,
+  e: PointerEvent,
+): void {
+  ctxOpenedAt = Date.now();
+  emit("context", target, clientToWorld(e), { x: e.clientX, y: e.clientY });
 }
 
 function onContextMenu(e: MouseEvent): void {
+  // Правая кнопка уже открыла панель на pointerdown — contextmenu лишь догоняет.
+  if (Date.now() - ctxOpenedAt < 500) {
+    e.preventDefault();
+    return;
+  }
   const point = clientToWorld(e);
   emit("context", hitTest(hitContext.value, point), point, { x: e.clientX, y: e.clientY });
 }
@@ -600,6 +616,12 @@ function onCanvasTouchDown(e: PointerEvent): void {
 }
 
 function onBackgroundDown(e: PointerEvent): void {
+  if (e.button === 2) {
+    // Пустое место: та же панель действий, что и по тапу.
+    e.stopPropagation();
+    openContext(null, e);
+    return;
+  }
   suppressNativeDrag(e);
   const intent = backgroundIntent({
     locked: locked.value,
@@ -677,6 +699,13 @@ function dragItems(card: { id: string; x: number; y: number; person: { team?: st
 }
 
 function onCardDown(e: PointerEvent, id: string): void {
+  if (e.button === 2) {
+    // Linux/Windows и тачпад: панель по правой кнопке — сразу, не ждём contextmenu.
+    e.stopPropagation();
+    emit("pick", { kind: "card", id }, false);
+    openContext({ kind: "card", id }, e);
+    return;
+  }
   suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
@@ -780,6 +809,11 @@ function startDragAt(
 }
 
 function onEdgeDown(e: PointerEvent, id: string): void {
+  if (e.button === 2) {
+    e.stopPropagation();
+    openContext({ kind: "edge", id }, e);
+    return;
+  }
   suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
@@ -902,6 +936,12 @@ function onWaypointRemove(id: string, index: number): void {
 }
 
 function onFrameDown(e: PointerEvent, id: string): void {
+  if (e.button === 2) {
+    e.stopPropagation();
+    emit("pick", { kind: "team", id }, false);
+    openContext({ kind: "team", id }, e);
+    return;
+  }
   suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
