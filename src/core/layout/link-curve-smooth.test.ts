@@ -16,18 +16,17 @@ function isOrtho(points: { x: number; y: number }[]): boolean {
   return true;
 }
 
-describe("кривые влияния без ломаных зигзагов", () => {
-  it("бюджет и релиз — плавные дуги, не Z-полки", () => {
+describe("ломаные влияния по эшелонам", () => {
+  it("бюджет и релиз — ортогональные ломаные, не Безье", () => {
     const doc = parseMermaid(SAMPLE_TEAMS).doc!;
     const layout = computeLayout(doc);
     for (const label of ["бюджет", "релиз"]) {
       const link = layout.links.find((l) => l.relation.label === label)!;
-      expect(link.shape).toBe("curve");
-      // softOrtho давал 4 точки с 2 изгибами; дуга — много сэмплов Безье.
-      // Почти вертикальные сэмплы могут пройти isOrtho (dx < EPS) — смотрим на d.
-      expect(link.points.length).toBeGreaterThan(8);
-      expect(link.d.includes("C")).toBe(true);
-      expect(isOrtho(link.points) && link.points.length <= 6).toBe(false);
+      expect(link.shape).toBe("elbow");
+      expect(isOrtho(link.points)).toBe(true);
+      expect(bendCount(link.points)).toBeLessThanOrEqual(4);
+      // Скругление углов — Q, не кубические Безье-дуги.
+      expect(link.d.includes("C")).toBe(false);
     }
   });
 
@@ -82,6 +81,15 @@ describe("кривые влияния без ломаных зигзагов", (
       gap: 12,
       fromPort,
       toPort,
+      cards: layout.cards.map((c) => ({
+        id: c.id,
+        x: c.x,
+        y: c.y,
+        width: c.width,
+        height: c.height,
+      })),
+      fromId: "ops",
+      toId: "dev",
     });
     expect(bendCount(geo.points)).toBeLessThanOrEqual(4);
     const xs = geo.points.map((p) => p.x);

@@ -28,7 +28,7 @@ describe("approachAngleDeg / approachWithinCone", () => {
   });
 });
 
-describe("кривые: угол подхода к якорю 45…135°", () => {
+describe("ломаные: угол подхода к якорю 45…135°", () => {
   it("найм/бюджет/релиз уходят по нормали", () => {
     const doc = parseMermaid(SAMPLE_TEAMS).doc!;
     const layout = computeLayout(doc);
@@ -63,7 +63,7 @@ describe("кривые: угол подхода к якорю 45…135°", () =>
     const geo = linkGeometry({
       from,
       to,
-      shape: "curve",
+      shape: "elbow",
       via: [],
       obstacles: [],
       gap: 12,

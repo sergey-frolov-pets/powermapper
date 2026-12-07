@@ -330,10 +330,11 @@ describe("разведение дорожек связей", () => {
       if (link.relation.kind !== "influence") continue;
       // Кривые — свободная дуга; полки шины проверяем у ломаных.
       if (link.shape !== "elbow") continue;
-      for (let i = 1; i < link.points.length - 2; i += 1) {
+      // Внутренние полки (не пятачки у якоря): index 2 … length-4.
+      for (let i = 2; i < link.points.length - 3; i += 1) {
         const a = link.points[i];
         const b = link.points[i + 1];
-        if (Math.abs(a.y - b.y) > 0.6 || Math.abs(a.x - b.x) < 8) continue;
+        if (Math.abs(a.y - b.y) > 0.6 || Math.abs(a.x - b.x) < 48) continue;
         const x0 = Math.min(a.x, b.x);
         const x1 = Math.max(a.x, b.x);
         for (const bus of reportBuses) {

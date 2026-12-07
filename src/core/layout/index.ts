@@ -108,6 +108,18 @@ export {
   libavoidReady,
   routeOrthogonalBatch,
 } from "./libavoid-route";
+export {
+  ARROW_HEIGHT,
+  MIN_EDGE_STUB,
+  ECHELON_GAP,
+  buildEchelonAxes,
+  routeEchelon,
+  routeEchelonBatch,
+  OccupiedSegments,
+  edgeStubLength,
+  stubAlongNormal,
+  snapToEchelons,
+} from "./echelons";
 
 export {
   assignPorts,

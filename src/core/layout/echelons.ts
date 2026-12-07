@@ -1,0 +1,878 @@
+/**
+ * Эшелонный ортогональный роутинг связей.
+ *
+ * Между карточками строятся горизонтальные и вертикальные эшелоны (коридоры).
+ * Маршрут — минимальный по числу секций, затем по длине; секции не накладываются.
+ * Краевые секции подходят к грани строго под 90°, длина ≥ 2×высота стрелки.
+ * Via (точка драга) — обязательная опора на эшелонах.
+ */
+
+export interface Pt {
+  x: number;
+  y: number;
+}
+
+export interface EchCard {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface EchPort {
+  point: Pt;
+  /** Единичная нормаль наружу от грани. */
+  normal: Pt;
+}
+
+/** Высота маркера стрелки на холсте (markerHeight). */
+export const ARROW_HEIGHT = 7;
+/** Минимальная длина краевой секции (пятачка). */
+export const MIN_EDGE_STUB = ARROW_HEIGHT * 2;
+/** Разнос параллельных эшелонов / занятых секций. */
+export const ECHELON_GAP = 14;
+
+const EPS = 0.55;
+const BEND_PENALTY = 1e6;
+
+function round10(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+function uniqueSorted(values: number[]): number[] {
+  const sorted = [...values].sort((a, b) => a - b);
+  const out: number[] = [];
+  for (const v of sorted) {
+    if (out.length === 0 || Math.abs(v - out[out.length - 1]) > EPS) out.push(v);
+  }
+  return out;
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+function insideStrict(p: Pt, r: EchCard): boolean {
+  return (
+    p.x > r.x + EPS &&
+    p.x < r.x + r.width - EPS &&
+    p.y > r.y + EPS &&
+    p.y < r.y + r.height - EPS
+  );
+}
+
+/** Осевой отрезок пересекает внутренность карточки (касание кромки — нет). */
+function blocked(a: Pt, b: Pt, cards: readonly EchCard[]): boolean {
+  const horizontal = Math.abs(a.y - b.y) < EPS;
+  const x1 = Math.min(a.x, b.x);
+  const x2 = Math.max(a.x, b.x);
+  const y1 = Math.min(a.y, b.y);
+  const y2 = Math.max(a.y, b.y);
+  for (const r of cards) {
+    if (horizontal) {
+      if (a.y <= r.y + EPS || a.y >= r.y + r.height - EPS) continue;
+      if (x2 <= r.x + EPS || x1 >= r.x + r.width - EPS) continue;
+      return true;
+    }
+    if (a.x <= r.x + EPS || a.x >= r.x + r.width - EPS) continue;
+    if (y2 <= r.y + EPS || y1 >= r.y + r.height - EPS) continue;
+    return true;
+  }
+  return false;
+}
+
+function compress(points: readonly Pt[]): Pt[] {
+  const out: Pt[] = [];
+  for (const p of points) {
+    const last = out[out.length - 1];
+    if (last && Math.abs(last.x - p.x) < EPS && Math.abs(last.y - p.y) < EPS) continue;
+    out.push({ x: round10(p.x), y: round10(p.y) });
+  }
+  let changed = true;
+  while (changed && out.length > 2) {
+    changed = false;
+    for (let i = 1; i < out.length - 1; i += 1) {
+      const a = out[i - 1];
+      const b = out[i];
+      const c = out[i + 1];
+      const sameX = Math.abs(a.x - b.x) < EPS && Math.abs(b.x - c.x) < EPS;
+      const sameY = Math.abs(a.y - b.y) < EPS && Math.abs(b.y - c.y) < EPS;
+      if (!sameX && !sameY) continue;
+      const between = sameX
+        ? b.y > Math.min(a.y, c.y) + EPS && b.y < Math.max(a.y, c.y) - EPS
+        : b.x > Math.min(a.x, c.x) + EPS && b.x < Math.max(a.x, c.x) - EPS;
+      if (!between) continue;
+      out.splice(i, 1);
+      changed = true;
+      break;
+    }
+  }
+  return out;
+}
+
+function stubPoint(port: EchPort, stubLen: number): Pt {
+  return {
+    x: port.point.x + port.normal.x * stubLen,
+    y: port.point.y + port.normal.y * stubLen,
+  };
+}
+
+/**
+ * Занятые секции: горизонтали по Y, вертикали по X.
+ * Наложение запрещено, если интервалы пересекаются ближе ECHELON_GAP.
+ */
+export class OccupiedSegments {
+  private h: { y: number; x0: number; x1: number }[] = [];
+  private v: { x: number; y0: number; y1: number }[] = [];
+
+  clear(): void {
+    this.h = [];
+    this.v = [];
+  }
+
+  addPath(points: readonly Pt[]): void {
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const a = points[i];
+      const b = points[i + 1];
+      if (Math.abs(a.y - b.y) < EPS) {
+        const x0 = Math.min(a.x, b.x);
+        const x1 = Math.max(a.x, b.x);
+        if (x1 - x0 < 1) continue;
+        this.h.push({ y: a.y, x0, x1 });
+      } else if (Math.abs(a.x - b.x) < EPS) {
+        const y0 = Math.min(a.y, b.y);
+        const y1 = Math.max(a.y, b.y);
+        if (y1 - y0 < 1) continue;
+        this.v.push({ x: a.x, y0, y1 });
+      }
+    }
+  }
+
+  /** Горизонтальный шаг на y между xA и xB свободен? */
+  freeH(y: number, xA: number, xB: number): boolean {
+    const x0 = Math.min(xA, xB);
+    const x1 = Math.max(xA, xB);
+    return !this.h.some(
+      (s) =>
+        Math.abs(s.y - y) < ECHELON_GAP - 0.5 &&
+        x1 > s.x0 + 1 &&
+        x0 < s.x1 - 1,
+    );
+  }
+
+  /** Вертикальный шаг на x между yA и yB свободен? */
+  freeV(x: number, yA: number, yB: number): boolean {
+    const y0 = Math.min(yA, yB);
+    const y1 = Math.max(yA, yB);
+    return !this.v.some(
+      (s) =>
+        Math.abs(s.x - x) < ECHELON_GAP - 0.5 &&
+        y1 > s.y0 + 1 &&
+        y0 < s.y1 - 1,
+    );
+  }
+}
+
+/**
+ * Координаты эшелонов: кромки карточек ± gap, середины щелей, якоря, via.
+ */
+export function buildEchelonAxes(
+  cards: readonly EchCard[],
+  extras: {
+    xs?: readonly number[];
+    ys?: readonly number[];
+    gap?: number;
+  } = {},
+): { xs: number[]; ys: number[] } {
+  const gap = extras.gap ?? 12;
+  const xs: number[] = [...(extras.xs ?? [])];
+  const ys: number[] = [...(extras.ys ?? [])];
+
+  if (cards.length === 0) {
+    return { xs: uniqueSorted(xs), ys: uniqueSorted(ys) };
+  }
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const lefts: number[] = [];
+  const rights: number[] = [];
+  const tops: number[] = [];
+  const bottoms: number[] = [];
+
+  for (const c of cards) {
+    lefts.push(c.x);
+    rights.push(c.x + c.width);
+    tops.push(c.y);
+    bottoms.push(c.y + c.height);
+    minX = Math.min(minX, c.x);
+    maxX = Math.max(maxX, c.x + c.width);
+    minY = Math.min(minY, c.y);
+    maxY = Math.max(maxY, c.y + c.height);
+    // Коридоры сразу за кромкой.
+    xs.push(c.x - gap, c.x + c.width + gap);
+    ys.push(c.y - gap, c.y + c.height + gap);
+  }
+
+  // Середины щелей между соседними вертикальными границами.
+  const xBounds = uniqueSorted([...lefts, ...rights]);
+  for (let i = 0; i < xBounds.length - 1; i += 1) {
+    const a = xBounds[i];
+    const b = xBounds[i + 1];
+    if (b - a >= gap * 2 + 4) xs.push((a + b) / 2);
+  }
+  const yBounds = uniqueSorted([...tops, ...bottoms]);
+  for (let i = 0; i < yBounds.length - 1; i += 1) {
+    const a = yBounds[i];
+    const b = yBounds[i + 1];
+    if (b - a >= gap * 2 + 4) ys.push((a + b) / 2);
+  }
+
+  // Внешние эшелоны вокруг карты.
+  const pad = Math.max(gap * 2, MIN_EDGE_STUB + ECHELON_GAP);
+  xs.push(minX - pad, maxX + pad);
+  ys.push(minY - pad, maxY + pad);
+
+  return { xs: uniqueSorted(xs), ys: uniqueSorted(ys) };
+}
+
+function nearestIndex(values: number[], v: number): number {
+  let best = 0;
+  let bestD = Math.abs(values[0] - v);
+  for (let i = 1; i < values.length; i += 1) {
+    const d = Math.abs(values[i] - v);
+    if (d < bestD) {
+      best = i;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+function indexOfExact(values: number[], v: number): number {
+  let lo = 0;
+  let hi = values.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const d = values[mid] - v;
+    if (Math.abs(d) <= EPS) return mid;
+    if (d < 0) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return nearestIndex(values, v);
+}
+
+class Heap {
+  private keys: number[] = [];
+  private vals: number[] = [];
+
+  get size(): number {
+    return this.keys.length;
+  }
+
+  push(key: number, val: number): void {
+    this.keys.push(key);
+    this.vals.push(val);
+    let i = this.keys.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.keys[parent] <= this.keys[i]) break;
+      this.swap(parent, i);
+      i = parent;
+    }
+  }
+
+  pop(): { key: number; val: number } | null {
+    if (this.keys.length === 0) return null;
+    const key = this.keys[0];
+    const val = this.vals[0];
+    const lastKey = this.keys.pop()!;
+    const lastVal = this.vals.pop()!;
+    if (this.keys.length > 0) {
+      this.keys[0] = lastKey;
+      this.vals[0] = lastVal;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let best = i;
+        if (l < this.keys.length && this.keys[l] < this.keys[best]) best = l;
+        if (r < this.keys.length && this.keys[r] < this.keys[best]) best = r;
+        if (best === i) break;
+        this.swap(i, best);
+        i = best;
+      }
+    }
+    return { key, val };
+  }
+
+  private swap(a: number, b: number): void {
+    const k = this.keys[a];
+    this.keys[a] = this.keys[b];
+    this.keys[b] = k;
+    const v = this.vals[a];
+    this.vals[a] = this.vals[b];
+    this.vals[b] = v;
+  }
+}
+
+/**
+ * A* по сетке эшелонов: сначала минимум изгибов, потом длина.
+ * Учитывает занятые секции (запрет наложения).
+ */
+function routeGrid(
+  start: Pt,
+  end: Pt,
+  xs: number[],
+  ys: number[],
+  cards: readonly EchCard[],
+  occupied: OccupiedSegments | null,
+): Pt[] {
+  if (Math.abs(start.x - end.x) < EPS && Math.abs(start.y - end.y) < EPS) {
+    return [{ x: start.x, y: start.y }];
+  }
+  if (
+    (Math.abs(start.x - end.x) < EPS || Math.abs(start.y - end.y) < EPS) &&
+    !blocked(start, end, cards) &&
+    (!occupied ||
+      (Math.abs(start.y - end.y) < EPS
+        ? occupied.freeH(start.y, start.x, end.x)
+        : occupied.freeV(start.x, start.y, end.y)))
+  ) {
+    return compress([start, end]);
+  }
+
+  const allXs = uniqueSorted([...xs, start.x, end.x]);
+  const allYs = uniqueSorted([...ys, start.y, end.y]);
+  const sx = indexOfExact(allXs, start.x);
+  const sy = indexOfExact(allYs, start.y);
+  const ex = indexOfExact(allXs, end.x);
+  const ey = indexOfExact(allYs, end.y);
+  const W = allXs.length;
+  const H = allYs.length;
+
+  const node = (xi: number, yi: number, dir: number): number => (yi * W + xi) * 3 + dir;
+  const total = W * H * 3;
+  const dist = new Float64Array(total).fill(Number.POSITIVE_INFINITY);
+  const prev = new Int32Array(total).fill(-1);
+  const done = new Uint8Array(total);
+  const heap = new Heap();
+
+  dist[node(sx, sy, 0)] = 0;
+  heap.push(0, node(sx, sy, 0));
+  const goals = [0, 1, 2].map((d) => node(ex, ey, d));
+
+  while (heap.size) {
+    const top = heap.pop()!;
+    const id = top.val;
+    if (done[id]) continue;
+    done[id] = 1;
+    if (goals.includes(id)) break;
+
+    const dir = id % 3;
+    const cell = (id - dir) / 3;
+    const xi = cell % W;
+    const yi = (cell - xi) / W;
+
+    const steps: { xi: number; yi: number; dir: number }[] = [];
+    if (xi > 0) steps.push({ xi: xi - 1, yi, dir: 1 });
+    if (xi < W - 1) steps.push({ xi: xi + 1, yi, dir: 1 });
+    if (yi > 0) steps.push({ xi, yi: yi - 1, dir: 2 });
+    if (yi < H - 1) steps.push({ xi, yi: yi + 1, dir: 2 });
+
+    for (const step of steps) {
+      const a: Pt = { x: allXs[xi], y: allYs[yi] };
+      const b: Pt = { x: allXs[step.xi], y: allYs[step.yi] };
+      if (blocked(a, b, cards)) continue;
+      if (occupied) {
+        const ok =
+          step.dir === 1 ? occupied.freeH(a.y, a.x, b.x) : occupied.freeV(a.x, a.y, b.y);
+        if (!ok) continue;
+      }
+      // Узлы внутри карточек запрещены (кроме старта/финиша).
+      const atGoal =
+        Math.abs(b.x - end.x) < EPS && Math.abs(b.y - end.y) < EPS;
+      const atStart =
+        Math.abs(b.x - start.x) < EPS && Math.abs(b.y - start.y) < EPS;
+      if (!atGoal && !atStart && cards.some((c) => insideStrict(b, c))) continue;
+
+      const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+      const bend = dir !== 0 && dir !== step.dir ? BEND_PENALTY : 0;
+      const cost = dist[id] + len + bend;
+      const nid = node(step.xi, step.yi, step.dir);
+      if (cost + EPS < dist[nid]) {
+        dist[nid] = cost;
+        prev[nid] = id;
+        heap.push(cost, nid);
+      }
+    }
+  }
+
+  let best = -1;
+  for (const id of goals) {
+    if (dist[id] < Number.POSITIVE_INFINITY && (best < 0 || dist[id] < dist[best])) best = id;
+  }
+  if (best < 0) {
+    // Fallback L без учёта занятости.
+    if (Math.abs(start.x - end.x) < EPS || Math.abs(start.y - end.y) < EPS) {
+      return compress([start, end]);
+    }
+    const mid = { x: end.x, y: start.y };
+    if (!blocked(start, mid, cards) && !blocked(mid, end, cards)) {
+      return compress([start, mid, end]);
+    }
+    const mid2 = { x: start.x, y: end.y };
+    return compress([start, mid2, end]);
+  }
+
+  const chain: Pt[] = [];
+  let cur = best;
+  while (cur >= 0) {
+    const dir = cur % 3;
+    const cell = (cur - dir) / 3;
+    const xi = cell % W;
+    const yi = (cell - xi) / W;
+    chain.push({ x: allXs[xi], y: allYs[yi] });
+    cur = prev[cur];
+  }
+  chain.reverse();
+  // Привязать концы к точным координатам (не ближайшему эшелону).
+  if (chain.length) {
+    chain[0] = { x: start.x, y: start.y };
+    chain[chain.length - 1] = { x: end.x, y: end.y };
+  }
+  return compress(chain);
+}
+
+export interface EchelonRouteInput {
+  from: EchPort;
+  to: EchPort;
+  cards: readonly EchCard[];
+  /** Обязательные опоры (драг точки на связи). */
+  via?: readonly Pt[];
+  gap?: number;
+  stubLen?: number;
+  occupied?: OccupiedSegments | null;
+  /** Id карточек концов — их не считаем блокерами для пятачка. */
+  fromId?: string;
+  toId?: string;
+}
+
+/**
+ * Маршрут якорь→якорь (и через via) по эшелонам.
+ * Краевые секции: 90° к грани, длина ≥ stubLen.
+ */
+export function routeEchelon(input: EchelonRouteInput): Pt[] {
+  const gap = input.gap ?? 12;
+  const stubLen = Math.max(input.stubLen ?? MIN_EDGE_STUB, MIN_EDGE_STUB);
+  const occupied = input.occupied ?? null;
+  const via = input.via ?? [];
+
+  const fromCard = input.fromId
+    ? input.cards.find((c) => c.id === input.fromId)
+    : undefined;
+  const toCard = input.toId
+    ? input.cards.find((c) => c.id === input.toId)
+    : undefined;
+  // Блокеры: чужие карточки (свои — только тело, пятачок снаружи).
+  const blockers = input.cards.filter((c) => c.id !== input.fromId && c.id !== input.toId);
+
+  let stubA = stubPoint(input.from, stubLen);
+  let stubB = stubPoint(input.to, stubLen);
+
+  // Если пятачок попал в чужую карточку — укорачиваем до свободного.
+  const clearStub = (port: EchPort, prefer: number): Pt => {
+    for (let t = prefer; t >= 2; t -= 2) {
+      const p = stubPoint(port, t);
+      if (!blockers.some((c) => insideStrict(p, c))) return p;
+    }
+    return stubPoint(port, Math.min(prefer, 4));
+  };
+  stubA = clearStub(input.from, stubLen);
+  stubB = clearStub(input.to, stubLen);
+
+  // Same-side (оба вправо / оба вниз…): компактный U по внешней шине (≤4 изгиба).
+  const sameSide =
+    Math.abs(input.from.normal.x) === Math.abs(input.to.normal.x) &&
+    Math.abs(input.from.normal.y) === Math.abs(input.to.normal.y) &&
+    Math.sign(input.from.normal.x || input.from.normal.y) ===
+      Math.sign(input.to.normal.x || input.to.normal.y);
+
+  if (sameSide && via.length === 0) {
+    const busPad = Math.max(stubLen, gap) + ECHELON_GAP;
+    let busX = 0;
+    let busY = 0;
+    let useX = false;
+    if (Math.abs(input.from.normal.x) > 0.5) {
+      useX = true;
+      // Шина за всеми карточками, пересекающими коридор по Y.
+      const yLo = Math.min(stubA.y, stubB.y) - gap;
+      const yHi = Math.max(stubA.y, stubB.y) + gap;
+      let bus =
+        input.from.normal.x > 0 ? Math.max(stubA.x, stubB.x) : Math.min(stubA.x, stubB.x);
+      for (const c of input.cards) {
+        if (c.y + c.height < yLo || c.y > yHi) continue;
+        if (input.from.normal.x > 0) bus = Math.max(bus, c.x + c.width + busPad);
+        else bus = Math.min(bus, c.x - busPad);
+      }
+      busX = bus;
+    } else {
+      const xLo = Math.min(stubA.x, stubB.x) - gap;
+      const xHi = Math.max(stubA.x, stubB.x) + gap;
+      let bus =
+        input.from.normal.y > 0 ? Math.max(stubA.y, stubB.y) : Math.min(stubA.y, stubB.y);
+      for (const c of input.cards) {
+        if (c.x + c.width < xLo || c.x > xHi) continue;
+        if (input.from.normal.y > 0) bus = Math.max(bus, c.y + c.height + busPad);
+        else bus = Math.min(bus, c.y - busPad);
+      }
+      busY = bus;
+    }
+    // Если внешняя шина занята — сдвигаем на свободный эшелон.
+    const shiftBus = (base: number, horizontal: boolean): number => {
+      if (!occupied) return base;
+      for (let step = 0; step <= 12; step += 1) {
+        for (const dir of step === 0 ? [0] : [1, -1]) {
+          const cand = base + dir * step * ECHELON_GAP;
+          const ok = horizontal
+            ? occupied.freeV(cand, stubA.y, stubB.y)
+            : occupied.freeH(cand, stubA.x, stubB.x);
+          if (ok) return cand;
+        }
+      }
+      return base;
+    };
+    if (useX) busX = shiftBus(busX, true);
+    else busY = shiftBus(busY, false);
+    const u = useX
+      ? compress([
+          input.from.point,
+          stubA,
+          { x: busX, y: stubA.y },
+          { x: busX, y: stubB.y },
+          stubB,
+          input.to.point,
+        ])
+      : compress([
+          input.from.point,
+          stubA,
+          { x: stubA.x, y: busY },
+          { x: stubB.x, y: busY },
+          stubB,
+          input.to.point,
+        ]);
+    // Горизонтали пятачок→шина (same-side left/right) не должны лечь на занятые полки.
+    let uFree = true;
+    if (occupied) {
+      for (let i = 0; i < u.length - 1; i += 1) {
+        const a = u[i];
+        const b = u[i + 1];
+        if (Math.abs(a.y - b.y) < EPS) {
+          if (!occupied.freeH(a.y, a.x, b.x)) {
+            uFree = false;
+            break;
+          }
+        } else if (!occupied.freeV(a.x, a.y, b.y)) {
+          uFree = false;
+          break;
+        }
+      }
+    }
+    if (uFree) return u;
+    // Иначе — общий роутер с учётом occupied.
+  }
+
+  // Блокеры только в коридоре маршрута — иначе 200 карточек убивают A*.
+  const margin = 220;
+  const loX = Math.min(stubA.x, stubB.x, ...via.map((p) => p.x)) - margin;
+  const hiX = Math.max(stubA.x, stubB.x, ...via.map((p) => p.x)) + margin;
+  const loY = Math.min(stubA.y, stubB.y, ...via.map((p) => p.y)) - margin;
+  const hiY = Math.max(stubA.y, stubB.y, ...via.map((p) => p.y)) + margin;
+  const nearCards = input.cards.filter(
+    (c) => c.x < hiX && c.x + c.width > loX && c.y < hiY && c.y + c.height > loY,
+  );
+  const nearBlockers = nearCards.filter((c) => c.id !== input.fromId && c.id !== input.toId);
+
+  // Эшелоны: карточки коридора + пятачки + via.
+  const axes = buildEchelonAxes(nearCards.length ? nearCards : input.cards, {
+    gap,
+    xs: [stubA.x, stubB.x, ...via.map((p) => p.x), input.from.point.x, input.to.point.x],
+    ys: [stubA.y, stubB.y, ...via.map((p) => p.y), input.from.point.y, input.to.point.y],
+  });
+
+  // Свои карточки тоже блокеры для середины пути (не ползти по ним).
+  const hard: EchCard[] = [...nearBlockers];
+  if (fromCard) hard.push(fromCard);
+  if (toCard) hard.push(toCard);
+
+  // Быстрый L/Z без A*, если прямые секции свободны.
+  if (via.length === 0) {
+    const tryQuick = (pts: Pt[]): Pt[] | null => {
+      const clean = compress(pts);
+      for (let i = 0; i < clean.length - 1; i += 1) {
+        if (blocked(clean[i], clean[i + 1], hard)) return null;
+        if (
+          occupied &&
+          (Math.abs(clean[i].y - clean[i + 1].y) < EPS
+            ? !occupied.freeH(clean[i].y, clean[i].x, clean[i + 1].x)
+            : !occupied.freeV(clean[i].x, clean[i].y, clean[i + 1].y))
+        ) {
+          return null;
+        }
+      }
+      return clean;
+    };
+    const z1 = tryQuick([
+      input.from.point,
+      stubA,
+      { x: stubB.x, y: stubA.y },
+      stubB,
+      input.to.point,
+    ]);
+    const z2 = tryQuick([
+      input.from.point,
+      stubA,
+      { x: stubA.x, y: stubB.y },
+      stubB,
+      input.to.point,
+    ]);
+    const pick =
+      z1 && z2
+        ? z1.length <= z2.length
+          ? z1
+          : z2
+        : z1 ?? z2;
+    if (pick) return ensureEdgeStubs(pick, input.from, input.to, stubLen);
+  }
+
+  const waypoints: Pt[] = [stubA, ...via, stubB];
+  const core: Pt[] = [waypoints[0]];
+  for (let i = 0; i < waypoints.length - 1; i += 1) {
+    const leg = routeGrid(waypoints[i], waypoints[i + 1], axes.xs, axes.ys, hard, occupied);
+    for (const p of leg.slice(1)) core.push(p);
+  }
+
+  // Собрать: якорь → пятачок → … → пятачок → якорь. Первая/последняя секции по нормали.
+  let out = compress([input.from.point, ...core, input.to.point]);
+  out = ensureEdgeStubs(out, input.from, input.to, stubLen);
+  // compress схлопывает via на прямой полке — вернуть обязательные опоры пользователя.
+  if (via.length) out = keepRequired(out, via);
+  return out;
+}
+
+/** Вставить обязательные точки, даже если они лежат на коллинеарном участке. */
+function keepRequired(points: Pt[], required: readonly Pt[]): Pt[] {
+  let out = points;
+  for (const p of required) {
+    if (out.some((q) => Math.abs(q.x - p.x) < EPS && Math.abs(q.y - p.y) < EPS)) continue;
+    let best = 0;
+    let bestD = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < out.length - 1; i += 1) {
+      const a = out[i];
+      const b = out[i + 1];
+      const onX = Math.abs(a.x - b.x) < EPS && Math.abs(p.x - a.x) < EPS;
+      const onY = Math.abs(a.y - b.y) < EPS && Math.abs(p.y - a.y) < EPS;
+      const between = onX
+        ? p.y >= Math.min(a.y, b.y) - EPS && p.y <= Math.max(a.y, b.y) + EPS
+        : onY
+          ? p.x >= Math.min(a.x, b.x) - EPS && p.x <= Math.max(a.x, b.x) + EPS
+          : false;
+      if (between) {
+        out = [...out.slice(0, i + 1), { x: p.x, y: p.y }, ...out.slice(i + 1)];
+        best = -1;
+        break;
+      }
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len2 = dx * dx + dy * dy || 1;
+      const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+      const d = Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (best < 0) continue;
+    const a = out[best];
+    const b = out[best + 1];
+    const mid: Pt[] = [];
+    if (Math.abs(a.x - p.x) >= EPS && Math.abs(a.y - p.y) >= EPS) {
+      mid.push(Math.abs(a.x - p.x) >= Math.abs(a.y - p.y) ? { x: p.x, y: a.y } : { x: a.x, y: p.y });
+    }
+    mid.push({ x: p.x, y: p.y });
+    if (Math.abs(b.x - p.x) >= EPS && Math.abs(b.y - p.y) >= EPS) {
+      mid.push(Math.abs(b.x - p.x) >= Math.abs(b.y - p.y) ? { x: p.x, y: b.y } : { x: b.x, y: p.y });
+    }
+    out = [...out.slice(0, best + 1), ...mid, ...out.slice(best + 1)];
+  }
+  return out;
+}
+
+/** Краевые секции строго по нормали и не короче stubLen (если есть место). */
+function ensureEdgeStubs(
+  points: readonly Pt[],
+  from: EchPort,
+  to: EchPort,
+  stubLen: number,
+): Pt[] {
+  if (points.length < 2) return points.map((p) => ({ ...p }));
+  const out = points.map((p) => ({ x: p.x, y: p.y }));
+  const start = out[0];
+  const end = out[out.length - 1];
+
+  const fixStart = (): void => {
+    const want = stubPoint(from, stubLen);
+    // Второй узел должен лежать на луче нормали.
+    if (out.length === 2) {
+      out.splice(1, 0, want);
+      return;
+    }
+    const n = from.normal;
+    if (Math.abs(n.x) > 0.5) {
+      // Горизонтальный пятачок: y = start.y, x сдвинут.
+      out[1] = { x: want.x, y: start.y };
+      // Если дальше диагональ — вставим угол.
+      if (out.length > 2 && Math.abs(out[1].x - out[2].x) > EPS && Math.abs(out[1].y - out[2].y) > EPS) {
+        out.splice(2, 0, { x: out[1].x, y: out[2].y });
+      }
+    } else {
+      out[1] = { x: start.x, y: want.y };
+      if (out.length > 2 && Math.abs(out[1].x - out[2].x) > EPS && Math.abs(out[1].y - out[2].y) > EPS) {
+        out.splice(2, 0, { x: out[2].x, y: out[1].y });
+      }
+    }
+  };
+
+  const fixEnd = (): void => {
+    const want = stubPoint(to, stubLen);
+    if (out.length === 2) {
+      out.splice(1, 0, want);
+      return;
+    }
+    const n = to.normal;
+    const last = out.length - 1;
+    if (Math.abs(n.x) > 0.5) {
+      out[last - 1] = { x: want.x, y: end.y };
+      if (
+        last >= 2 &&
+        Math.abs(out[last - 2].x - out[last - 1].x) > EPS &&
+        Math.abs(out[last - 2].y - out[last - 1].y) > EPS
+      ) {
+        out.splice(last - 1, 0, { x: out[last - 1].x, y: out[last - 2].y });
+      }
+    } else {
+      out[last - 1] = { x: end.x, y: want.y };
+      if (
+        last >= 2 &&
+        Math.abs(out[last - 2].x - out[last - 1].x) > EPS &&
+        Math.abs(out[last - 2].y - out[last - 1].y) > EPS
+      ) {
+        out.splice(last - 1, 0, { x: out[last - 2].x, y: out[last - 1].y });
+      }
+    }
+  };
+
+  fixStart();
+  fixEnd();
+  // Концы снова на якорях.
+  out[0] = { x: from.point.x, y: from.point.y };
+  out[out.length - 1] = { x: to.point.x, y: to.point.y };
+  return compress(out);
+}
+
+export interface EchelonBatchEdge {
+  id: string;
+  fromId: string;
+  toId: string;
+  from: EchPort;
+  to: EchPort;
+  via?: readonly Pt[];
+}
+
+/**
+ * Пакетный роутинг: связи по очереди, занятые секции блокируются.
+ * Подчинение (reports раньше) — передайте edges уже в нужном порядке.
+ */
+export function routeEchelonBatch(
+  edges: readonly EchelonBatchEdge[],
+  cards: readonly EchCard[],
+  gap = 12,
+): Map<string, Pt[]> {
+  const occupied = new OccupiedSegments();
+  const out = new Map<string, Pt[]>();
+  for (const edge of edges) {
+    const points = routeEchelon({
+      from: edge.from,
+      to: edge.to,
+      cards,
+      via: edge.via,
+      gap,
+      fromId: edge.fromId,
+      toId: edge.toId,
+      occupied,
+    });
+    // Не занимаем короткие пятачки у якоря — иначе соседи не смогут выйти с той же грани.
+    if (points.length >= 4) {
+      occupied.addPath(points.slice(1, -1));
+    } else {
+      occupied.addPath(points);
+    }
+    out.set(edge.id, points);
+  }
+  return out;
+}
+
+/** Длина краевой секции (для тестов). */
+export function edgeStubLength(points: readonly Pt[], end: "from" | "to"): number {
+  if (points.length < 2) return 0;
+  if (end === "from") {
+    return Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+  }
+  const a = points[points.length - 2];
+  const b = points[points.length - 1];
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+/** Секция ортогональна нормали грани (угол 90° к касательной = вдоль нормали). */
+export function stubAlongNormal(
+  points: readonly Pt[],
+  port: EchPort,
+  end: "from" | "to",
+): boolean {
+  if (points.length < 2) return false;
+  const a = end === "from" ? points[0] : points[points.length - 1];
+  const b = end === "from" ? points[1] : points[points.length - 2];
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  // Должны совпадать с нормалью (или быть нулевыми по касательной).
+  const dot = ux * port.normal.x + uy * port.normal.y;
+  return dot > 0.95;
+}
+
+/** Ближайшая точка на эшелоне к произвольной (для драга). */
+export function snapToEchelons(
+  p: Pt,
+  cards: readonly EchCard[],
+  gap = 12,
+): Pt {
+  const axes = buildEchelonAxes(cards, { gap, xs: [p.x], ys: [p.y] });
+  const xi = nearestIndex(axes.xs, p.x);
+  const yi = nearestIndex(axes.ys, p.y);
+  // Предпочитаем сдвиг на ближайшую ось (не обязательно пересечение).
+  const dx = Math.abs(axes.xs[xi] - p.x);
+  const dy = Math.abs(axes.ys[yi] - p.y);
+  if (dx <= dy) return { x: axes.xs[xi], y: p.y };
+  return { x: p.x, y: axes.ys[yi] };
+}
+
+export function clampAlong(sideNormal: Pt, value: number, box: EchCard): number {
+  if (Math.abs(sideNormal.x) > 0.5) {
+    return clamp(value, box.y + 12, box.y + box.height - 12);
+  }
+  return clamp(value, box.x + 12, box.x + box.width - 12);
+}

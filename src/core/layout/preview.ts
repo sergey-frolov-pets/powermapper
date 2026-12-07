@@ -1,8 +1,12 @@
 import { linkGeometryDelta, type LinkPath, type RenderedEdge, type Point } from "./layout";
-import { orthogonalRoute, polylinePath } from "./route";
+import { polylinePath } from "./route";
 import { preferredSidePair, portAt, type Side } from "./ports";
 import { stickyPort, type StickyBox } from "./anchor-sticky";
-import { smoothStepPoints } from "./smoothstep";
+import {
+  MIN_EDGE_STUB,
+  routeEchelon,
+  type EchCard,
+} from "./echelons";
 
 export interface PreviewBox {
   x: number;
@@ -20,9 +24,15 @@ function alongPeer(side: Side, peer: PreviewBox): number {
   return side === "top" || side === "bottom" ? c.x : c.y;
 }
 
+function normalOf(side: Side): Point {
+  if (side === "top") return { x: 0, y: -1 };
+  if (side === "bottom") return { x: 0, y: 1 };
+  if (side === "left") return { x: -1, y: 0 };
+  return { x: 1, y: 0 };
+}
+
 /**
- * Live-трасса при драге: React Flow smoothstep — короткие пятачки, без far-U.
- * Via сохраняем как опоры ортогонального маршрута.
+ * Live-трасса при драге: эшелоны + пятачки ≥ 2×стрелки; via — опора маршрута.
  */
 export function dragRoutePoints(
   start: Point,
@@ -30,18 +40,40 @@ export function dragRoutePoints(
   fromSide: Side,
   toSide: Side,
   via: readonly Point[] = [],
-  offset = 24,
+  offset = MIN_EDGE_STUB,
+  cards: readonly EchCard[] = [],
 ): Point[] {
-  if (via.length) return orthogonalRoute([start, ...via, end]);
   if (Math.abs(start.x - end.x) < 0.5 && Math.abs(start.y - end.y) < 0.5) {
     return [start, end];
   }
-  return smoothStepPoints({
-    source: start,
-    target: end,
-    sourceSide: fromSide,
-    targetSide: toSide,
-    offset,
+  const stub = Math.max(offset, MIN_EDGE_STUB);
+  const from = { point: start, normal: normalOf(fromSide) };
+  const to = { point: end, normal: normalOf(toSide) };
+  if (cards.length >= 2) {
+    return routeEchelon({
+      from,
+      to,
+      cards,
+      via,
+      stubLen: stub,
+      gap: 12,
+      fromId: cards[0]?.id,
+      toId: cards[1]?.id,
+    });
+  }
+  // Без карточек — минимальный ортогональный путь с пятачками.
+  return routeEchelon({
+    from,
+    to,
+    cards: [
+      { id: "a", x: start.x - 40, y: start.y - 20, width: 80, height: 40 },
+      { id: "b", x: end.x - 40, y: end.y - 20, width: 80, height: 40 },
+    ],
+    via,
+    stubLen: stub,
+    gap: 12,
+    fromId: "a",
+    toId: "b",
   });
 }
 
@@ -59,7 +91,11 @@ export function previewBridge(
   const start = portAt(fromBox, fromSide, alongPeer(fromSide, toBox)).point;
   const end = portAt(toBox, toSide, alongPeer(toSide, fromBox)).point;
 
-  const points = dragRoutePoints(start, end, fromSide, toSide, via);
+  const cards: EchCard[] = [
+    { id: "from", ...fromBox },
+    { id: "to", ...toBox },
+  ];
+  const points = dragRoutePoints(start, end, fromSide, toSide, via, MIN_EDGE_STUB, cards);
   return { ...edge, d: via.length ? polylinePath(points) : pathOf(points), points, from: start, to: end };
 }
 
@@ -99,7 +135,11 @@ export function previewLink(
     link.relation.toSide !== undefined || link.relation.toAlong !== undefined
       ? stickyPort(toBox, toOrigin, toSide, link.relation.toAlong, link.to)
       : portAt(toBox, toSide, alongPeer(toSide, fromBox)).point;
-  const points = dragRoutePoints(start, end, fromSide, toSide, via);
+  const cards: EchCard[] = [
+    { id: "from", ...fromBox },
+    { id: "to", ...toBox },
+  ];
+  const points = dragRoutePoints(start, end, fromSide, toSide, via, MIN_EDGE_STUB, cards);
   const mid =
     link.relation.labelAt && geo
       ? {

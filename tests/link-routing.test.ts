@@ -97,9 +97,13 @@ describe("трассировка связей", () => {
       const dy = Math.abs(elbow.points[i + 1].y - elbow.points[i].y);
       expect(dx < 0.6 || dy < 0.6).toBe(true);
     }
-    // По умолчанию: подчинение — ломаная, влияние — кривая.
+    // По умолчанию: все связи — ломаные (единый тип), кроме явной прямой.
     const reports = computeLayout(doc).links.find((l) => l.relation.kind === "reports");
     if (reports) expect(reports.shape).toBe("elbow");
+    const influence = computeLayout(doc).links.find((l) => l.relation.kind === "influence");
+    if (influence && influence.relation.line !== "straight") {
+      expect(influence.shape).toBe("elbow");
+    }
   });
 
   it("одиночный якорь на грани — середина, не следует за сдвигом цели", () => {
