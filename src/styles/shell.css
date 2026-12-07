@@ -69,11 +69,17 @@ body.pm-library-modal .library-tree {
   min-width: 0;
   box-sizing: border-box;
   color: var(--ui-ink);
-  padding: 4px 6px;
+  /* height/overflow не наследуем от .doc (ui-hit / overflow:hidden) — BL-222 */
+  height: auto;
+  min-height: 24px;
+  overflow: visible;
+  padding: 3px 6px;
   border-radius: var(--ui-r-sm);
-  min-height: 34px;
   border: 1px solid transparent;
   background: transparent;
+  font: var(--ui-text-sm) / 1.25 var(--ui-font);
+  white-space: normal;
+  text-overflow: unset;
 }
 .library .lib-doc:hover,
 .library .lib-doc.selected {
@@ -89,20 +95,29 @@ body.pm-library-modal .library-tree {
 }
 .library .doc-check {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
   margin: 0;
+  line-height: 0;
   cursor: pointer;
 }
 .library .doc-check input {
-  width: 15px;
-  height: 15px;
+  /* Перебиваем глобальный mobile input { min-height:44px } из inspector.css */
+  width: 13px;
+  height: 13px;
+  min-height: 0;
+  max-height: 13px;
   margin: 0;
+  padding: 0;
+  font-size: inherit;
   accent-color: var(--ui-accent);
   cursor: pointer;
   flex-shrink: 0;
+  vertical-align: middle;
+  box-sizing: border-box;
 }
 .library .doc-name {
   flex: 1;
@@ -114,10 +129,12 @@ body.pm-library-modal .library-tree {
   border: none;
   background: transparent;
   color: inherit;
-  font: var(--ui-text-sm) / 1.3 var(--ui-font);
+  font: var(--ui-text-sm) / 1.2 var(--ui-font);
   text-align: left;
   cursor: pointer;
-  padding: 2px 0;
+  padding: 0;
+  min-height: 0;
+  height: auto;
 }
 .library .doc-title {
   min-width: 0;
@@ -876,12 +893,12 @@ body.pm-library-modal .library-tree {
     cursor: pointer;
   }
 
-  /* Крупные тач-таргеты: --ui-hit (BL-177). */
+  /* Крупные тач-таргеты: --ui-hit (BL-177). Не трогаем .lib-doc (BL-222). */
   .btn,
   .btn-quiet,
   .btn-menu,
   .seg-btn,
-  .doc {
+  .doc:not(.lib-doc) {
     height: var(--ui-hit);
     min-height: var(--ui-hit);
     font-size: var(--ui-text-md);
@@ -983,7 +1000,7 @@ body.pm-library-modal .library-tree {
   .btn-quiet,
   .btn-menu,
   .seg-btn,
-  .doc {
+  .doc:not(.lib-doc) {
     min-height: var(--ui-hit);
     height: var(--ui-hit);
   }

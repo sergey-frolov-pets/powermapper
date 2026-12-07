@@ -358,7 +358,7 @@ function onConfirm(): void {
       <div
         v-for="d in rootMaps"
         :key="d.id"
-        class="doc lib-doc"
+        class="lib-doc"
         role="treeitem"
         :class="{
           on: d.id === activeDocId,
