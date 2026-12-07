@@ -259,10 +259,21 @@ const selectedEdges = computed(() => new Set(selection.value.edges));
 /** Изгибы выделенных связей: точки рисуем и даём тянуть (плюс точка, которую тянут сейчас). */
 const waypointEdges = computed(() => {
   const drag = edgeDrag.value;
+  const cardDrag = dragging.value;
+  const movedIds = cardDrag ? new Set(cardDrag.items.map((it) => it.id)) : null;
+  const off = cardDrag?.moved ? cardDrag.offset : null;
   const list: { id: string; points: Point[] }[] = [];
   for (const r of props.doc.relations) {
     if (!r.via?.length || !selectedEdges.value.has(r.id)) continue;
-    list.push({ id: r.id, points: drag?.id === r.id ? drag.model.via : r.via });
+    let points = drag?.id === r.id ? drag.model.via : r.via;
+    // При драге карточки/группы via едут вместе с концами (live).
+    if (off && movedIds && drag?.id !== r.id) {
+      const touch = movedIds.has(r.from) || movedIds.has(r.to);
+      if (touch) {
+        points = points.map((p) => ({ x: p.x + off.x, y: p.y + off.y }));
+      }
+    }
+    list.push({ id: r.id, points });
   }
   if (drag?.model.via.length && !list.some((e) => e.id === drag.id)) {
     list.push({ id: drag.id, points: drag.model.via });

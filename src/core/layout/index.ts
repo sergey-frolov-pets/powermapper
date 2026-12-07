@@ -5,6 +5,8 @@
 export {
   computeLayout,
   withPinned,
+  withPinnedMany,
+  linkGeometryDelta,
   withUnpinned,
   textWidth,
   measureCard,

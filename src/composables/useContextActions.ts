@@ -39,6 +39,7 @@ import {
 import { COMMS_DRAG_ID, LEGEND_DRAG_ID } from "@/core/render/legend";
 import {
   withPinned,
+  withPinnedMany,
   withUnpinned,
   autoRelayout,
   pinnedCount,
@@ -252,6 +253,7 @@ export function useContextActions(deps: ContextActionsDeps) {
   function onMoveMany(moves: { id: string; x: number; y: number; prev?: { x: number; y: number } }[]): void {
     if (!deps.doc.value) return;
     let next = deps.doc.value;
+    const cards: { id: string; x: number; y: number; prev?: { x: number; y: number } }[] = [];
     for (const m of moves) {
       if (m.id === LEGEND_DRAG_ID) {
         next = { ...next, legend: { ...next.legend, x: Math.round(m.x), y: Math.round(m.y) } };
@@ -261,8 +263,10 @@ export function useContextActions(deps: ContextActionsDeps) {
         next = { ...next, commsAt: { x: Math.round(m.x), y: Math.round(m.y) } };
         continue;
       }
-      next = withPinned(next, m.id, m.x, m.y, m.prev);
+      cards.push(m);
     }
+    // Один проход: via/labelAt не сдвигаются дважды на оба конца связи.
+    if (cards.length) next = withPinnedMany(next, cards);
     deps.applyDoc(next, `перемещение команды (${moves.length})`);
   }
 
