@@ -827,204 +827,152 @@ function softOrthoCurve(input: GeometryInput, start: Pt, end: Pt): Geometry | nu
   };
 }
 
-/** Запасной Безье: лучше плавная дуга через карточку, чем ломаный змей. */
-function fallbackBezier(start: Pt, end: Pt, lane: number): Geometry {
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len;
-  const ny = dx / len;
-  const amp = (Math.max(28, Math.min(72, len * 0.28)) + Math.abs(lane) * 10) * (lane === 0 ? 1 : Math.sign(lane) || 1);
-  const c1 = { x: start.x + dx * 0.25 + nx * amp, y: start.y + dy * 0.25 + ny * amp };
-  const c2 = { x: start.x + dx * 0.75 + nx * amp, y: start.y + dy * 0.75 + ny * amp };
-  return { points: bezierSamples(start, c1, c2, end), from: start, to: end };
+/**
+ * Угол между уходом пути от якоря и кромкой карточки (0…180°).
+ * 90° — перпендикуляр; допустимо 45…135° (конус ±45° от нормали).
+ */
+export function approachAngleDeg(leaveDir: Pt, normal: Pt): number {
+  const len = Math.hypot(leaveDir.x, leaveDir.y) || 1;
+  const cos = (leaveDir.x * normal.x + leaveDir.y * normal.y) / len;
+  const clamped = Math.min(1, Math.max(-1, cos));
+  // Угол с нормалью → угол с кромкой (нормаль ⊥ кромке).
+  return 90 - (Math.acos(clamped) * 180) / Math.PI;
+}
+
+/** Касательная у якоря в конусе ±45° от нормали (угол с кромкой 45…135°). */
+export function approachWithinCone(leaveDir: Pt, normal: Pt, maxDeg = 45): boolean {
+  const len = Math.hypot(leaveDir.x, leaveDir.y) || 1;
+  const cos = (leaveDir.x * normal.x + leaveDir.y * normal.y) / len;
+  return cos >= Math.cos((maxDeg * Math.PI) / 180) - 1e-6;
+}
+
+/** Нормаль наружу по ближайшей кромке (если порт без normal). */
+export function normalAtBorder(box: Box, p: Pt): Pt {
+  const distTop = Math.abs(p.y - box.y);
+  const distBottom = Math.abs(p.y - (box.y + box.height));
+  const distLeft = Math.abs(p.x - box.x);
+  const distRight = Math.abs(p.x - (box.x + box.width));
+  const best = Math.min(distTop, distBottom, distLeft, distRight);
+  if (best === distTop) return { x: 0, y: -1 };
+  if (best === distBottom) return { x: 0, y: 1 };
+  if (best === distLeft) return { x: -1, y: 0 };
+  return { x: 1, y: 0 };
+}
+
+/**
+ * Безье с контрольными точками на нормалях якорей: уход/приход всегда
+ * в конусе ±45° от нормали (не «скользит» по кромке под тупым углом).
+ */
+function normalAlignedBezier(
+  start: Pt,
+  end: Pt,
+  fromN: Pt,
+  toN: Pt,
+  lane: number,
+  obstacles: readonly Rect[],
+): Geometry {
+  const len = Math.hypot(end.x - start.x, end.y - start.y) || 1;
+  const baseStub = Math.max(28, Math.min(96, len * 0.36));
+  const laneAmp = (lane === 0 ? 0 : Math.sign(lane) || 1) * (Math.abs(lane) * 12 + 10);
+  // Боковой сдвиг вдоль кромки — развести параллельные дуги, не ломая нормаль.
+  const fromEdge = { x: -fromN.y, y: fromN.x };
+  const toEdge = { x: -toN.y, y: toN.x };
+  let last: Pt[] | null = null;
+  for (const scale of [1, 1.35, 1.8, 2.4, 3.2]) {
+    const stub = baseStub * scale;
+    const c1 = {
+      x: start.x + fromN.x * stub + fromEdge.x * laneAmp,
+      y: start.y + fromN.y * stub + fromEdge.y * laneAmp,
+    };
+    const c2 = {
+      x: end.x + toN.x * stub + toEdge.x * laneAmp,
+      y: end.y + toN.y * stub + toEdge.y * laneAmp,
+    };
+    const samples = bezierSamples(start, c1, c2, end);
+    last = samples;
+    if (!curveHits(samples, obstacles)) {
+      return { points: samples, from: start, to: end };
+    }
+  }
+  const stub = baseStub * 2.2;
+  const samples =
+    last ??
+    bezierSamples(
+      start,
+      {
+        x: start.x + fromN.x * stub + fromEdge.x * laneAmp,
+        y: start.y + fromN.y * stub + fromEdge.y * laneAmp,
+      },
+      {
+        x: end.x + toN.x * stub + toEdge.x * laneAmp,
+        y: end.y + toN.y * stub + toEdge.y * laneAmp,
+      },
+      end,
+    );
+  return { points: samples, from: start, to: end };
 }
 
 function curveGeometry(input: GeometryInput): Geometry {
   const via = input.via;
   const toCenter = { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 };
-  const fromCenter = { x: input.from.x + input.from.width / 2, y: input.from.y + input.from.height / 2 };
-  let start = input.fromPort?.point ?? borderPoint(input.from, via.length ? via[0] : toCenter);
-  let end = input.toPort?.point ?? borderPoint(input.to, via.length ? via[via.length - 1] : fromCenter);
+  const fromCenter = {
+    x: input.from.x + input.from.width / 2,
+    y: input.from.y + input.from.height / 2,
+  };
+  const start = input.fromPort?.point ?? borderPoint(input.from, via.length ? via[0] : toCenter);
+  const end =
+    input.toPort?.point ?? borderPoint(input.to, via.length ? via[via.length - 1] : fromCenter);
+  const fromN = input.fromPort?.normal ?? normalAtBorder(input.from, start);
+  const toN = input.toPort?.normal ?? normalAtBorder(input.to, end);
+  const lane = input.lane ?? 0;
+
+  const foreign = input.obstacles.filter((r) => {
+    const sameFrom =
+      Math.abs(r.x - input.from.x) < 0.6 &&
+      Math.abs(r.y - input.from.y) < 0.6 &&
+      Math.abs(r.width - input.from.width) < 0.6;
+    const sameTo =
+      Math.abs(r.x - input.to.x) < 0.6 &&
+      Math.abs(r.y - input.to.y) < 0.6 &&
+      Math.abs(r.width - input.to.width) < 0.6;
+    return !sameFrom && !sameTo;
+  });
 
   if (via.length) {
-    const points = join([start], via, [end]);
+    // Пятачки по нормали — сплайн не подходит к якорю под тупым углом.
+    const stub = Math.max(20, Math.min(48, input.gap * 2 + 12));
+    const stubA = { x: start.x + fromN.x * stub, y: start.y + fromN.y * stub };
+    const stubB = { x: end.x + toN.x * stub, y: end.y + toN.y * stub };
+    const points = join([start, stubA], via, [stubB, end]);
     return { points: splineSamples(points), from: points[0], to: points[points.length - 1] };
   }
 
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const lane = input.lane ?? 0;
-  const ownObstacles = (list: readonly Rect[]): Rect[] =>
-    list.filter((r) => {
-      const sameFrom =
-        Math.abs(r.x - input.from.x) < 0.6 &&
-        Math.abs(r.y - input.from.y) < 0.6 &&
-        Math.abs(r.width - input.from.width) < 0.6;
-      const sameTo =
-        Math.abs(r.x - input.to.x) < 0.6 &&
-        Math.abs(r.y - input.to.y) < 0.6 &&
-        Math.abs(r.width - input.to.width) < 0.6;
-      return !sameFrom && !sameTo;
-    });
-  // Иерархический зазор (бюджет/релиз): дуга вбок, даже если even-slots развёл x.
-  // Obstacles раздуты gap'ом и покрывают порты — curveHits на короткой дуге бесполезен.
-  // Раньше softOrtho делал Z-полку — отсюда «ломаные» кривые на скринах.
-  const mostlyVertical = Math.abs(dy) >= Math.abs(dx) * 0.75;
-  if (mostlyVertical && len >= 24 && len <= 160) {
-    const bow = Math.max(22, Math.min(48, len * 0.4)) + Math.abs(lane) * 10;
-    const side = lane === 0 ? 1 : Math.sign(lane) || 1;
-    const c1 = { x: start.x + side * bow, y: start.y + dy * 0.28 };
-    const c2 = { x: end.x + side * bow, y: end.y - dy * 0.28 };
-    return { points: bezierSamples(start, c1, c2, end), from: start, to: end };
+  // Основной путь: контрольные точки строго на нормалях якорей.
+  const aligned = normalAlignedBezier(start, end, fromN, toN, lane, foreign);
+  const leave = {
+    x: aligned.points[1].x - aligned.points[0].x,
+    y: aligned.points[1].y - aligned.points[0].y,
+  };
+  const arriveLeave = {
+    x: aligned.points[aligned.points.length - 2].x - aligned.points[aligned.points.length - 1].x,
+    y: aligned.points[aligned.points.length - 2].y - aligned.points[aligned.points.length - 1].y,
+  };
+  if (
+    approachWithinCone(leave, fromN) &&
+    approachWithinCone(arriveLeave, toN) &&
+    !curveHits(aligned.points, foreign)
+  ) {
+    return aligned;
   }
-  // Длинная вертикаль: дуга с проверкой чужих карточек (свои obstacle-клоны отфильтруем).
-  if (mostlyVertical && len > 160) {
-    const baseBow = Math.max(28, Math.min(64, len * 0.28)) + Math.abs(lane) * 10;
-    const prefer = lane === 0 ? 1 : Math.sign(lane) || 1;
-    const sides = prefer >= 0 ? [1, -1] : [-1, 1];
-    const gapObstacles = ownObstacles(input.obstacles).filter((r) => {
-      // Отбрасываем раздутые клоны from/to (gap раздувает x/y).
-      const nearFrom =
-        r.x <= input.from.x + 2 &&
-        r.y <= input.from.y + 2 &&
-        r.x + r.width >= input.from.x + input.from.width - 2 &&
-        r.y + r.height >= input.from.y + input.from.height - 2;
-      const nearTo =
-        r.x <= input.to.x + 2 &&
-        r.y <= input.to.y + 2 &&
-        r.x + r.width >= input.to.x + input.to.width - 2 &&
-        r.y + r.height >= input.to.y + input.to.height - 2;
-      return !nearFrom && !nearTo;
-    });
-    let lastBow: Pt[] | null = null;
-    for (const side of sides) {
-      for (const scale of [1, 1.6, 2.4, 3.4]) {
-        const bow = baseBow * scale;
-        const c1 = { x: start.x + side * bow, y: start.y + dy * 0.28 };
-        const c2 = { x: end.x + side * bow, y: end.y - dy * 0.28 };
-        const samples = bezierSamples(start, c1, c2, end);
-        lastBow = samples;
-        if (!curveHits(samples, gapObstacles)) {
-          return { points: samples, from: start, to: end };
-        }
-      }
-    }
-    const soft = softOrthoCurve(input, start, end);
-    if (soft) return soft;
-    if (lastBow) return { points: lastBow, from: start, to: end };
+  // Уже выровнено по нормали — даже при пересечении чужих карточек лучше
+  // сохранить угол, чем скользящий fallback по хорде.
+  if (approachWithinCone(leave, fromN) && approachWithinCone(arriveLeave, toN)) {
+    return aligned;
   }
 
-  // Карточки на одной строке: дуга снизу, иначе получилась бы петля.
-  const sameRow = Math.abs(dy) < 40;
-  if (len < 90 && sameRow) {
-    const below =
-      Math.max(input.from.y + input.from.height, input.to.y + input.to.height) + 26 + Math.abs(lane) * 12;
-    // Даже короткая дуга — не с углов: берём назначенные порты или середину низа.
-    start = input.fromPort?.point ?? {
-      x: input.from.x + input.from.width / 2,
-      y: input.from.y + input.from.height,
-    };
-    end = input.toPort?.point ?? {
-      x: input.to.x + input.to.width / 2,
-      y: input.to.y + input.to.height,
-    };
-    const samples: Pt[] = [];
-    for (let i = 0; i <= 16; i += 1) {
-      const t = i / 16;
-      const u = 1 - t;
-      samples.push({
-        x: u * u * u * start.x + 3 * u * u * t * start.x + 3 * u * t * t * end.x + t * t * t * end.x,
-        y: u * u * u * start.y + 3 * u * u * t * below + 3 * u * t * t * below + t * t * t * end.y,
-      });
-    }
-    return { points: samples, from: start, to: end };
-  }
-
-  // Боковые порты влияния — плавная дуга наружу, не ортогональ через чужие полки.
-  const sidePorts =
-    input.fromPort &&
-    input.toPort &&
-    Math.abs(input.fromPort.normal.x) + Math.abs(input.toPort.normal.x) > 0.5;
-  if (sidePorts && input.fromPort && input.toPort) {
-    const bow = Math.max(48, Math.min(140, len * 0.35)) + Math.abs(lane) * 14;
-    const outward = Math.sign(input.fromPort.normal.x || input.toPort.normal.x || 1);
-    const c1 = {
-      x: start.x + input.fromPort.normal.x * bow,
-      y: start.y + (end.y - start.y) * 0.25 + outward * Math.min(24, Math.abs(lane) * 8),
-    };
-    const c2 = {
-      x: end.x + input.toPort.normal.x * bow,
-      y: end.y - (end.y - start.y) * 0.25 + outward * Math.min(24, Math.abs(lane) * 8),
-    };
-    const sideObstacles = input.obstacles.filter((r) => {
-      const same =
-        Math.abs(r.x - input.from.x) < 0.6 &&
-        Math.abs(r.y - input.from.y) < 0.6 &&
-        Math.abs(r.width - input.from.width) < 0.6;
-      const sameTo =
-        Math.abs(r.x - input.to.x) < 0.6 &&
-        Math.abs(r.y - input.to.y) < 0.6 &&
-        Math.abs(r.width - input.to.width) < 0.6;
-      return !same && !sameTo;
-    });
-    let lastSamples: Pt[] | null = null;
-    for (const scale of [1, 1.4, 1.9, 2.5, 3.2]) {
-      const amp = bow * scale;
-      const a1 = {
-        x: start.x + input.fromPort.normal.x * amp,
-        y: c1.y,
-      };
-      const a2 = {
-        x: end.x + input.toPort.normal.x * amp,
-        y: c2.y,
-      };
-      const samples = bezierSamples(start, a1, a2, end);
-      lastSamples = samples;
-      if (!curveHits(samples, sideObstacles)) {
-        return { points: samples, from: start, to: end };
-      }
-    }
-    // Чистого места нет — всё равно дуга, не softOrtho-змей.
-    if (lastSamples) return { points: lastSamples, from: start, to: end };
-  }
-
-  // Плавная дуга: пробуем обе стороны и несколько амплитуд, чтобы не лечь на карточку.
-  const nx = -dy / len;
-  const ny = dx / len;
-  const base = Math.max(18, Math.min(64, len * 0.22)) + Math.abs(lane) * 10;
-  const prefer = lane === 0 ? 1 : Math.sign(lane) || 1;
-  const all = input.viaObstacles ?? input.obstacles;
-  const pad = base * 3.6 + 24;
-  const lo = { x: Math.min(start.x, end.x) - pad, y: Math.min(start.y, end.y) - pad };
-  const hi = { x: Math.max(start.x, end.x) + pad, y: Math.max(start.y, end.y) + pad };
-  const sideObstacles = all.filter(
-    (r) =>
-      !insideRect(start, r) &&
-      !insideRect(end, r) &&
-      r.x < hi.x &&
-      r.x + r.width > lo.x &&
-      r.y < hi.y &&
-      r.y + r.height > lo.y,
-  );
-  const sides = prefer >= 0 ? [1, -1] : [-1, 1];
-  let lastBezier: Pt[] | null = null;
-  for (const side of sides) {
-    for (const scale of [1, 1.8, 2.6, 3.4]) {
-      const amp = base * scale * side;
-      const c1 = { x: start.x + dx * 0.25 + nx * amp, y: start.y + dy * 0.25 + ny * amp };
-      const c2 = { x: start.x + dx * 0.75 + nx * amp, y: start.y + dy * 0.75 + ny * amp };
-      const samples = bezierSamples(start, c1, c2, end);
-      lastBezier = samples;
-      if (!curveHits(samples, sideObstacles)) return { points: samples, from: start, to: end };
-    }
-  }
-  // Только простой L/Z; иначе — Безье. Ломаный обход для curve запрещён.
   const soft = softOrthoCurve(input, start, end);
   if (soft) return soft;
-  if (lastBezier) return { points: lastBezier, from: start, to: end };
-  return fallbackBezier(start, end, lane);
+  return aligned;
 }
 
 /** Скругление углов ломаной: кривая без «сплайновых» выбросов за карточку. */
