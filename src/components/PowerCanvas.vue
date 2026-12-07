@@ -155,6 +155,7 @@ function onZoomKeydown(event: KeyboardEvent): void {
       :class="{ grab: spaceDown }"
       aria-hidden="true"
       @wheel="onWheel"
+      @dragstart.prevent
       @pointerdown.capture="onCanvasTouchDown"
       @contextmenu.prevent="onContextMenu"
       @pointerdown="onBackgroundDown"
