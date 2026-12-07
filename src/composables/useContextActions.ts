@@ -195,7 +195,7 @@ export function useContextActions(deps: ContextActionsDeps) {
       );
     }
     actions.push(
-      { id: "copy", title: "Скопировать", icon: "copy" },
+      { id: "copy", title: "Копировать в буфер", icon: "copy" },
       { id: "group", title: "Создать группу из выделенных", icon: "group" },
       { id: "delete", title: "Удалить", icon: "trash", danger: true },
     );
@@ -737,7 +737,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     const target = ctxMenu.value?.target;
     if (target?.kind === "card") {
       return [
-        { id: "duplicate", label: "Дублировать" },
+        { id: "copy", label: "Копировать в буфер" },
         { id: "delete", label: "Удалить карточку" },
         { id: "new", label: "Новая карточка здесь", before: true },
       ];
@@ -767,7 +767,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     const target = ctxMenu.value?.target;
     ctxMenu.value = null;
     if (id === "paste") pasteHere(at);
-    else if (id === "duplicate") duplicateSelection();
+    else if (id === "copy") copySelected();
     else if (id === "delete") askDelete();
     else if (id === "delete-edge") {
       pendingDelete.value = { cards: [], edges: [...deps.selection.value.edges] };

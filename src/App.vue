@@ -241,7 +241,7 @@ shortcuts.register({ id: "delete", label: "Удалить выбранное", c
 shortcuts.register({ id: "delete-backspace", label: "Удалить выбранное", combo: "Backspace", run: () => askDelete() });
 shortcuts.register({ id: "relayout", label: "Авто-раскладка", combo: "L", run: () => void relayoutAll(true) });
 shortcuts.register({ id: "duplicate", label: "Дублировать карточку", combo: "Ctrl+D", run: () => duplicateSelection() });
-shortcuts.register({ id: "copy", label: "Скопировать карточки", combo: "Ctrl+C", run: () => copySelected() });
+shortcuts.register({ id: "copy", label: "Копировать в буфер", combo: "Ctrl+C", run: () => copySelected() });
 shortcuts.register({ id: "paste", label: "Вставить карточки", combo: "Ctrl+V", run: () => pasteHere() });
 registerNudgeShortcuts(shortcuts, {
   selection,
@@ -371,7 +371,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @waypoint-remove-in-panel="(i) => inspectorRelation && onWaypointDelete(inspectorRelation.id, i)"
       @waypoint-pick-in-panel="(i) => inspectorRelation && onWaypointPick(inspectorRelation.id, i)"
       @select-relation="(id) => setSelection({ cards: [], edges: [id], teams: [] })"
-      @delete-relations="deleteRelationsOnly" @ask-delete="askDelete" @duplicate="duplicateSelection"
+      @delete-relations="deleteRelationsOnly" @ask-delete="askDelete" @copy="copySelected"
       @unpin="unpin" @add-relation="addLink" @photo-upload="uploadPhoto" @photo-reset="resetPhoto"
       @close-inspector="closeInspector"
       @present-stop="present.stop()" @present-regenerate="present.regenerate()"
