@@ -624,6 +624,9 @@ export function separateLinkLanes(
   pinEndsToCards(routes, cards);
   nudgeOffCorners(routes, cards);
   for (const route of routes) {
+    // Плотные сэмплы Безье почти вертикальны → isOrthogonal=true, compress
+    // схлопывает дугу. Soft-ortho L/Z (мало точек) сжимаем как раньше.
+    if (route.shape === "curve" && route.points.length > 6) continue;
     if (!isOrthogonal(route.points)) continue;
     const next = compressLane(route.points);
     route.points.length = 0;
@@ -718,7 +721,10 @@ export function refreshRouteDrawing(
   route.to = { ...points[points.length - 1] };
   const anchor = points[Math.floor((points.length - 1) / 2)] ?? points[0];
   route.mid = { x: Math.round(anchor.x * 10) / 10, y: Math.round((anchor.y - 12) * 10) / 10 };
-  if (route.shape === "elbow" || (route.shape === "curve" && isOrthogonal(points))) {
+  // Soft-ortho L/Z (мало точек) — скруглённая ломаная; плотный Безье — сплайн.
+  const softOrthoCurve =
+    route.shape === "curve" && isOrthogonal(points) && points.length <= 6;
+  if (route.shape === "elbow" || softOrthoCurve) {
     route.d = rounded(points, 14);
   } else if (route.shape === "straight") {
     route.d = geometryPath({ points, from: route.from, to: route.to }, "straight");
