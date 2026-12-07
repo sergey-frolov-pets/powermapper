@@ -25,18 +25,16 @@ describe("previewBridge", () => {
     expect(r.points[1]).toEqual({ x: 190, y: 56 });
   });
 
-  it("для соседей в ряду — боковые якоря вне углов", () => {
+  it("для соседей в ряду — боковые якоря (право→лево)", () => {
     const fromBox = { x: 0, y: 0, width: 180, height: 56 };
     const toBox = { x: 400, y: 10, width: 180, height: 56 };
-    // previewBridge считает поток подчинения; при сильном dx всё равно
-    // низ→верх, но якоря не на углах.
     const r = previewBridge(edge(), fromBox, toBox);
-    // portAt: мягкий inset 4 (crawl у угла), не even-slot 12.
-    const inset = Math.min(4, cornerInset(180));
-    expect(r.points[0].x).toBeGreaterThanOrEqual(fromBox.x + inset - 0.1);
-    expect(r.points[0].x).toBeLessThanOrEqual(fromBox.x + fromBox.width - inset + 0.1);
-    expect(r.points[r.points.length - 1].x).toBeGreaterThanOrEqual(toBox.x + inset - 0.1);
-    expect(r.points[r.points.length - 1].x).toBeLessThanOrEqual(toBox.x + toBox.width - inset + 0.1);
+    // same-row: правая грань → левая, без полки вниз.
+    expect(r.points[0].x).toBeCloseTo(fromBox.x + fromBox.width, 0);
+    expect(r.points[r.points.length - 1].x).toBeCloseTo(toBox.x, 0);
+    const inset = Math.min(4, cornerInset(56));
+    expect(r.points[0].y).toBeGreaterThanOrEqual(fromBox.y + inset - 0.1);
+    expect(r.points[0].y).toBeLessThanOrEqual(fromBox.y + fromBox.height - inset + 0.1);
   });
 
   it("не теряет id и стиль", () => {

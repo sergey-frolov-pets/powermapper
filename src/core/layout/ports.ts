@@ -171,14 +171,14 @@ export function preferredSidePair(
   const absDy = Math.abs(dy);
   const rankGap = absDy >= Math.max(from.height, to.height) * 0.55;
 
-  if (kind === "reports") {
-    return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
-  }
-  if (rankGap) {
-    return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
-  }
-  if (absDy < Math.max(36, Math.min(from.height, to.height) * 0.35)) {
+  // Соседи в одном ряду (в т.ч. после ручного драга) — боковые порты.
+  // Иначе reports всегда низ→верх и рисует «полку» вокруг при почти равном y.
+  const sameRow = absDy < Math.max(36, Math.min(from.height, to.height) * 0.35);
+  if (sameRow) {
     return dx >= 0 ? ["right", "left"] : ["left", "right"];
+  }
+  if (kind === "reports" || rankGap) {
+    return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
   }
   return absDx >= absDy
     ? dx >= 0

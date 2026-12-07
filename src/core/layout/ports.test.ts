@@ -36,6 +36,8 @@ describe("preferredSidePair", () => {
     const from = { x: 0, y: 0, width: 160, height: 56 };
     const to = { x: 300, y: 4, width: 160, height: 56 };
     expect(preferredSidePair(from, to, "influence")).toEqual(["right", "left"]);
+    // reports тоже: иначе полка вокруг при ручном выравнивании в ряд
+    expect(preferredSidePair(from, to, "reports")).toEqual(["right", "left"]);
   });
 
   it("влияние по рангу — верх/низ, не боковая петля", () => {
