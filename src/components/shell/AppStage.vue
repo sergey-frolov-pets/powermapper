@@ -36,6 +36,8 @@ const props = defineProps<{
   pendingDelete: { cards: string[]; edges: string[] } | null;
   presentOpen?: boolean;
   presentSession: PresentationSession;
+  /** Библиотека без сохранённых карт — вместо «Из библиотеки» показать пример. */
+  libraryEmpty?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -66,6 +68,7 @@ const emit = defineEmits<{
   cancelDelete: [];
   startNew: [];
   openLibrary: [];
+  startSample: [];
   openImport: [];
   patch: [id: string, patch: Partial<Person>];
   patchMany: [ids: string[], patch: Partial<Person>];
@@ -232,10 +235,33 @@ defineExpose({
       <div v-if="!doc" class="empty">
         <div class="empty-card">
           <p class="empty-title">Карта не загружена</p>
-          <p class="empty-note">Создайте новую карту, откройте из библиотеки или импортируйте схему.</p>
+          <p class="empty-note">
+            {{
+              libraryEmpty
+                ? "Создайте новую карту, откройте пример или импортируйте схему."
+                : "Создайте новую карту, откройте из библиотеки или импортируйте схему."
+            }}
+          </p>
           <div class="empty-actions">
             <button type="button" class="btn btn-primary" data-testid="new-map" @click="emit('startNew')">Новая карта</button>
-            <button type="button" class="btn" data-testid="open-library" @click="emit('openLibrary')">Из библиотеки</button>
+            <button
+              v-if="libraryEmpty"
+              type="button"
+              class="btn"
+              data-testid="open-sample"
+              @click="emit('startSample')"
+            >
+              Открыть пример
+            </button>
+            <button
+              v-else
+              type="button"
+              class="btn"
+              data-testid="open-library"
+              @click="emit('openLibrary')"
+            >
+              Из библиотеки
+            </button>
             <button type="button" class="btn" data-testid="open-import" @click="emit('openImport')">Импорт</button>
           </div>
         </div>
