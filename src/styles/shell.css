@@ -128,20 +128,20 @@ body.pm-library-modal .library-tree {
 .library .doc-acts,
 .library .folder-acts {
   display: none;
-  gap: 2px;
+  gap: 1px;
   flex: none;
   align-items: center;
 }
+/* Чекбокс-мультивыбор: кнопки только по hover (не focus-within — иначе чекбокс держит ряд открытым) */
 .library .lib-doc:hover .doc-acts,
-.library .lib-doc:focus-within .doc-acts,
-.library .lib-doc.selected .doc-acts,
+.library .lib-doc.selected:not(.checked) .doc-acts,
 .library .folder-row:hover .folder-acts,
 .library .folder-row:focus-within .folder-acts {
   display: inline-flex;
 }
 .library .act {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border: none;
   border-radius: 5px;
   background: transparent;
@@ -153,11 +153,15 @@ body.pm-library-modal .library-tree {
   display: inline-grid;
   place-items: center;
 }
-/* Выбранная карта — крупнее хит-зоны и глифы */
-.library .lib-doc.selected .act,
-.library .lib-doc.checked .act {
+/* Тап по карте (не чекбокс): крупнее глифы — было 11px в 20px */
+.library .lib-doc.selected:not(.checked) .act {
   width: 28px;
   height: 28px;
+  font-size: 18px;
+}
+.library .lib-doc:hover .act {
+  width: 26px;
+  height: 26px;
   font-size: 16px;
 }
 .library .act:hover {
