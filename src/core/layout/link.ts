@@ -368,6 +368,39 @@ function elbowGeometry(input: GeometryInput): Geometry {
   return finishElbow(ensured, fromPort.point, toPort.point);
 }
 
+/**
+ * Дешёвый скелет ломаной без A*: L/Z через пятачки от портов.
+ * Нужен, когда связь всё равно уйдёт в пакетный эшелонный проход —
+ * он пересчитает точки с учётом занятых секций, а промежуточная геометрия
+ * (якоря, подпись, стрелки) уже готова без двойного A*.
+ */
+export function elbowSkeleton(input: GeometryInput): Geometry {
+  const ports = facingPorts(input.from, input.to, input.fromPort, input.toPort);
+  const fallbackFrom = () =>
+    portOn(input.from, "bottom", { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 });
+  const fallbackTo = () =>
+    portOn(input.to, "top", { x: input.from.x + input.from.width / 2, y: input.from.y + input.from.height / 2 });
+  const fromPort = ports.fromPort ?? input.fromPort ?? fallbackFrom();
+  const toPort = ports.toPort ?? input.toPort ?? fallbackTo();
+  const len = Math.max(MIN_EDGE_STUB, input.gap);
+  const stub = (port: Port): Pt => ({
+    x: port.point.x + port.normal.x * len,
+    y: port.point.y + port.normal.y * len,
+  });
+  const a = stub(fromPort);
+  const b = stub(toPort);
+  const via = input.via;
+  const mid: Pt[] = via.length
+    ? [...via]
+    : Math.abs(a.y - b.y) < EPS
+      ? []
+      : Math.abs(a.x - b.x) < EPS
+        ? []
+        : [{ x: b.x, y: a.y }];
+  const points = join([fromPort.point, a, ...mid, b, toPort.point]);
+  return finishElbow(points, fromPort.point, toPort.point);
+}
+
 function straightGeometry(input: GeometryInput): Geometry {
   const via = input.via;
   const toCenter = { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 };

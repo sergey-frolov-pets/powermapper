@@ -10,6 +10,7 @@ import { relationArrows } from "@/core/model/arrows";
 import type { Theme } from "@/core/theme";
 import {
   geometryPath,
+  elbowSkeleton,
   linkGeometry,
   linkShape,
   roundedPath,
@@ -24,6 +25,8 @@ import { shiftAlong } from "./anchor-sticky";
 import { textWidth } from "./text";
 import { measureCard, type CardMeasure, type CardView } from "./card";
 import {
+  fixCardCrossings,
+  fixLinkOverlaps,
   routeEchelonBatch,
   type EchelonBatchEdge,
 } from "./echelons";
@@ -220,12 +223,14 @@ export function buildLinkPath(
   viaObstacles?: readonly ObstacleRect[],
   lane = 0,
   ports?: { from: Port; to: Port },
+  /** Только скелет: точки пересчитает пакетный эшелонный проход. */
+  cheap = false,
 ): LinkPath | null {
   const from = cards.get(relation.from);
   const to = cards.get(relation.to);
   if (!from || !to || relation.from === relation.to) return null;
   const shape = linkShape(relation);
-  const geometry = linkGeometry({
+  const input = {
     from,
     to,
     shape,
@@ -245,7 +250,8 @@ export function buildLinkPath(
     })),
     fromId: relation.from,
     toId: relation.to,
-  });
+  };
+  const geometry = cheap && shape !== "straight" ? elbowSkeleton(input) : linkGeometry(input);
   const points = geometry.points;
   const color =
     relation.kind === "reports"
@@ -431,9 +437,9 @@ function applyEchelonElbows(
   const elbows = links.filter((link) => link.shape === "elbow" || link.shape === "curve");
   if (!elbows.length) return done;
 
-  // На больших картах пакетный проход дорогой: оставляем одиночный routeEchelon
-  // из buildLinkPath, а разнос полок — separateLinkLanes (пустой done).
-  if (cards.length > 80 || elbows.length > 120) return done;
+  // Пакетный проход обязателен на любом размере: без него OccupiedSegments не
+  // ведёт учёт занятых секций и связи ложатся друг на друга (замер: 206 наложений
+  // на 60 карточках при отключении). Стоимость контролируется локальным окном A*.
 
   // Сначала подчинение (шина оргсхемы), потом влияния — так эшелоны не забивают reports.
   const ordered = [...elbows].sort((a, b) => {
@@ -471,7 +477,12 @@ function applyEchelonElbows(
     let points = routed.get(link.id);
     if (!points || points.length < 2) continue;
     if (link.relation.via?.length) {
-      points = ensureViaPoints(points, link.relation.via);
+      // routeEchelon уже провёл связь через via (keepRequired). Повторная
+      // вставка ломала обход и давала наложения — вставляем только если точки нет.
+      const missing = link.relation.via.some(
+        (v) => !points!.some((p) => Math.abs(p.x - v.x) < 1 && Math.abs(p.y - v.y) < 1),
+      );
+      if (missing) points = ensureViaPoints(points, link.relation.via);
     }
     link.points = points.map((p) => ({ x: round(p.x), y: round(p.y) }));
     link.from = { ...link.points[0] };
@@ -653,6 +664,8 @@ export function reportEdges(doc: PowerMapDoc, layout: LayoutResult): RenderedEdg
       layout.viaObstacles,
       0,
       ends ? { from: ends.from, to: ends.to } : undefined,
+      // Здесь батчевый проход не работает — нужна полная геометрия.
+      false,
     );
     if (!link) continue;
     out.push({
@@ -842,6 +855,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
       viaObstacles,
       0,
       ends ? { from: ends.from, to: ends.to } : undefined,
+      Boolean(ends) && r.line !== "straight",
     );
     if (link) links.push(link);
   }
@@ -849,6 +863,42 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   const echelonIds = applyEchelonElbows(links, placedCards, frames, ports);
   beautifyLinks(links, placedCards, frames, echelonIds);
   nudgeInfluenceOffReportBuses(links);
+  // Последнее слово за геометрией: lanes/nudge могли снова свести полки.
+  // Доводим остаточные наложения до нуля сдвигом на свободный эшелон.
+  const routedLinks = links.filter((l) => l.shape !== "straight");
+  // Страховка: путь не должен проходить сквозь карточку (пятачки у концов не трогаем).
+  const cardFix = new Map(routedLinks.map((l) => [l.id, l.points]));
+  fixCardCrossings(
+    cardFix,
+    routedLinks.map((l) => l.id),
+    placedCards,
+  );
+  for (const link of routedLinks) {
+    const next = cardFix.get(link.id);
+    if (!next || next === link.points) continue;
+    link.points = next;
+    link.d = roundedPath(link.points, LINK_CORNER);
+  }
+  const fixedPaths = fixLinkOverlaps(routedLinks, placedCards);
+  if (fixedPaths.size) {
+    for (const link of routedLinks) {
+      const next = fixedPaths.get(link.id);
+      if (!next) continue;
+      link.points = next;
+      link.d = roundedPath(link.points, LINK_CORNER);
+      link.from = { ...link.points[0] };
+      link.to = { ...link.points[link.points.length - 1] };
+    }
+    const foreign = routedLinks.map((l) => l.points);
+    for (const link of routedLinks) {
+      if (!fixedPaths.has(link.id)) continue;
+      if (link.relation.labelAt) {
+        link.mid = { x: round(link.relation.labelAt.x), y: round(link.relation.labelAt.y) };
+      } else if (link.relation.label) {
+        link.mid = labelAnchor(link.points, link.from, link.to, { cards: placedCards, foreign });
+      }
+    }
+  }
   // Таблица коммуникаций и старые потребители смотрят на связи влияния.
   const influences = links.filter((l) => l.relation.kind === "influence");
 
