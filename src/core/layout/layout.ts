@@ -717,30 +717,94 @@ export function frameLabelBaseline(frameY: number): number {
   return frameY + FRAME_LABEL_BASELINE;
 }
 
-/** Рамки команд: bounding box участников с отступом и заголовком. Без переукладки дерева. */
+/** Команда и все вложенные в неё (порядок: корень, затем потомки). */
+export function teamSubtreeIds(
+  teams: ReadonlyArray<{ id: string; parent?: string }>,
+  rootId: string,
+): string[] {
+  const out = [rootId];
+  for (let i = 0; i < out.length; i += 1) {
+    for (const t of teams) {
+      if (t.parent === out[i] && !out.includes(t.id)) out.push(t.id);
+    }
+  }
+  return out;
+}
+
+/**
+ * Рамки команд: bbox прямых участников и рамок вложенных групп + отступ/заголовок.
+ * Родитель охватывает детей — при смене parent/team старая и новая группа пересчитываются.
+ */
 export function computeTeamFrames(doc: PowerMapDoc, cards: PlacedCard[], theme?: Theme): TeamFrame[] {
   if (doc.teams.length === 0) return [];
-  const frames: TeamFrame[] = [];
-  for (const team of doc.teams) {
-    const members = cards.filter((c) => c.person.team === team.id);
-    if (members.length === 0) continue;
-    const x = Math.min(...members.map((c) => c.x)) - FRAME_PAD;
-    const y = Math.min(...members.map((c) => c.y)) - FRAME_PAD - FRAME_HEADER;
-    const right = Math.max(...members.map((c) => c.x + c.width)) + FRAME_PAD;
-    const bottom = Math.max(...members.map((c) => c.y + c.height)) + FRAME_PAD;
-    frames.push({
+
+  const childrenOf = new Map<string, string[]>();
+  for (const t of doc.teams) {
+    if (!t.parent) continue;
+    childrenOf.set(t.parent, [...(childrenOf.get(t.parent) ?? []), t.id]);
+  }
+
+  const byId = new Map<string, TeamFrame>();
+  const visiting = new Set<string>();
+
+  const build = (teamId: string): TeamFrame | null => {
+    const cached = byId.get(teamId);
+    if (cached) return cached;
+    if (visiting.has(teamId)) return null;
+    visiting.add(teamId);
+
+    const team = doc.teams.find((t) => t.id === teamId);
+    if (!team) {
+      visiting.delete(teamId);
+      return null;
+    }
+
+    const members = cards.filter((c) => c.person.team === teamId);
+    const childFrames = (childrenOf.get(teamId) ?? [])
+      .map((id) => build(id))
+      .filter((f): f is TeamFrame => f !== null);
+
+    if (members.length === 0 && childFrames.length === 0) {
+      visiting.delete(teamId);
+      return null;
+    }
+
+    let left = Number.POSITIVE_INFINITY;
+    let top = Number.POSITIVE_INFINITY;
+    let right = Number.NEGATIVE_INFINITY;
+    let bottom = Number.NEGATIVE_INFINITY;
+    for (const c of members) {
+      left = Math.min(left, c.x);
+      top = Math.min(top, c.y);
+      right = Math.max(right, c.x + c.width);
+      bottom = Math.max(bottom, c.y + c.height);
+    }
+    // Вложенные рамки уже с отступом — родитель оборачивает их ещё одним слоем.
+    for (const f of childFrames) {
+      left = Math.min(left, f.x);
+      top = Math.min(top, f.y);
+      right = Math.max(right, f.x + f.width);
+      bottom = Math.max(bottom, f.y + f.height);
+    }
+
+    const frame: TeamFrame = {
       id: team.id,
       label: team.label ?? team.id,
-      x,
-      y,
-      width: right - x,
-      height: bottom - y,
+      x: left - FRAME_PAD,
+      y: top - FRAME_PAD - FRAME_HEADER,
+      width: right - left + 2 * FRAME_PAD,
+      height: bottom - top + 2 * FRAME_PAD + FRAME_HEADER,
       fill: (theme?.name !== "mono" && team.fill) || theme?.frameFill || "#f6f8fa",
       stroke: (theme?.name !== "mono" && team.stroke) || theme?.frameStroke || "#d0d7de",
-    });
-  }
+    };
+    byId.set(teamId, frame);
+    visiting.delete(teamId);
+    return frame;
+  };
+
+  for (const team of doc.teams) build(team.id);
   // Вложенные команды рисуем поверх внешних: сортировка по площади, большие первыми.
-  return frames.sort((a, b) => b.width * b.height - a.width * a.height);
+  return [...byId.values()].sort((a, b) => b.width * b.height - a.width * a.height);
 }
 
 const FRAME_GAP = 16;
@@ -800,23 +864,6 @@ export function separateTeamBlocks(
   const frames = computeTeamFrames(doc, cards, theme);
   if (frames.length < 2) return { cards, frames };
 
-  const childrenOf = new Map<string, string[]>();
-  for (const t of doc.teams) {
-    const parent = t.parent ?? null;
-    if (!parent) continue;
-    childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), t.id]);
-  }
-  /** Команда и все вложенные в неё: двигаются одним блоком, иначе вложенность рвётся. */
-  const groupOf = (id: string): string[] => {
-    const out = [id];
-    for (let i = 0; i < out.length; i += 1) {
-      const cur = out[i];
-      if (!cur) continue;
-      out.push(...(childrenOf.get(cur) ?? []));
-    }
-    return out;
-  };
-
   const byId = new Map(cards.map((c) => [c.id, { ...c }]));
   const moved = new Set<string>();
   const placed: Rect[] = [];
@@ -824,7 +871,8 @@ export function separateTeamBlocks(
   // frames уже отсортированы по площади: большие первыми.
   for (const frame of frames) {
     if (moved.has(frame.id)) continue; // уехала вместе с родительской командой
-    const group = new Set(groupOf(frame.id));
+    // Команда и вложенные: двигаются одним блоком, иначе вложенность рвётся.
+    const group = new Set(teamSubtreeIds(doc.teams, frame.id));
     const box: Rect = { x: frame.x, y: frame.y, width: frame.width, height: frame.height };
 
     // Сдвиг от одной рамки может увести блок в другую — повторяем до устойчивого положения.

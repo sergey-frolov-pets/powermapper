@@ -14,6 +14,7 @@ export {
   computeLink,
   computeInfluence,
   computeTeamFrames,
+  teamSubtreeIds,
   separateTeamBlocks,
   reportEdges,
   frameLabelBaseline,
