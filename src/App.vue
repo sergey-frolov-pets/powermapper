@@ -26,7 +26,7 @@ import { registerNudgeShortcuts } from "@/composables/useCanvasNudge";
 import { docHasPresentationTracks } from "@/core/library/presentation-flag";
 import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
-import type { PowerMapDoc } from "@/core/model/doc";
+import { newDoc, type PowerMapDoc } from "@/core/model/doc";
 import { SAMPLE_TEAMS } from "@/samples";
 
 const appVersion = __APP_VERSION__;
@@ -187,7 +187,18 @@ function loadSource(text: string): void {
   clearSelection();
   importOpen.value = false;
 }
-function startSample(): void { loadSource(SAMPLE_TEAMS); }
+function startNew(): void {
+  replaceDoc(newDoc());
+  clearSelection();
+  issues.value = [];
+  drawerOpen.value = false;
+}
+function openLibrary(): void {
+  drawerOpen.value = true;
+  void nextTick(() => {
+    document.querySelector<HTMLElement>(".panel.library")?.scrollIntoView({ block: "nearest" });
+  });
+}
 function undo(): void { if (!stageRef.value?.isDragging()) session.undo(); }
 function redo(): void { if (!stageRef.value?.isDragging()) session.redo(); }
 async function openSavedDoc(id: string): Promise<void> {
@@ -330,7 +341,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :shortcuts="shortcuts.list()"
       :app-version="appVersion" :app-version-title="appVersionTitle"
       :show-install="showInstall" :ios-tip-open="iosTipOpen"
-      @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-sample="startSample"
+      @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-new="startNew"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
       @download-svg="downloadSvg" @download-png="downloadPng"
       @present="present.start(); drawerOpen = false" @present-stop="present.stop()"
@@ -365,7 +376,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @label-move="finishLabelMove"
       @waypoint="onWaypointPick" @waypoint-remove="onWaypointDelete"
       @do-delete="doDelete" @cancel-delete="pendingDelete = null"
-      @start-sample="startSample" @open-import="importOpen = true" @patch="patchPerson" @patch-many="patchMany"
+      @start-new="startNew" @open-library="openLibrary" @open-import="importOpen = true" @patch="patchPerson" @patch-many="patchMany"
       @relation-patch="patchRelation"
       @waypoint-remove-in-panel="(i) => inspectorRelation && onWaypointDelete(inspectorRelation.id, i)"
       @waypoint-pick-in-panel="(i) => inspectorRelation && onWaypointPick(inspectorRelation.id, i)"

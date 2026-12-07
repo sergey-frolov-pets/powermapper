@@ -42,7 +42,7 @@ defineProps<{
 const emit = defineEmits<{
   sidebarAct: [e: MouseEvent];
   closeDrawer: [];
-  startSample: [];
+  startNew: [];
   toggleImport: [];
   openExcel: [];
   openPhotos: [];
@@ -129,8 +129,8 @@ function formatSnap(ts: number): string {
     <!-- Primary: карта и обмен файлами -->
     <section class="panel">
       <h2 class="panel-title">Карта</h2>
-      <button type="button" class="btn btn-primary" data-testid="open-sample" @click="emit('startSample')">
-        Открыть пример
+      <button type="button" class="btn btn-primary" data-testid="new-map" @click="emit('startNew')">
+        Новая карта
       </button>
       <div class="menu-row" role="group" aria-label="Обмен файлами">
         <SidebarMenu label="Импорт" title="Импорт" test-id="menu-import">
