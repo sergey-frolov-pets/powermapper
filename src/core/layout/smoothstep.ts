@@ -119,8 +119,8 @@ export function smoothStepPoints(input: SmoothStepInput): Pt[] {
           : verticalSplit;
   } else {
     // Same-side или mixed.
-    let sourceTarget: Pt[] = [{ x: sourceGapped.x, y: targetGapped.y }];
-    let targetSource: Pt[] = [{ x: targetGapped.x, y: sourceGapped.y }];
+    const sourceTarget: Pt[] = [{ x: sourceGapped.x, y: targetGapped.y }];
+    const targetSource: Pt[] = [{ x: targetGapped.x, y: sourceGapped.y }];
     if (axis === "x") {
       mid = sourceDir.x === curr ? targetSource : sourceTarget;
     } else {
