@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout } from "@/core/layout/layout";
 import type { PowerMapDoc, Person, Relation } from "@/core/model/doc";
-import { checkLinks, significant, summarize } from "./overlap";
+import { checkLinks, findCardCrossings, significant, summarize } from "./overlap";
 
 function loadDoc(name: string): PowerMapDoc {
   const src = readFileSync(`tests/fixtures/${name}`, "utf8");
@@ -115,6 +115,23 @@ describe("наложения связей", () => {
     expect(report.pairs, summarize(report) + " " + report.pairs.map((p) => p.a + "/" + p.b + "@" + p.axis.toFixed(0) + "+" + p.from.toFixed(0) + " len" + p.length.toFixed(0)).join("; ")).toHaveLength(0);
     expect(report.self, summarize(report)).toHaveLength(0);
   }, 60000);
+
+  it("plain-сетки: ни одна связь не проходит сквозь карточку", () => {
+    for (const [label, layout] of [
+      ["60", computeLayout(synthDoc(60, 2))],
+      ["120", computeLayout(synthDoc(120, 3))],
+    ] as const) {
+      const cross = findCardCrossings(layout.links, layout.cards);
+      expect(cross, label + ": " + cross.slice(0, 5).map((c) => c.link + "/" + c.card).join("; ")).toHaveLength(0);
+    }
+  }, 120000);
+
+  it("mixed-сетка: пересечений с карточками не больше бюджета", () => {
+    const layout = computeLayout(synthMixedDoc(120, 3, 2));
+    const cross = findCardCrossings(layout.links, layout.cards);
+    // Бюджет-страховка от регресса; цель — 0 (см. BL-210).
+    expect(cross.length, cross.slice(0, 6).map((c) => c.link + "/" + c.card).join("; ")).toBeLessThanOrEqual(20);
+  }, 120000);
 
   it("повторный расчёт даёт те же точки (детерминизм)", () => {
     const doc = synthDoc(60, 3);

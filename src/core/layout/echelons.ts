@@ -1126,7 +1126,49 @@ export function routeEchelonBatch(
     out.set(edge.id, points);
   }
   fixResidualOverlaps(out, edges.map((e) => e.id), cards);
+  fixCardCrossings(out, edges.map((e) => e.id), cards);
   return out;
+}
+
+/**
+ * Страховка: сегмент пути не должен проходить сквозь чужую карточку.
+ * Пятачки у концов (первые/последние два сегмента) не трогаем — они у своих карточек.
+ * Сдвиг — на свободную ось эшелона (`shiftSegment`), до двух проходов.
+ */
+export function fixCardCrossings(
+  paths: Map<string, Pt[]>,
+  order: readonly string[],
+  cards: readonly EchCard[],
+): number {
+  let fixed = 0;
+  for (let pass = 0; pass < 2; pass += 1) {
+    let touched = false;
+    for (const id of order) {
+      const points = paths.get(id);
+      if (!points || points.length < 5) continue;
+      let hit = -1;
+      for (let i = 1; i < points.length - 2; i += 1) {
+        if (blocked(points[i], points[i + 1], cards)) {
+          hit = i;
+          break;
+        }
+      }
+      if (hit < 0) continue;
+      const others: Pt[][] = [];
+      for (const other of order) {
+        if (other === id) continue;
+        const pts = paths.get(other);
+        if (pts) others.push(pts);
+      }
+      const next = shiftSegment(points, hit, cards, others);
+      if (!next) continue;
+      paths.set(id, next);
+      fixed += 1;
+      touched = true;
+    }
+    if (!touched) break;
+  }
+  return fixed;
 }
 
 /** Длина краевой секции (для тестов). */

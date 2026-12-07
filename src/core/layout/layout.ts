@@ -25,6 +25,7 @@ import { shiftAlong } from "./anchor-sticky";
 import { textWidth } from "./text";
 import { measureCard, type CardMeasure, type CardView } from "./card";
 import {
+  fixCardCrossings,
   fixLinkOverlaps,
   routeEchelonBatch,
   type EchelonBatchEdge,
@@ -865,6 +866,19 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   // Последнее слово за геометрией: lanes/nudge могли снова свести полки.
   // Доводим остаточные наложения до нуля сдвигом на свободный эшелон.
   const routedLinks = links.filter((l) => l.shape !== "straight");
+  // Страховка: путь не должен проходить сквозь карточку (пятачки у концов не трогаем).
+  const cardFix = new Map(routedLinks.map((l) => [l.id, l.points]));
+  fixCardCrossings(
+    cardFix,
+    routedLinks.map((l) => l.id),
+    placedCards,
+  );
+  for (const link of routedLinks) {
+    const next = cardFix.get(link.id);
+    if (!next || next === link.points) continue;
+    link.points = next;
+    link.d = roundedPath(link.points, LINK_CORNER);
+  }
   const fixedPaths = fixLinkOverlaps(routedLinks, placedCards);
   if (fixedPaths.size) {
     for (const link of routedLinks) {

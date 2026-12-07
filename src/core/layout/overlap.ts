@@ -181,6 +181,50 @@ export function findSelfLoops(link: LinkLike): SelfLoop[] {
   return out;
 }
 
+export interface CardLike {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface CardCrossing {
+  link: string;
+  card: string;
+}
+
+/**
+ * Связь × карточка: внутренний сегмент связи проходит сквозь карточку.
+ * Концевые пятачки (первые/последние два сегмента) не проверяются — они у своих
+ * карточек по построению. Порог 2 px гасит касание по грани.
+ */
+export function findCardCrossings(
+  links: readonly LinkLike[],
+  cards: readonly CardLike[],
+): CardCrossing[] {
+  const out: CardCrossing[] = [];
+  for (const link of links) {
+    if (!link.points || link.points.length < 4) continue;
+    for (const c of cards) {
+      let hit = false;
+      for (let i = 1; i < link.points.length - 2 && !hit; i += 1) {
+        const a = link.points[i];
+        const b = link.points[i + 1];
+        const x1 = Math.min(a.x, b.x);
+        const x2 = Math.max(a.x, b.x);
+        const y1 = Math.min(a.y, b.y);
+        const y2 = Math.max(a.y, b.y);
+        if (x2 > c.x + 2 && x1 < c.x + c.width - 2 && y2 > c.y + 2 && y1 < c.y + c.height - 2) {
+          hit = true;
+        }
+      }
+      if (hit) out.push({ link: link.id, card: c.id });
+    }
+  }
+  return out;
+}
+
 export interface OverlapReport {
   pairs: PairOverlap[];
   self: SelfLoop[];
