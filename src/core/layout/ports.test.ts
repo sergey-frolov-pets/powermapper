@@ -32,12 +32,17 @@ describe("preferredSidePair", () => {
     expect(preferredSidePair(from, to, "reports")).toEqual(["bottom", "top"]);
   });
 
-  it("соседи в ряду — боковые грани", () => {
-    const from = { x: 0, y: 0, width: 160, height: 56 };
-    const to = { x: 300, y: 4, width: 160, height: 56 };
+  it("соседи в ряду — боковые грани (как code2graph rowOverlap>8)", () => {
+    const from = { x: 0, y: 0, width: 160, height: 144 };
+    const to = { x: 300, y: 40, width: 160, height: 144 }; // overlapY = 104
     expect(preferredSidePair(from, to, "influence")).toEqual(["right", "left"]);
-    // reports тоже: иначе полка вокруг при ручном выравнивании в ряд
     expect(preferredSidePair(from, to, "reports")).toEqual(["right", "left"]);
+    // едва пересекаются по Y — всё ещё бока
+    const barely = { x: 300, y: 130, width: 160, height: 144 }; // overlap = 14
+    expect(preferredSidePair(from, barely, "reports")).toEqual(["right", "left"]);
+    // почти без перекрытия — вертикаль
+    const below = { x: 40, y: 200, width: 160, height: 144 }; // overlap = 0
+    expect(preferredSidePair(from, below, "reports")).toEqual(["bottom", "top"]);
   });
 
   it("влияние по рангу — верх/низ, не боковая петля", () => {
