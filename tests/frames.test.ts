@@ -12,6 +12,7 @@ import {
   type PlacedCard,
   type TeamFrame,
 } from "@/core/layout/layout";
+import { assignTeam, updateTeam } from "@/core/edit/ops";
 import type { PowerMapDoc } from "@/core/model/doc";
 
 function card(id: string, team: string, x: number, y: number): PlacedCard {
@@ -112,12 +113,72 @@ describe("BL-160: разнос рамок команд", () => {
       expect(baseline).toBeGreaterThan(frame.y);
       expect(baseline).toBeLessThanOrEqual(frame.y + FRAME_HEADER);
       const members = layout.cards.filter((c) => c.person.team === frame.id);
-      expect(members.length).toBeGreaterThan(0);
+      // Рамка только из вложенных групп — прямых карточек нет, полосу не проверяем.
+      if (members.length === 0) continue;
       const topCard = Math.min(...members.map((c) => c.y));
       // карточки ниже полосы заголовка; baseline + ascent не залезает в них
       expect(topCard).toBeGreaterThanOrEqual(frame.y + FRAME_PAD + FRAME_HEADER);
       expect(baseline + 2).toBeLessThanOrEqual(topCard);
     }
+  });
+
+  it("BL-213: родительская рамка охватывает вложенную группу", () => {
+    const layout = computeLayout(teamsDoc);
+    const back = layout.frames.find((f) => f.id === "back")!;
+    const core = layout.frames.find((f) => f.id === "core")!;
+    expect(core.x).toBeGreaterThanOrEqual(back.x);
+    expect(core.y).toBeGreaterThanOrEqual(back.y);
+    expect(core.x + core.width).toBeLessThanOrEqual(back.x + back.width);
+    expect(core.y + core.height).toBeLessThanOrEqual(back.y + back.height);
+  });
+
+  it("BL-213: смена parent с пинами перерисовывает старую и новую группу", () => {
+    const base = computeLayout(teamsDoc);
+    const pinned = {
+      ...teamsDoc,
+      positions: Object.fromEntries(
+        base.cards.map((c) => [c.id, { x: c.x, y: c.y, pinned: true as const }]),
+      ),
+    };
+    const before = computeLayout(pinned);
+    const next = updateTeam(pinned, "core", { parent: "front" });
+    const after = computeLayout(next);
+
+    const frontBefore = before.frames.find((f) => f.id === "front")!;
+    const frontAfter = after.frames.find((f) => f.id === "front")!;
+    const backBefore = before.frames.find((f) => f.id === "back")!;
+    const backAfter = after.frames.find((f) => f.id === "back")!;
+
+    // Новая группа выросла вокруг вложенной; старая сжалась без неё.
+    expect(frontAfter.width * frontAfter.height).toBeGreaterThan(frontBefore.width * frontBefore.height);
+    expect(backAfter.width * backAfter.height).toBeLessThan(backBefore.width * backBefore.height);
+
+    const core = after.frames.find((f) => f.id === "core")!;
+    expect(core.x).toBeGreaterThanOrEqual(frontAfter.x);
+    expect(core.y).toBeGreaterThanOrEqual(frontAfter.y);
+    expect(core.x + core.width).toBeLessThanOrEqual(frontAfter.x + frontAfter.width);
+    expect(core.y + core.height).toBeLessThanOrEqual(frontAfter.y + frontAfter.height);
+  });
+
+  it("BL-213: смена team у карточки перерисовывает обе группы", () => {
+    const base = computeLayout(teamsDoc);
+    const pinned = {
+      ...teamsDoc,
+      positions: Object.fromEntries(
+        base.cards.map((c) => [c.id, { x: c.x, y: c.y, pinned: true as const }]),
+      ),
+    };
+    const before = computeLayout(pinned);
+    const next = assignTeam(pinned, ["sales"], "back");
+    const after = computeLayout(next);
+
+    const frontBefore = before.frames.find((f) => f.id === "front")!;
+    const frontAfter = after.frames.find((f) => f.id === "front")!;
+    const backBefore = before.frames.find((f) => f.id === "back")!;
+    const backAfter = after.frames.find((f) => f.id === "back")!;
+
+    expect(frontAfter.width * frontAfter.height).toBeLessThan(frontBefore.width * frontBefore.height);
+    expect(backAfter.width * backAfter.height).toBeGreaterThan(backBefore.width * backBefore.height);
   });
 
   it("ручной пин отключает авто-разнос", () => {

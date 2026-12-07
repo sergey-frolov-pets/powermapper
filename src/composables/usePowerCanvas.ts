@@ -18,6 +18,7 @@ import {
   startEdgeDrag,
   stepEdgeDrag,
   subtreeIds,
+  teamSubtreeIds,
   snapCard,
   previewLink,
   type EdgeDragModel,
@@ -486,12 +487,13 @@ const orderedFrames = computed(() => {
   return [...frames].sort((a, b) => Number(a.id === active) - Number(b.id === active));
 });
 
-/** Рамка перетаскиваемой команды смещается вместе с карточками. */
+/** Рамка перетаскиваемой команды и вложенные — смещаются вместе с карточками. */
 const previewFrames = computed(() => {
   const drag = dragging.value;
   if (!drag?.frameId) return props.layout.frames;
+  const group = new Set(teamSubtreeIds(props.doc.teams, drag.frameId));
   return props.layout.frames.map((f) =>
-    f.id === drag.frameId ? { ...f, x: f.x + drag.offset.x, y: f.y + drag.offset.y } : f,
+    group.has(f.id) ? { ...f, x: f.x + drag.offset.x, y: f.y + drag.offset.y } : f,
   );
 });
 
@@ -832,9 +834,10 @@ function onFrameDown(e: PointerEvent, id: string): void {
     svg.value?.setPointerCapture(e.pointerId);
     return;
   }
-  // Рамка тянет всю команду: участники двигаются вместе, рамка и подпись — за ними.
+  // Рамка тянет команду целиком: прямые участники и вложенные группы.
+  const group = new Set(teamSubtreeIds(props.doc.teams, id));
   const members = props.layout.cards
-    .filter((c) => c.person.team === id)
+    .filter((c) => c.person.team && group.has(c.person.team))
     .map((c) => ({ id: c.id, x: c.x, y: c.y }));
   startDrag(e, members, id);
   if (!isDirectPointer(e)) return;
