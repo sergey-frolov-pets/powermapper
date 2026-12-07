@@ -49,7 +49,7 @@ describe("smoothStepPoints", () => {
 });
 
 describe("dragRoutePoints", () => {
-  it("без via — smoothstep", () => {
+  it("без via — эшелонный маршрут", () => {
     const pts = dragRoutePoints(
       { x: 50, y: 100 },
       { x: 200, y: 180 },

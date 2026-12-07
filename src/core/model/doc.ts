@@ -45,7 +45,7 @@ export const relationSchema = z
     fromArrow: z.enum(["none", "arrow"]).optional(),
     /** Наконечник в конце (to). Пусто — стрелка (или оба arrow при both). */
     toArrow: z.enum(["none", "arrow"]).optional(),
-    /** Стиль линии: прямая, ортогональная ломаная или кривая. Пусто — по типу связи. */
+    /** Стиль линии: прямая или ломаная. `curve` — устаревший алиас ломаной. Пусто — ломаная. */
     line: z.enum(["straight", "elbow", "curve"]).optional(),
     /** Ручные изгибы связи: мировые координаты опорных точек. Пусто — авто-роутинг. */
     via: z.array(z.object({ x: z.number(), y: z.number() })).optional(),

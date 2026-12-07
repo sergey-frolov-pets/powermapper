@@ -436,7 +436,7 @@ const linkEdges = computed<LinkPath[]>(() => {
     const toCard = props.layout.cards.find((c) => c.id === relation?.to);
     if (!relation || !base || !fromCard || !toCard) links = props.layout.links;
     else {
-      // Live при драге: smoothstep (мобильный UX), полный A* — на drop.
+      // Live при драге: эшелоны + via; полный пакет — на drop.
       const m = drag.model;
       const fromAlong =
         m.fromAlong ??
@@ -451,7 +451,14 @@ const linkEdges = computed<LinkPath[]>(() => {
       const start = portAt(fromCard, m.fromSide, fromAlong).point;
       const end = portAt(toCard, m.toSide, toAlong).point;
       const via = relation.line === "straight" ? [] : m.via;
-      const points = dragRoutePoints(start, end, m.fromSide, m.toSide, via);
+      const echCards = props.layout.cards.map((c) => ({
+        id: c.id,
+        x: c.x,
+        y: c.y,
+        width: c.width,
+        height: c.height,
+      }));
+      const points = dragRoutePoints(start, end, m.fromSide, m.toSide, via, undefined, echCards);
       const d = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
       const next: LinkPath = {
         ...base,

@@ -775,11 +775,10 @@ export function useContextActions(deps: ContextActionsDeps) {
     if (target?.kind === "edge") {
       const relation = deps.doc.value?.relations.find((r) => r.id === target.id);
       const items: MenuItem[] = [];
-      const shape = relation?.line ?? (relation?.kind === "reports" ? "elbow" : "curve");
+      const shape = relation?.line === "straight" ? "straight" : "elbow";
       const mark = (value: string): string => (shape === value ? "✓ " : "   ");
       items.push({ id: "line-straight", label: `${mark("straight")}Прямая линия` });
-      items.push({ id: "line-elbow", label: `${mark("elbow")}Ломаная (обход карточек)` });
-      items.push({ id: "line-curve", label: `${mark("curve")}Кривая линия` });
+      items.push({ id: "line-elbow", label: `${mark("elbow")}Ломаная` });
       if (relation?.via?.length) items.push({ id: "straighten", label: "Убрать изгибы", before: true });
       items.push({ id: "delete-edge", label: "Удалить связь", before: !relation?.via?.length });
       items.push({ id: "new", label: "Новая карточка здесь", before: true });

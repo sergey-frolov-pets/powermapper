@@ -100,10 +100,9 @@ function patchTip(end: "from" | "to", raw: string): void {
           :value="relation.line ?? ''"
           @change="emit('patch', relation.id, { line: (($event.target as HTMLSelectElement).value || undefined) as Relation['line'] })"
         >
-          <option value="">по типу связи</option>
+          <option value="">ломаная (по умолчанию)</option>
           <option value="straight">прямая</option>
           <option value="elbow">ломаная</option>
-          <option value="curve">кривая</option>
         </select>
       </label>
       <label class="f">

@@ -24,10 +24,9 @@ import { shiftAlong } from "./anchor-sticky";
 import { textWidth } from "./text";
 import { measureCard, type CardMeasure, type CardView } from "./card";
 import {
-  libavoidReady,
-  routeOrthogonalBatch,
-  type AvoidEdge,
-} from "./libavoid-route";
+  routeEchelonBatch,
+  type EchelonBatchEdge,
+} from "./echelons";
 
 export { textWidth } from "./text";
 export { measureCard } from "./card";
@@ -237,6 +236,15 @@ export function buildLinkPath(
     lane,
     fromPort: ports?.from,
     toPort: ports?.to,
+    cards: [...cards.values()].map((c) => ({
+      id: c.id,
+      x: c.x,
+      y: c.y,
+      width: c.width,
+      height: c.height,
+    })),
+    fromId: relation.from,
+    toId: relation.to,
   });
   const points = geometry.points;
   const color =
@@ -265,38 +273,15 @@ export function buildLinkPath(
   };
 }
 
-/** Близкие по хорду кривые получают разные lane, чтобы дуги не слипались. */
-function curveLaneIndex(
-  relation: Relation,
-  cards: Map<string, PlacedCard>,
-  seen: { cx: number; cy: number; count: number }[],
-): number {
-  const from = cards.get(relation.from);
-  const to = cards.get(relation.to);
-  if (!from || !to) return 0;
-  const cx = (from.x + from.width / 2 + to.x + to.width / 2) / 2;
-  const cy = (from.y + from.height / 2 + to.y + to.height / 2) / 2;
-  for (const slot of seen) {
-    if (Math.hypot(slot.cx - cx, slot.cy - cy) < 48) {
-      slot.count += 1;
-      const n = slot.count;
-      return n % 2 === 0 ? n / 2 : -Math.ceil(n / 2);
-    }
-  }
-  seen.push({ cx, cy, count: 0 });
-  return 0;
-}
-
 /**
  * Развести порты и параллельные полки, обновить SVG-пути.
- * Связи из libavoid участвуют в разводе якорей, но без separateHorizontals
- * (иначе снова появляются зигзаги).
+ * Связи из эшелонного пакета уже разведены: не гоняем их через separateHorizontals.
  */
 function beautifyLinks(
   links: LinkPath[],
   cards: PlacedCard[],
   frames: TeamFrame[] = [],
-  libavoidIds: ReadonlySet<string> = new Set(),
+  echelonIds: ReadonlySet<string> = new Set(),
 ): void {
   if (links.length === 0) return;
   const routes: LaneRoute[] = links.map((link) => ({
@@ -312,7 +297,7 @@ function beautifyLinks(
     routes,
     cards.map((c) => ({ id: c.id, x: c.x, y: c.y, width: c.width, height: c.height })),
     frames.map((f) => ({ id: f.id, x: f.x, y: f.y, width: f.width, height: f.height })),
-    libavoidIds,
+    echelonIds,
   );
   const cardBoxes = cards.map((c) => ({
     x: c.x,
@@ -337,59 +322,60 @@ function beautifyLinks(
   }
 }
 
-/** Подписи рамок команд — препятствия для libavoid (карточки передаём отдельно). */
-function frameLabelObstacles(frames: TeamFrame[]): { x: number; y: number; width: number; height: number }[] {
-  return frames.map((f) => ({
-    x: f.x + 10,
-    y: f.y + 2,
-    width: textWidth(f.label, 12) + 4,
-    height: FRAME_HEADER - 4,
-  }));
-}
-
-/** Секция ломаной режет чужую карточку (свои концы не считаем). */
-function elbowHitsForeign(link: LinkPath, cards: readonly PlacedCard[]): boolean {
-  const pts = link.points;
-  for (let i = 0; i < pts.length - 1; i += 1) {
-    const a = pts[i];
-    const b = pts[i + 1];
-    for (const card of cards) {
-      if (card.id === link.relation.from || card.id === link.relation.to) continue;
-      const r = { x: card.x, y: card.y, width: card.width, height: card.height };
-      const horizontal = Math.abs(a.y - b.y) < 0.6;
-      if (horizontal) {
-        if (a.y <= r.y + 0.6 || a.y >= r.y + r.height - 0.6) continue;
-        if (Math.max(a.x, b.x) > r.x + 0.6 && Math.min(a.x, b.x) < r.x + r.width - 0.6) {
-          return true;
-        }
-      } else {
-        if (a.x <= r.x + 0.6 || a.x >= r.x + r.width - 0.6) continue;
-        if (Math.max(a.y, b.y) > r.y + 0.6 && Math.min(a.y, b.y) < r.y + r.height - 0.6) {
-          return true;
-        }
-      }
+/** Сдвинуть длинные полки влияния с Y шин подчинения (не трогаем краевые пятачки). */
+function nudgeInfluenceOffReportBuses(links: LinkPath[]): void {
+  const buses: { y: number; x0: number; x1: number }[] = [];
+  for (const link of links) {
+    if (link.relation.kind !== "reports") continue;
+    for (let i = 1; i < link.points.length - 2; i += 1) {
+      const a = link.points[i];
+      const b = link.points[i + 1];
+      if (Math.abs(a.y - b.y) > 0.6 || Math.abs(a.x - b.x) < 8) continue;
+      buses.push({ y: a.y, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x) });
     }
   }
-  return false;
-}
-
-function countBends(points: readonly { x: number; y: number }[]): number {
-  let n = 0;
-  for (let i = 1; i < points.length - 1; i += 1) {
-    const a = points[i - 1];
-    const b = points[i];
-    const c = points[i + 1];
-    const d1x = Math.sign(b.x - a.x);
-    const d1y = Math.sign(b.y - a.y);
-    const d2x = Math.sign(c.x - b.x);
-    const d2y = Math.sign(c.y - b.y);
-    if (d1x !== d2x || d1y !== d2y) n += 1;
+  if (!buses.length) return;
+  for (const link of links) {
+    if (link.relation.kind !== "influence" || link.shape !== "elbow") continue;
+    // Только внутренние полки: не index 0 и не последний сегмент (пятачки).
+    for (let i = 2; i < link.points.length - 3; i += 1) {
+      const a = link.points[i];
+      const b = link.points[i + 1];
+      if (Math.abs(a.y - b.y) > 0.6 || Math.abs(a.x - b.x) < 48) continue;
+      const x0 = Math.min(a.x, b.x);
+      const x1 = Math.max(a.x, b.x);
+      const hit = buses.some(
+        (bus) => Math.abs(bus.y - a.y) < 8 && x1 > bus.x0 + 2 && x0 < bus.x1 - 2,
+      );
+      if (!hit) continue;
+      let place = a.y;
+      let found = false;
+      for (let step = 14; step <= 120 && !found; step += 14) {
+        for (const dir of [1, -1]) {
+          const cand = a.y + dir * step;
+          const free = !buses.some(
+            (bus) => Math.abs(bus.y - cand) < 8 && x1 > bus.x0 + 2 && x0 < bus.x1 - 2,
+          );
+          if (!free) continue;
+          place = cand;
+          found = true;
+          break;
+        }
+      }
+      if (!found) continue;
+      a.y = place;
+      b.y = place;
+    }
+    if (link.points.length >= 2) {
+      link.d = roundedPath(link.points, LINK_CORNER);
+      link.from = { ...link.points[0] };
+      link.to = { ...link.points[link.points.length - 1] };
+    }
   }
-  return n;
 }
 
 /**
- * Вставить обязательные via в ломаную (libavoid может спрятать checkpoint на прямой).
+ * Вставить обязательные via в ломаную (эшелон мог спрятать опору на прямой).
  */
 function ensureViaPoints(
   points: { x: number; y: number }[],
@@ -432,33 +418,33 @@ function ensureViaPoints(
 }
 
 /**
- * Перетрассировать «грязные» ломаные через libavoid (пакетно).
- * Чистые L/Z без пересечений не трогаем — иначе 200 карточек не влезают в бюджет.
- * Возвращает id связей, которые успешно прошли готовый роутер.
+ * Пакетный эшелонный роутинг ломаных: H/V коридоры, без наложения секций.
+ * Возвращает id связей, прошедших пакетный проход.
  */
-function applyLibavoidElbows(
+function applyEchelonElbows(
   links: LinkPath[],
   cards: PlacedCard[],
-  frames: TeamFrame[],
+  _frames: TeamFrame[],
   ports: Map<string, PortEnds>,
 ): Set<string> {
   const done = new Set<string>();
-  if (!libavoidReady()) return done;
-  const elbows = links.filter((link) => link.shape === "elbow");
+  const elbows = links.filter((link) => link.shape === "elbow" || link.shape === "curve");
   if (!elbows.length) return done;
 
-  // На небольших картах — все ломаные (качество важнее). На больших — только битые.
-  const smallMap = cards.length <= 80 && elbows.length <= 120;
-  const dirty = elbows.filter((link) => {
-    if (smallMap) return true;
-    if (link.relation.via && link.relation.via.length) return true;
-    if (countBends(link.points) >= 4) return true;
-    return elbowHitsForeign(link, cards);
-  });
-  if (!dirty.length) return done;
+  // На больших картах пакетный проход дорогой: оставляем одиночный routeEchelon
+  // из buildLinkPath, а разнос полок — separateLinkLanes (пустой done).
+  if (cards.length > 80 || elbows.length > 120) return done;
 
-  const edges: AvoidEdge[] = [];
-  for (const link of dirty) {
+  // Сначала подчинение (шина оргсхемы), потом влияния — так эшелоны не забивают reports.
+  const ordered = [...elbows].sort((a, b) => {
+    const ka = a.relation.kind === "reports" ? 0 : 1;
+    const kb = b.relation.kind === "reports" ? 0 : 1;
+    if (ka !== kb) return ka - kb;
+    return a.id.localeCompare(b.id);
+  });
+
+  const edges: EchelonBatchEdge[] = [];
+  for (const link of ordered) {
     const ends = ports.get(link.id);
     if (!ends) continue;
     edges.push({
@@ -472,22 +458,16 @@ function applyLibavoidElbows(
   }
   if (!edges.length) return done;
 
-  const routed = routeOrthogonalBatch({
-    cards: cards.map((c) => ({
-      id: c.id,
-      x: c.x,
-      y: c.y,
-      width: c.width,
-      height: c.height,
-    })),
-    obstacles: frameLabelObstacles(frames),
-    edges,
-    gap: LINK_GAP,
-    nudge: 14,
-  });
-  if (!routed) return done;
+  const echCards = cards.map((c) => ({
+    id: c.id,
+    x: c.x,
+    y: c.y,
+    width: c.width,
+    height: c.height,
+  }));
+  const routed = routeEchelonBatch(edges, echCards, LINK_GAP);
 
-  for (const link of dirty) {
+  for (const link of ordered) {
     let points = routed.get(link.id);
     if (!points || points.length < 2) continue;
     if (link.relation.via?.length) {
@@ -712,8 +692,8 @@ export function computeLink(
     ends ? { from: ends.from, to: ends.to } : undefined,
   );
   if (!link) return null;
-  if (link.shape === "elbow" && libavoidReady() && ends) {
-    applyLibavoidElbows([link], layout.cards, layout.frames, new Map([[relation.id, ends]]));
+  if ((link.shape === "elbow" || link.shape === "curve") && ends) {
+    applyEchelonElbows([link], layout.cards, layout.frames, new Map([[relation.id, ends]]));
   }
   return link;
 }
@@ -851,12 +831,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   const viaObstacles = linkObstacles(placedCards, frames, VIA_GAP);
   const ports = portsForCards(doc, byId);
   const links: LinkPath[] = [];
-  const curveLanes: { cx: number; cy: number; count: number }[] = [];
   for (const r of doc.relations) {
-    const lane =
-      linkShape(r) === "curve" && !(r.via && r.via.length)
-        ? curveLaneIndex(r, byId, curveLanes)
-        : 0;
     const ends = ports.get(r.id);
     const link = buildLinkPath(
       doc,
@@ -865,14 +840,15 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
       obstacles,
       theme,
       viaObstacles,
-      lane,
+      0,
       ends ? { from: ends.from, to: ends.to } : undefined,
     );
     if (link) links.push(link);
   }
-  // Ломаные — готовый libavoid (обход карточек, без самописных зигзагов).
-  const libavoidIds = applyLibavoidElbows(links, placedCards, frames, ports);
-  beautifyLinks(links, placedCards, frames, libavoidIds);
+  // Ломаные — эшелоны между карточками (мин. секций, без наложения).
+  const echelonIds = applyEchelonElbows(links, placedCards, frames, ports);
+  beautifyLinks(links, placedCards, frames, echelonIds);
+  nudgeInfluenceOffReportBuses(links);
   // Таблица коммуникаций и старые потребители смотрят на связи влияния.
   const influences = links.filter((l) => l.relation.kind === "influence");
 

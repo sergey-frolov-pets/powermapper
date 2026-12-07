@@ -1,9 +1,9 @@
 /**
- * Геометрия одной связи: три стиля линии и общий вход для холста/экспорта.
+ * Геометрия одной связи: прямая или ортогональная ломаная (один тип трассы).
  *
- * - `straight` — отрезок от кромки до кромки (кратчайший, без обхода);
- * - `elbow`    — ортогональная ломаная с минимальным числом секций в обход карточек;
- * - `curve`    — плавная кривая (мягкая ортогональ / Безье / сплайн через via).
+ * - `straight` — отрезок от кромки до кромки (без обхода);
+ * - `elbow`    — ломаная по эшелонам между карточками (мин. секций, 90° к грани);
+ * - `curve`    — устаревший алиас: рисуется как ломаная (совместимость line=curve).
  *
  * Якоря по возможности приходят уже назначенными (`fromPort`/`toPort`) —
  * глобальный разнос по кромкам, жёстко вне углов. Без них — `borderPoint` /
@@ -20,6 +20,12 @@ import {
   type Rect,
 } from "./ortho";
 import { polylineLen, smoothStepPoints } from "./smoothstep";
+import {
+  MIN_EDGE_STUB,
+  routeEchelon,
+  type EchCard,
+  type OccupiedSegments,
+} from "./echelons";
 
 export type LinkShape = "straight" | "elbow" | "curve";
 
@@ -49,8 +55,11 @@ const SIDES = ["top", "right", "bottom", "left"] as const;
 type Side = (typeof SIDES)[number];
 
 export function linkShape(relation: { kind: string; line?: LinkShape }): LinkShape {
-  if (relation.line) return relation.line;
-  return relation.kind === "reports" ? "elbow" : "curve";
+  if (relation.line === "straight") return "straight";
+  // curve в схеме — только совместимость; трасса одна — ломаная.
+  if (relation.line === "curve") return "elbow";
+  if (relation.line === "elbow") return "elbow";
+  return "elbow";
 }
 
 const round = (n: number): number => Math.round(n * 10) / 10;
@@ -274,12 +283,18 @@ export interface GeometryInput {
   gap: number;
   /**
    * Смещение кривой вбок (±1, ±2…): несколько связей с близким хордом
-   * не рисуются одной дугой.
+   * не рисуются одной дугой. (legacy; ломаные эшелоны не используют)
    */
   lane?: number;
   /** Заранее назначенные якоря (глобальный разнос по кромкам). */
   fromPort?: Port;
   toPort?: Port;
+  /** Карточки для эшелонов (без inflate). */
+  cards?: readonly EchCard[];
+  fromId?: string;
+  toId?: string;
+  /** Общие занятые секции при пакетном роутинге. */
+  occupied?: OccupiedSegments | null;
 }
 
 export interface Geometry {
@@ -642,100 +657,50 @@ function forcedStubElbow(
 function elbowGeometry(input: GeometryInput): Geometry {
   const via = input.via;
   const ports = facingPorts(input.from, input.to, input.fromPort, input.toPort);
-  const fromPort = ports.fromPort;
-  const toPort = ports.toPort;
-  if (!via.length) {
-    const quick = quickElbow(
-      input.from,
-      input.to,
-      input.obstacles,
-      input.gap,
-      fromPort,
-      toPort,
-    );
-    // Far-U с пятачками даёт до 4 изгибов — это норма, не A*-змей.
-    if (quick && bendCount(quick.points) <= 4) {
-      return finishElbow(quick.points, quick.points[0], quick.points[quick.points.length - 1]);
-    }
+  let fromPort = ports.fromPort;
+  let toPort = ports.toPort;
+
+  if (!fromPort || !toPort) {
+    const towardFrom = via.length
+      ? via[0]
+      : { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 };
+    const towardTo = via.length
+      ? via[via.length - 1]
+      : { x: input.from.x + input.from.width / 2, y: input.from.y + input.from.height / 2 };
+    const sidesA = facingSides(input.from, towardFrom);
+    const sidesB = facingSides(input.to, towardTo);
+    fromPort = fromPort ?? portOn(input.from, sidesA[0], towardFrom);
+    toPort = toPort ?? portOn(input.to, sidesB[0], towardTo);
   }
 
-  // Фиксированные якоря: обход препятствий от пятачков (A*), с via — через опоры.
-  if (fromPort && toPort) {
-    const portA = fromPort;
-    const portB = toPort;
-    const own = [inflate(input.from, input.gap), inflate(input.to, input.gap)];
-    const stubA = stubOf(portA, input.gap, input.obstacles, own);
-    const stubB = stubOf(portB, input.gap, input.obstacles, own);
-    const core = orthogonalThrough(
-      [stubA, ...via, stubB],
-      via.length ? input.viaObstacles ?? input.obstacles : input.obstacles,
-    );
-    const joined = join([portA.point], [stubA], core.slice(1, -1), [stubB], [portB.point]);
-    const points = via.length ? ensurePoints(joined, via) : joined;
-    // Змей без via (≥4 изгиба) — far-U/L, но не прямая сквозь чужие карточки.
-    if (!via.length && bendCount(points) >= 4) {
-      const simple = forcedStubElbow(portA, portB, input.gap, input.obstacles);
-      const ownInf = [inflate(input.from, input.gap), inflate(input.to, input.gap)];
-      const foreign = input.obstacles.filter((r) => !ownInf.some((o) => sameRect(o, r)));
-      let hitsOther = false;
-      for (let i = 0; i < simple.length - 1; i += 1) {
-        if (Math.hypot(simple[i + 1].x - simple[i].x, simple[i + 1].y - simple[i].y) < 0.5) {
-          continue;
-        }
-        if (blocked(simple[i], simple[i + 1], foreign)) {
-          hitsOther = true;
-          break;
-        }
-      }
-      // = изгибов: far-U всё равно лучше A*-шва.
-      if (bendCount(simple) <= bendCount(points) && bendCount(simple) >= 1 && !hitsOther) {
-        return finishElbow(simple, simple[0], simple[simple.length - 1]);
-      }
-    }
-    return finishElbow(points, portA.point, portB.point);
-  }
+  const cards: EchCard[] =
+    input.cards && input.cards.length
+      ? [...input.cards]
+      : [
+          { id: input.fromId ?? "__from", ...input.from },
+          { id: input.toId ?? "__to", ...input.to },
+          ...input.obstacles.map((r, i) => ({
+            id: `__obs${i}`,
+            x: r.x + input.gap,
+            y: r.y + input.gap,
+            width: Math.max(1, r.width - input.gap * 2),
+            height: Math.max(1, r.height - input.gap * 2),
+          })),
+        ];
 
-  const towardFrom = via.length ? via[0] : { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 };
-  const towardTo = via.length
-    ? via[via.length - 1]
-    : { x: input.from.x + input.from.width / 2, y: input.from.y + input.from.height / 2 };
-  const fromCenter = { x: input.from.x + input.from.width / 2, y: input.from.y + input.from.height / 2 };
-  const toCenter = { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 };
-
-  let best: { points: Pt[]; cost: number; start: Pt; end: Pt } | null = null;
-  const sidesA = facingSides(input.from, via.length ? towardFrom : toCenter);
-  const sidesB = facingSides(input.to, via.length ? towardTo : fromCenter);
-  const pairs: [Side, Side][] = [
-    [sidesA[0], sidesB[0]],
-    [sidesA[0], sidesB[1] ?? sidesB[0]],
-  ];
-  if (sidesA[1] && sidesA[1] !== sidesA[0]) pairs.push([sidesA[1], sidesB[0]]);
-  for (const [sideA, sideB] of pairs) {
-    const portA = portOn(input.from, sideA, towardFrom);
-    const portB = portOn(input.to, sideB, towardTo);
-    const own = [inflate(input.from, input.gap), inflate(input.to, input.gap)];
-    const stubA = stubOf(portA, input.gap, input.obstacles, own);
-    const stubB = stubOf(portB, input.gap, input.obstacles, own);
-    const core = orthogonalThrough(
-      [stubA, ...via, stubB],
-      via.length ? input.viaObstacles ?? input.obstacles : input.obstacles,
-    );
-    const joined = join([portA.point], [stubA], core.slice(1, -1), [stubB], [portB.point]);
-    const points = via.length ? ensurePoints(joined, via) : joined;
-    const cost = routeCost(points);
-    if (!best || cost < best.cost) best = { points, cost, start: portA.point, end: portB.point };
-    if (bendCount(points) <= 2) break;
-  }
-  const fallbackA = borderPoint(input.from, towardFrom);
-  const fallbackB = borderPoint(input.to, towardTo);
-  if (!best) {
-    const core = orthogonalThrough(
-      [fallbackA, ...via, fallbackB],
-      via.length ? input.viaObstacles ?? input.obstacles : input.obstacles,
-    );
-    return finishElbow(core, fallbackA, fallbackB);
-  }
-  return finishElbow(best.points, best.start, best.end);
+  const points = routeEchelon({
+    from: fromPort,
+    to: toPort,
+    cards,
+    via,
+    gap: input.gap,
+    stubLen: Math.max(MIN_EDGE_STUB, input.gap),
+    fromId: input.fromId ?? cards[0]?.id,
+    toId: input.toId ?? cards[1]?.id,
+    occupied: input.occupied ?? null,
+  });
+  const ensured = via.length ? ensurePoints(points, via) : points;
+  return finishElbow(ensured, fromPort.point, toPort.point);
 }
 
 function straightGeometry(input: GeometryInput): Geometry {
@@ -1054,17 +1019,18 @@ export function roundedPath(points: readonly Pt[], radius: number): string {
 
 export function linkGeometry(input: GeometryInput): Geometry {
   if (input.shape === "straight") return straightGeometry(input);
-  if (input.shape === "curve") return curveGeometry(input);
+  // curve → та же ломаная по эшелонам (единый тип трассы).
   return elbowGeometry(input);
 }
 
-/** SVG-путь по точкам геометрии: ломаная — сегменты, кривая — сглаженные Безье. */
+/** SVG-путь по точкам геометрии: ломаная со скруглением углов. */
 export function geometryPath(geometry: Geometry, shape: LinkShape): string {
   const pts = geometry.points;
   if (pts.length === 0) return "";
   if (geometry.path) return geometry.path;
-  if (shape === "elbow" && pts.length > 2) return roundedPath(pts, LINK_CORNER);
-  if (shape === "curve" && pts.length > 2) return splinePath(pts);
+  if ((shape === "elbow" || shape === "curve") && pts.length > 2) {
+    return roundedPath(pts, LINK_CORNER);
+  }
   return pts
     .map((p, i) => `${i === 0 ? "M" : "L"} ${round(p.x)} ${round(p.y)}`)
     .join(" ");
