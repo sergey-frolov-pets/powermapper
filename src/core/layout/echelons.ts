@@ -7,7 +7,7 @@
  * Via (точка драга) — обязательная опора на эшелонах.
  */
 
-import { OVERLAP_MIN, findPairOverlaps, findSelfLoops, type LinkLike } from "./overlap";
+import { findPairOverlaps, findSelfLoops, type LinkLike } from "./overlap";
 
 export interface Pt {
   x: number;
@@ -125,7 +125,7 @@ export function simplifyPath(
 ): Pt[] {
   const isRequired = (p: Pt) =>
     required.some((q) => Math.abs(q.x - p.x) < EPS && Math.abs(q.y - p.y) < EPS);
-  let out = compress(points);
+  const out = compress(points);
   let changed = true;
   while (changed && out.length > 2) {
     changed = false;

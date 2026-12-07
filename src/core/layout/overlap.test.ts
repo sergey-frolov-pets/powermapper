@@ -159,7 +159,6 @@ describe("наложения связей", () => {
     const layout = computeLayout(doc);
     const elapsed = performance.now() - started;
     const report = significant(checkLinks(layout.links));
-    // eslint-disable-next-line no-console
     console.log("synth200: " + layout.links.length + " связей, " + elapsed.toFixed(0) + " мс, " + summarize(report));
     expect(report.pairs, summarize(report)).toHaveLength(0);
     expect(layout.links.length).toBeGreaterThan(350);
