@@ -570,6 +570,8 @@ export interface ClipboardPayload {
   people: Person[];
   relations: Relation[];
   positions: Record<string, Point>;
+  /** Поддерево групп при копировании команды; без него карточки сохраняют team как есть. */
+  teams?: PowerMapDoc["teams"];
 }
 
 function cloneRelation(relation: Relation): Relation {
@@ -602,18 +604,70 @@ export function copySelection(
   return { people, relations, positions };
 }
 
+/**
+ * Снимок группы: поддерево команд, участники и только связи внутри.
+ * Внешние рёбра и родитель корня не копируются.
+ */
+export function copyTeam(
+  doc: PowerMapDoc,
+  teamId: string,
+  layoutPositions?: Record<string, Point>,
+): ClipboardPayload {
+  if (!doc.teams.some((t) => t.id === teamId)) {
+    return { people: [], relations: [], positions: {} };
+  }
+  const subtree = teamSubtree(doc, teamId);
+  const teamSet = new Set(subtree);
+  // Порядок как в поддереве: корень первым — удобно выделять после вставки.
+  const teams = subtree
+    .map((id) => doc.teams.find((t) => t.id === id))
+    .filter((t): t is PowerMapDoc["teams"][number] => Boolean(t))
+    .map((t) => {
+      const copy = { ...t };
+      // Корень вставки без внешнего родителя.
+      if (t.id === teamId) delete copy.parent;
+      else if (t.parent && !teamSet.has(t.parent)) delete copy.parent;
+      return copy;
+    });
+  const peopleIds = doc.people.filter((p) => p.team && teamSet.has(p.team)).map((p) => p.id);
+  const payload = copySelection(doc, peopleIds, layoutPositions);
+  return { ...payload, teams };
+}
+
 /** Вставка: новые id, взаимная геометрия и via/labelAt со сдвигом к точке. */
 export function pasteClipboard(
   doc: PowerMapDoc,
   payload: ClipboardPayload,
   at: Point,
-): { doc: PowerMapDoc; ids: string[] } {
-  if (!payload.people.length) return { doc, ids: [] };
+): { doc: PowerMapDoc; ids: string[]; teamIds: string[] } {
+  if (!payload.people.length && !payload.teams?.length) return { doc, ids: [], teamIds: [] };
   const known = Object.values(payload.positions);
-  const minX = known.length ? Math.min(...known.map((p) => p.x)) : 0;
-  const minY = known.length ? Math.min(...known.map((p) => p.y)) : 0;
+  const minX = known.length ? Math.min(...known.map((p) => p.x)) : at.x;
+  const minY = known.length ? Math.min(...known.map((p) => p.y)) : at.y;
   const dx = at.x - minX;
   const dy = at.y - minY;
+
+  const teamMap = new Map<string, string>();
+  const teams = doc.teams.slice();
+  const createdTeams: string[] = [];
+  if (payload.teams?.length) {
+    const used = new Set(doc.teams.map((t) => t.id));
+    for (const team of payload.teams) {
+      const label = team.label || team.id;
+      const id = freeTeamId(used, idFromName(label));
+      used.add(id);
+      teamMap.set(team.id, id);
+      createdTeams.push(id);
+    }
+    for (const team of payload.teams) {
+      const id = teamMap.get(team.id);
+      if (!id) continue;
+      const copy: PowerMapDoc["teams"][number] = { ...team, id, label: team.label || team.id };
+      if (team.parent && teamMap.has(team.parent)) copy.parent = teamMap.get(team.parent);
+      else delete copy.parent;
+      teams.push(copy);
+    }
+  }
 
   const people = doc.people.slice();
   const positions = { ...doc.positions };
@@ -623,7 +677,9 @@ export function pasteClipboard(
   for (const person of payload.people) {
     const id = uniqueId({ ...doc, people }, idFromName(person.name));
     idMap.set(person.id, id);
-    people.push({ ...person, id, name: person.name });
+    const next: Person = { ...person, id, name: person.name };
+    if (person.team && teamMap.has(person.team)) next.team = teamMap.get(person.team);
+    people.push(next);
     const base = payload.positions[person.id];
     positions[id] = {
       x: Math.round(at.x + (base ? base.x - minX : 0)),
@@ -654,7 +710,11 @@ export function pasteClipboard(
     }
     relations.push(next);
   }
-  return { doc: { ...doc, people, positions, relations }, ids: created };
+  return {
+    doc: { ...doc, teams, people, positions, relations },
+    ids: created,
+    teamIds: createdTeams,
+  };
 }
 
 // ─── Импорт групп из .mmd (BL-166) ──────────────────────────────────────────

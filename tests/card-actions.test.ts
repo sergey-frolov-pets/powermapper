@@ -4,6 +4,7 @@ import type { PowerMapDoc } from "@/core/model/doc";
 import {
   addRelative,
   copySelection,
+  copyTeam,
   dissolveTeam,
   duplicateTeam,
   groupCards,
@@ -128,6 +129,7 @@ describe("буфер обмена", () => {
     expect(payload.relations.some((r) => r.from === "cfo" || r.to === "ceo")).toBe(false);
     const res = pasteClipboard(doc, payload, { x: 500, y: 300 });
     expect(res.ids.length).toBe(2);
+    expect(res.teamIds).toEqual([]);
     expect(res.doc.relations.length).toBe(doc.relations.length + 1);
     const [first, second] = res.ids;
     expect(res.doc.positions[first]).toMatchObject({ x: 500, y: 300, pinned: true });
@@ -138,6 +140,34 @@ describe("буфер обмена", () => {
     expect(added[0]?.from).toBe(first);
     expect(added[0]?.to).toBe(second);
     expect(res.doc.relations.some((r) => r.from === first && r.to === "s2")).toBe(false);
+  });
+
+  it("копирует группу с поддеревом и вставляет новую команду", () => {
+    const doc = base();
+    doc.teams.push({ id: "lead", label: "Лиды", parent: "sales" });
+    doc.people.push({ id: "l1", name: "Лида", team: "lead" });
+    doc.positions.l1 = { x: 140, y: 220, pinned: true };
+    doc.relations.push({ id: "r4", from: "s1", to: "l1", kind: "reports" });
+
+    const payload = copyTeam(doc, "sales");
+    expect(payload.teams?.map((t) => t.id).sort()).toEqual(["lead", "sales"]);
+    expect(payload.teams?.find((t) => t.id === "sales")?.parent).toBeUndefined();
+    expect(payload.people.map((p) => p.id).sort()).toEqual(["l1", "s1", "s2"]);
+    expect(payload.relations.map((r) => r.id).sort()).toEqual(["r3", "r4"]);
+    // Внешняя cfo→s1 не копируется.
+    expect(payload.relations.some((r) => r.from === "cfo")).toBe(false);
+
+    const res = pasteClipboard(doc, payload, { x: 500, y: 300 });
+    expect(res.teamIds.length).toBe(2);
+    expect(res.ids.length).toBe(3);
+    const root = res.doc.teams.find((t) => t.id === res.teamIds[0]);
+    expect(root?.label).toBe("Продажи");
+    expect(root?.parent).toBeUndefined();
+    const nested = res.doc.teams.find((t) => t.id === res.teamIds[1]);
+    expect(nested?.parent).toBe(res.teamIds[0]);
+    expect(res.doc.people.filter((p) => p.team === res.teamIds[0] || p.team === res.teamIds[1])).toHaveLength(3);
+    // Имена без суффикса «(копия)» — вставка, не дубль.
+    expect(res.doc.people.some((p) => p.name.includes("(копия)"))).toBe(false);
   });
 
   it("сдвигает via и labelAt вместе с карточками", () => {

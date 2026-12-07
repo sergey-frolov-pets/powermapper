@@ -11,7 +11,6 @@ export type PanelIcon =
   | "colleague"
   | "subordinate"
   | "link"
-  | "duplicate"
   | "copy"
   | "paste"
   | "trash"
