@@ -193,6 +193,9 @@ function startNew(): void {
   issues.value = [];
   drawerOpen.value = false;
 }
+function startSample(): void {
+  loadSource(SAMPLE_TEAMS);
+}
 function openLibrary(): void {
   drawerOpen.value = true;
   void nextTick(() => {
@@ -370,13 +373,15 @@ function setGroupFile(el: HTMLInputElement | null): void {
       :inspector-relation="inspectorRelation" :inspector-at="inspectorAt" :inspector-waypoint="inspectorWaypoint"
       :photo-error="photoError" :pending-delete="pendingDelete"
       :present-open="present.open.value || present.panelOpen.value" :present-session="present.session"
+      :library-empty="docs.length === 0"
       @panel-action="onPanelAction" @spot-menu="onSpotMenu" @move="onMove" @move-many="onMoveMany"
       @expand-team="expandTeam" @pick="onCanvasPick" @inspect="onCanvasInspect" @marquee="onMarquee"
       @context="onContext" @link="(from, to) => addLink(from, to, 'influence')" @route="onRoute"
       @label-move="finishLabelMove"
       @waypoint="onWaypointPick" @waypoint-remove="onWaypointDelete"
       @do-delete="doDelete" @cancel-delete="pendingDelete = null"
-      @start-new="startNew" @open-library="openLibrary" @open-import="importOpen = true" @patch="patchPerson" @patch-many="patchMany"
+      @start-new="startNew" @open-library="openLibrary" @start-sample="startSample"
+      @open-import="importOpen = true" @patch="patchPerson" @patch-many="patchMany"
       @relation-patch="patchRelation"
       @waypoint-remove-in-panel="(i) => inspectorRelation && onWaypointDelete(inspectorRelation.id, i)"
       @waypoint-pick-in-panel="(i) => inspectorRelation && onWaypointPick(inspectorRelation.id, i)"
