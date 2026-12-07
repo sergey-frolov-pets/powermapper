@@ -8,10 +8,15 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // Node-сборка WASM: browser-entry падает в Vitest («web environment…»).
+      "libavoid-js": fileURLToPath(
+        new URL("./node_modules/libavoid-js/dist/index-node.mjs", import.meta.url),
+      ),
     },
   },
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
+    setupFiles: ["tests/setup-libavoid.ts"],
   },
 });
