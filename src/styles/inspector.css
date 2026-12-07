@@ -445,23 +445,24 @@ footer > * {
     background: var(--ui-surface);
     padding: var(--ui-s1) 0 var(--ui-s2);
   }
-  /* Поля 44 px и 16 px шрифта: иначе iOS зумит страницу при фокусе. */
-  input,
-  select,
-  textarea {
+  /* Поля 44 px и 16 px шрифта: иначе iOS зумит страницу при фокусе.
+     Только инспектор — иначе чекбоксы библиотеки раздуваются до 44px (BL-222). */
+  .inspector input,
+  .inspector select,
+  .inspector textarea {
     min-height: 44px;
     font-size: 16px;
     padding: 8px 10px;
   }
-  textarea {
+  .inspector textarea {
     min-height: 88px;
   }
-  button {
+  .inspector button {
     height: var(--ui-hit, 44px);
     padding: 0 var(--ui-s3);
     font-size: var(--ui-text-sm);
   }
-  button.mini {
+  .inspector button.mini {
     height: var(--ui-hit, 44px);
     min-height: var(--ui-hit, 44px);
     padding: 0 var(--ui-s3);

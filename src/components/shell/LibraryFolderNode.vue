@@ -95,7 +95,7 @@ function locked(folder: LibraryFolder): boolean {
       <div
         v-for="d in node.docs"
         :key="d.id"
-        class="doc lib-doc"
+        class="lib-doc"
         :class="{
           on: d.id === activeDocId,
           selected: d.id === selectedDocId || selectedIds.includes(d.id),
