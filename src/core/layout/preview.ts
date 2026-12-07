@@ -1,4 +1,4 @@
-import type { LinkPath, RenderedEdge, Point } from "./layout";
+import { linkGeometryDelta, type LinkPath, type RenderedEdge, type Point } from "./layout";
 import { orthogonalRoute, polylinePath } from "./route";
 import { preferredSidePair, portAt, type Side } from "./ports";
 import { stickyPort, type StickyBox } from "./anchor-sticky";
@@ -66,6 +66,7 @@ export function previewBridge(
 /**
  * Дешёвый предпросмотр связи при драге карточки.
  * Явный якорь (грань + along на карточке) липнет к кромке; иначе — авто по потоку.
+ * Via и labelAt едут вместе с переносимыми концами (как withPinnedMany).
  */
 export function previewLink(
   link: LinkPath,
@@ -74,7 +75,19 @@ export function previewLink(
   fromOrigin: StickyBox = fromBox,
   toOrigin: StickyBox = toBox,
 ): LinkPath {
-  const via = link.relation.via ?? [];
+  const fromDx = fromBox.x - fromOrigin.x;
+  const fromDy = fromBox.y - fromOrigin.y;
+  const toDx = toBox.x - toOrigin.x;
+  const toDy = toBox.y - toOrigin.y;
+  const fromMoved = Math.abs(fromDx) > 0.5 || Math.abs(fromDy) > 0.5;
+  const toMoved = Math.abs(toDx) > 0.5 || Math.abs(toDy) > 0.5;
+  const geo = linkGeometryDelta(
+    fromMoved ? { dx: fromDx, dy: fromDy } : null,
+    toMoved ? { dx: toDx, dy: toDy } : null,
+  );
+  const via = (link.relation.via ?? []).map((p) =>
+    geo ? { x: p.x + geo.dx, y: p.y + geo.dy } : { ...p },
+  );
   const auto = preferredSidePair(fromBox, toBox, link.relation.kind, via);
   const fromSide = link.relation.fromSide ?? auto[0];
   const toSide = link.relation.toSide ?? auto[1];
@@ -87,5 +100,12 @@ export function previewLink(
       ? stickyPort(toBox, toOrigin, toSide, link.relation.toAlong, link.to)
       : portAt(toBox, toSide, alongPeer(toSide, fromBox)).point;
   const points = dragRoutePoints(start, end, fromSide, toSide, via);
-  return { ...link, from: start, to: end, points, d: pathOf(points) };
+  const mid =
+    link.relation.labelAt && geo
+      ? {
+          x: Math.round((link.relation.labelAt.x + geo.dx) * 10) / 10,
+          y: Math.round((link.relation.labelAt.y + geo.dy) * 10) / 10,
+        }
+      : link.mid;
+  return { ...link, from: start, to: end, points, d: pathOf(points), mid };
 }

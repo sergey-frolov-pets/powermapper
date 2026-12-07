@@ -105,4 +105,30 @@ describe("previewLink", () => {
     expect(r.to.x).toBe(400);
     expect(r.to.y).toBeCloseTo(28, 5);
   });
+
+  it("via едет вместе с переносимой карточкой", () => {
+    const origin = { x: 0, y: 0, width: 120, height: 80 };
+    const moved = { x: 50, y: 20, width: 120, height: 80 };
+    const peer = { x: 300, y: 0, width: 120, height: 80 };
+    const link = {
+      ...base(),
+      relation: {
+        id: "r1",
+        kind: "influence" as const,
+        from: "a",
+        to: "b",
+        fromSide: "right" as const,
+        toSide: "left" as const,
+        via: [
+          { x: 180, y: 40 },
+          { x: 180, y: 120 },
+        ],
+      },
+      from: { x: 120, y: 40 },
+      to: { x: 300, y: 40 },
+    };
+    const r = previewLink(link, moved, peer, origin, peer);
+    expect(r.points.some((p) => Math.abs(p.x - 230) < 1 && Math.abs(p.y - 60) < 1)).toBe(true);
+    expect(r.points.some((p) => Math.abs(p.x - 230) < 1 && Math.abs(p.y - 140) < 1)).toBe(true);
+  });
 });

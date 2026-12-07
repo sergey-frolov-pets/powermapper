@@ -911,8 +911,93 @@ export function withUnpinned(doc: PowerMapDoc, id: string): PowerMapDoc {
 }
 
 /**
- * Закрепить карточку. Если передан prev — сдвигаем абсолютный along якорей
- * на этой карточке, чтобы позиция на грани осталась той же.
+ * Сдвиг via/labelAt при переносе концов связи.
+ * Оба конца с одним δ → δ; один конец → его δ; разные δ → среднее.
+ */
+export function linkGeometryDelta(
+  fromDelta: { dx: number; dy: number } | null,
+  toDelta: { dx: number; dy: number } | null,
+): { dx: number; dy: number } | null {
+  if (fromDelta && toDelta) {
+    if (fromDelta.dx === toDelta.dx && fromDelta.dy === toDelta.dy) return fromDelta;
+    return {
+      dx: Math.round((fromDelta.dx + toDelta.dx) / 2),
+      dy: Math.round((fromDelta.dy + toDelta.dy) / 2),
+    };
+  }
+  return fromDelta ?? toDelta;
+}
+
+function shiftRelationGeometry(
+  relation: Relation,
+  fromDelta: { dx: number; dy: number } | null,
+  toDelta: { dx: number; dy: number } | null,
+): Relation {
+  let next = relation;
+  if (fromDelta && next.fromSide && next.fromAlong !== undefined) {
+    next = {
+      ...next,
+      fromAlong: shiftAlong(next.fromSide, next.fromAlong, fromDelta.dx, fromDelta.dy),
+    };
+  }
+  if (toDelta && next.toSide && next.toAlong !== undefined) {
+    next = {
+      ...next,
+      toAlong: shiftAlong(next.toSide, next.toAlong, toDelta.dx, toDelta.dy),
+    };
+  }
+  const geo = linkGeometryDelta(fromDelta, toDelta);
+  if (!geo || (!geo.dx && !geo.dy)) return next;
+  if (next.via?.length) {
+    next = {
+      ...next,
+      via: next.via.map((p) => ({
+        x: Math.round(p.x + geo.dx),
+        y: Math.round(p.y + geo.dy),
+      })),
+    };
+  }
+  if (next.labelAt) {
+    next = {
+      ...next,
+      labelAt: {
+        x: Math.round(next.labelAt.x + geo.dx),
+        y: Math.round(next.labelAt.y + geo.dy),
+      },
+    };
+  }
+  return next;
+}
+
+/**
+ * Закрепить несколько карточек одним проходом: via/labelAt сдвигаются один раз
+ * (не на каждый конец), along — по своей карточке.
+ */
+export function withPinnedMany(
+  doc: PowerMapDoc,
+  moves: readonly { id: string; x: number; y: number; prev?: { x: number; y: number } }[],
+): PowerMapDoc {
+  if (!moves.length) return doc;
+  const deltas = new Map<string, { dx: number; dy: number }>();
+  const positions = { ...doc.positions };
+  for (const m of moves) {
+    const nx = Math.round(m.x);
+    const ny = Math.round(m.y);
+    positions[m.id] = { x: nx, y: ny, pinned: true as const };
+    const dx = m.prev ? nx - Math.round(m.prev.x) : 0;
+    const dy = m.prev ? ny - Math.round(m.prev.y) : 0;
+    if (dx || dy) deltas.set(m.id, { dx, dy });
+  }
+  if (!deltas.size) return { ...doc, positions };
+  const relations = doc.relations.map((r) =>
+    shiftRelationGeometry(r, deltas.get(r.from) ?? null, deltas.get(r.to) ?? null),
+  );
+  return { ...doc, positions, relations };
+}
+
+/**
+ * Закрепить карточку. Если передан prev — сдвигаем along якорей и via/labelAt
+ * связей этой карточки, чтобы изгибы ехали вместе с ней.
  */
 export function withPinned(
   doc: PowerMapDoc,
@@ -921,27 +1006,5 @@ export function withPinned(
   y: number,
   prev?: { x: number; y: number },
 ): PowerMapDoc {
-  const nx = Math.round(x);
-  const ny = Math.round(y);
-  const dx = prev ? nx - Math.round(prev.x) : 0;
-  const dy = prev ? ny - Math.round(prev.y) : 0;
-  const positions = { ...doc.positions, [id]: { x: nx, y: ny, pinned: true as const } };
-  if (!dx && !dy) return { ...doc, positions };
-  const relations = doc.relations.map((r) => {
-    let next = r;
-    if (r.from === id && r.fromSide && r.fromAlong !== undefined) {
-      next = {
-        ...next,
-        fromAlong: shiftAlong(r.fromSide, r.fromAlong, dx, dy),
-      };
-    }
-    if (r.to === id && r.toSide && r.toAlong !== undefined) {
-      next = {
-        ...next,
-        toAlong: shiftAlong(r.toSide, r.toAlong!, dx, dy),
-      };
-    }
-    return next;
-  });
-  return { ...doc, positions, relations };
+  return withPinnedMany(doc, [{ id, x, y, prev }]);
 }
