@@ -120,6 +120,28 @@ function facingSide(box: Box, toward: { x: number; y: number }): Side {
   return dy >= 0 ? "bottom" : "top";
 }
 
+export function oppositeSide(side: Side): Side {
+  if (side === "top") return "bottom";
+  if (side === "bottom") return "top";
+  if (side === "left") return "right";
+  return "left";
+}
+
+/**
+ * Противоположные грани «спиной» к цели: низ→верх при источнике ниже,
+ * верх→низ при источнике выше и т.п. Такая пара даёт обход снаружи
+ * (через низ к верхнему якорю) — запрещена.
+ */
+export function facesAway(from: Box, to: Box, fromSide: Side, toSide: Side): boolean {
+  const fc = centerOf(from);
+  const tc = centerOf(to);
+  if (fromSide === "bottom" && toSide === "top") return fc.y >= tc.y - 0.5;
+  if (fromSide === "top" && toSide === "bottom") return fc.y <= tc.y + 0.5;
+  if (fromSide === "right" && toSide === "left") return fc.x >= tc.x - 0.5;
+  if (fromSide === "left" && toSide === "right") return fc.x <= tc.x + 0.5;
+  return false;
+}
+
 /**
  * Стороны потока.
  * Подчинение — низ→верх / верх→низ.
@@ -134,7 +156,12 @@ export function preferredSidePair(
   via?: readonly { x: number; y: number }[],
 ): [Side, Side] {
   if (via && via.length) {
-    return [facingSide(from, via[0]), facingSide(to, via[via.length - 1])];
+    const viaPair: [Side, Side] = [
+      facingSide(from, via[0]),
+      facingSide(to, via[via.length - 1]),
+    ];
+    // Via не должна навязывать обход «спиной» (низ нижнего → верх верхнего).
+    if (!facesAway(from, to, viaPair[0], viaPair[1])) return viaPair;
   }
   const fc = centerOf(from);
   const tc = centerOf(to);
@@ -160,6 +187,27 @@ export function preferredSidePair(
     : dy >= 0
       ? ["bottom", "top"]
       : ["top", "bottom"];
+}
+
+/**
+ * Итоговая пара граней: явные (после драга) или авто, без «спиной к цели».
+ * Обход через низ к верхнему якорю и зеркальные случаи сбрасываем.
+ */
+export function resolveSidePair(
+  from: Box,
+  to: Box,
+  kind: string,
+  via?: readonly { x: number; y: number }[],
+  fromSide?: Side,
+  toSide?: Side,
+): [Side, Side] {
+  const auto = preferredSidePair(from, to, kind, via);
+  let pair: [Side, Side] = [fromSide ?? auto[0], toSide ?? auto[1]];
+  if (!facesAway(from, to, pair[0], pair[1])) return pair;
+  // Явные/via дали обход — берём авто без via, затем зеркало.
+  pair = preferredSidePair(from, to, kind, undefined);
+  if (!facesAway(from, to, pair[0], pair[1])) return pair;
+  return [oppositeSide(pair[0]), oppositeSide(pair[1])];
 }
 
 function alongKey(side: Side, peer: Box): number {
@@ -199,11 +247,16 @@ export function assignPorts(
     const from = cards.get(link.fromId);
     const to = cards.get(link.toId);
     if (!from || !to) continue;
-    const auto = preferredSidePair(from, to, link.kind, link.via);
-    // Явные грани (после драга якоря) не трогаем — иначе связь «возвращается».
-    // Авто для рангового влияния уже даёт верх/низ в preferredSidePair.
-    const fromSide = link.fromSide ?? auto[0];
-    const toSide = link.toSide ?? auto[1];
+    // Явные грани держим, но «спиной к цели» (обход через низ к верху) —
+    // сбрасываем на встречные; иначе sticky/драг рисует петлю вокруг карты.
+    const [fromSide, toSide] = resolveSidePair(
+      from,
+      to,
+      link.kind,
+      link.via,
+      link.fromSide,
+      link.toSide,
+    );
     sides.set(link.id, { fromSide, toSide });
     base.set(link.id, corridorBase(from, to, fromSide, toSide));
     axis.set(link.id, isHorizontal(fromSide) ? "x" : "y");

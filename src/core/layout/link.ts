@@ -502,11 +502,51 @@ function finishElbow(points: Pt[], from: Pt, to: Pt): Geometry {
  * Простой L/Z/U через пятачки — когда A* дал змея.
  * Same-side: шина снаружи чужих карточек (far-U), не Z сквозь соседа.
  */
-function sideFromNormal(n: Pt): "top" | "bottom" | "left" | "right" {
+function sideFromNormal(n: Pt): Side {
   if (n.y < -0.5) return "top";
   if (n.y > 0.5) return "bottom";
   if (n.x < -0.5) return "left";
   return "right";
+}
+
+function flipSide(side: Side): Side {
+  if (side === "top") return "bottom";
+  if (side === "bottom") return "top";
+  if (side === "left") return "right";
+  return "left";
+}
+
+/** Противоположные грани спиной к цели — обход снаружи (через низ к верху). */
+function portsFaceAway(from: Box, to: Box, fromSide: Side, toSide: Side): boolean {
+  const fc = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  const tc = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+  if (fromSide === "bottom" && toSide === "top") return fc.y >= tc.y - 0.5;
+  if (fromSide === "top" && toSide === "bottom") return fc.y <= tc.y + 0.5;
+  if (fromSide === "right" && toSide === "left") return fc.x >= tc.x - 0.5;
+  if (fromSide === "left" && toSide === "right") return fc.x <= tc.x + 0.5;
+  return false;
+}
+
+/**
+ * Порты «спиной» к цели (низ нижнего → верх верхнего) зеркалим на встречные.
+ * Иначе smoothstep/A* рисуют обход вокруг карты.
+ */
+function facingPorts(
+  from: Box,
+  to: Box,
+  fromPort: Port | undefined,
+  toPort: Port | undefined,
+): { fromPort?: Port; toPort?: Port } {
+  if (!fromPort || !toPort) return { fromPort, toPort };
+  const fromSide = sideFromNormal(fromPort.normal);
+  const toSide = sideFromNormal(toPort.normal);
+  if (!portsFaceAway(from, to, fromSide, toSide)) return { fromPort, toPort };
+  const towardTo = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+  const towardFrom = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  return {
+    fromPort: portOn(from, flipSide(fromSide), towardTo),
+    toPort: portOn(to, flipSide(toSide), towardFrom),
+  };
 }
 
 function forcedStubElbow(
@@ -601,14 +641,17 @@ function forcedStubElbow(
 
 function elbowGeometry(input: GeometryInput): Geometry {
   const via = input.via;
+  const ports = facingPorts(input.from, input.to, input.fromPort, input.toPort);
+  const fromPort = ports.fromPort;
+  const toPort = ports.toPort;
   if (!via.length) {
     const quick = quickElbow(
       input.from,
       input.to,
       input.obstacles,
       input.gap,
-      input.fromPort,
-      input.toPort,
+      fromPort,
+      toPort,
     );
     // Far-U с пятачками даёт до 4 изгибов — это норма, не A*-змей.
     if (quick && bendCount(quick.points) <= 4) {
@@ -617,9 +660,9 @@ function elbowGeometry(input: GeometryInput): Geometry {
   }
 
   // Фиксированные якоря: обход препятствий от пятачков (A*), с via — через опоры.
-  if (input.fromPort && input.toPort) {
-    const portA = input.fromPort;
-    const portB = input.toPort;
+  if (fromPort && toPort) {
+    const portA = fromPort;
+    const portB = toPort;
     const own = [inflate(input.from, input.gap), inflate(input.to, input.gap)];
     const stubA = stubOf(portA, input.gap, input.obstacles, own);
     const stubB = stubOf(portB, input.gap, input.obstacles, own);
@@ -914,16 +957,17 @@ function normalAlignedBezier(
 
 function curveGeometry(input: GeometryInput): Geometry {
   const via = input.via;
+  const ports = facingPorts(input.from, input.to, input.fromPort, input.toPort);
   const toCenter = { x: input.to.x + input.to.width / 2, y: input.to.y + input.to.height / 2 };
   const fromCenter = {
     x: input.from.x + input.from.width / 2,
     y: input.from.y + input.from.height / 2,
   };
-  const start = input.fromPort?.point ?? borderPoint(input.from, via.length ? via[0] : toCenter);
+  const start = ports.fromPort?.point ?? borderPoint(input.from, via.length ? via[0] : toCenter);
   const end =
-    input.toPort?.point ?? borderPoint(input.to, via.length ? via[via.length - 1] : fromCenter);
-  const fromN = input.fromPort?.normal ?? normalAtBorder(input.from, start);
-  const toN = input.toPort?.normal ?? normalAtBorder(input.to, end);
+    ports.toPort?.point ?? borderPoint(input.to, via.length ? via[via.length - 1] : fromCenter);
+  const fromN = ports.fromPort?.normal ?? normalAtBorder(input.from, start);
+  const toN = ports.toPort?.normal ?? normalAtBorder(input.to, end);
   const lane = input.lane ?? 0;
 
   const foreign = input.obstacles.filter((r) => {
@@ -970,7 +1014,11 @@ function curveGeometry(input: GeometryInput): Geometry {
     return aligned;
   }
 
-  const soft = softOrthoCurve(input, start, end);
+  const soft = softOrthoCurve(
+    { ...input, fromPort: ports.fromPort, toPort: ports.toPort },
+    start,
+    end,
+  );
   if (soft) return soft;
   return aligned;
 }
