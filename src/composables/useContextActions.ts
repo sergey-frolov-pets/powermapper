@@ -32,6 +32,7 @@ import {
 } from "@/core/edit/ops";
 import {
   edgePanelAt,
+  emptySpotActions,
   type ImportGroupOption,
   type PanelAction,
   type PanelSpec,
@@ -82,8 +83,8 @@ export function useContextActions(deps: ContextActionsDeps) {
   const pendingDelete = ref<{ cards: string[]; edges: string[] } | null>(null);
   let deleteTimer: ReturnType<typeof setTimeout> | undefined;
   const clipboard = ref<ClipboardPayload | null>(null);
-  /** Точка тапа по пустому месту после копирования — панель с кнопкой «Вставить». */
-  const pasteSpot = ref<{ x: number; y: number } | null>(null);
+  /** Точка тапа/ПКМ по пустому месту — всплывающая ActionPanel (создать / вставить). */
+  const spotAt = ref<{ x: number; y: number } | null>(null);
   const teamDialog = ref<{ mode: "create" | "edit"; teamId?: string; parent?: string } | null>(null);
   const teamDelete = ref<string | null>(null);
   const importAt = ref<{ x: number; y: number } | null>(null);
@@ -96,7 +97,6 @@ export function useContextActions(deps: ContextActionsDeps) {
     y: number;
     target: Target | null;
     point: { x: number; y: number };
-    spot?: boolean;
   } | null>(null);
   /** Режим «Добавить связь»: ждём клик по целевой карточке. */
   const linkFrom = ref<string | null>(null);
@@ -107,11 +107,11 @@ export function useContextActions(deps: ContextActionsDeps) {
     if (deleteTimer) clearTimeout(deleteTimer);
   });
 
-  // Выделение объекта снимает режим «вставить сюда».
+  // Выделение объекта снимает панель по пустому месту.
   watch(
     () => deps.selection.value,
     (s) => {
-      if (s.cards.length || s.edges.length || s.teams.length) pasteSpot.value = null;
+      if (s.cards.length || s.edges.length || s.teams.length) spotAt.value = null;
     },
   );
 
@@ -124,17 +124,11 @@ export function useContextActions(deps: ContextActionsDeps) {
     if (!d || !l) return null;
     const s = deps.selection.value;
 
-    // После копирования: тап по пустому месту показывает кнопку «Вставить».
-    if (
-      pasteSpot.value &&
-      clipboardReady.value &&
-      !s.cards.length &&
-      !s.edges.length &&
-      !s.teams.length
-    ) {
+    // Тап по пустому: новая карточка / группа / .mmd (+ «Вставить» при буфере).
+    if (spotAt.value && !s.cards.length && !s.edges.length && !s.teams.length) {
       return {
-        at: pasteSpot.value,
-        actions: [{ id: "paste", title: "Вставить", icon: "paste" }],
+        at: spotAt.value,
+        actions: emptySpotActions(clipboardReady.value),
       };
     }
 
@@ -460,7 +454,7 @@ export function useContextActions(deps: ContextActionsDeps) {
       if (selected.has(card.id)) positions[card.id] = { x: card.x, y: card.y };
     }
     clipboard.value = copySelection(deps.doc.value, deps.selection.value.cards, positions);
-    pasteSpot.value = null;
+    spotAt.value = null;
     const n = clipboard.value.people.length;
     const links = clipboard.value.relations.length;
     deps.say(
@@ -476,11 +470,11 @@ export function useContextActions(deps: ContextActionsDeps) {
     if (!d || !payload) return;
     const point =
       at ??
-      pasteSpot.value ??
+      spotAt.value ??
       deps.getCanvas()?.pointerWorld() ??
       deps.layout.value?.origin ??
       { x: 40, y: 40 };
-    pasteSpot.value = null;
+    spotAt.value = null;
     const res = pasteClipboard(d, payload, point);
     if (!res.ids.length) return;
     deps.applyDoc(res.doc, `вставка (${res.ids.length})`);
@@ -646,12 +640,19 @@ export function useContextActions(deps: ContextActionsDeps) {
   }
 
   function onPanelAction(id: string): void {
+    const at = spotAt.value;
     if (id === "boss" || id === "colleague" || id === "subordinate") addRelativeCard(id);
     else if (id === "add-link") beginAddLink();
     else if (id === "duplicate") duplicateSelection();
     else if (id === "copy") copySelected();
     else if (id === "paste") pasteHere();
-    else if (id === "group") createGroupFromSelection();
+    else if (id === "new" && at) void createAt(at);
+    else if (id === "new-group" && at) void createGroupAt(at);
+    else if (id === "group-import" && at) {
+      importAt.value = at;
+      spotAt.value = null;
+      groupFile.value?.click();
+    } else if (id === "group") createGroupFromSelection();
     else if (id === "delete") askDelete();
     else if (id === "props") deps.openInspector();
     else if (id === "edge-add-node") addEdgeNode();
@@ -710,31 +711,26 @@ export function useContextActions(deps: ContextActionsDeps) {
   ): void {
     if (target) {
       deps.onPick(target, false);
-      pasteSpot.value = null;
+      spotAt.value = null;
       ctxMenu.value = { x: screen.x, y: screen.y, target, point };
       return;
     }
     deps.clearSelection();
-    // ПКМ по пустому месту при непустом буфере — та же панель «Вставить».
-    if (clipboardReady.value) {
-      pasteSpot.value = point;
-      ctxMenu.value = null;
-      return;
-    }
-    pasteSpot.value = null;
-    ctxMenu.value = { x: screen.x, y: screen.y, target: null, point };
+    // ПКМ по пустому — та же ActionPanel, что и по тапу.
+    spotAt.value = point;
+    ctxMenu.value = null;
   }
 
-  function onSpotMenu(point: { x: number; y: number }, screen: { x: number; y: number }): void {
+  function onSpotMenu(point: { x: number; y: number }, _screen: { x: number; y: number }): void {
     deps.clearSelection();
-    // Тап по свободному месту после копирования → кнопка «Вставить» на панели.
-    if (clipboardReady.value) {
-      pasteSpot.value = point;
-      ctxMenu.value = null;
-      return;
-    }
-    pasteSpot.value = null;
-    ctxMenu.value = { x: screen.x, y: screen.y, target: null, point, spot: true };
+    spotAt.value = point;
+    ctxMenu.value = null;
+  }
+
+  function dismissSpot(): boolean {
+    if (!spotAt.value) return false;
+    spotAt.value = null;
+    return true;
   }
 
   const ctxItems = computed<MenuItem[]>(() => {
@@ -757,16 +753,6 @@ export function useContextActions(deps: ContextActionsDeps) {
       if (relation?.via?.length) items.push({ id: "straighten", label: "Убрать изгибы", before: true });
       items.push({ id: "delete-edge", label: "Удалить связь", before: !relation?.via?.length });
       items.push({ id: "new", label: "Новая карточка здесь", before: true });
-      return items;
-    }
-    if (ctxMenu.value?.spot) {
-      const items: MenuItem[] = [];
-      if (clipboardReady.value) items.push({ id: "paste", label: "Вставить" });
-      items.push(
-        { id: "new", label: "Новая карточка" },
-        { id: "new-group", label: "Новая группа" },
-        { id: "group-import", label: "Группа из .mmd…" },
-      );
       return items;
     }
     return [
@@ -857,6 +843,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     onPanelAction,
     onContext,
     onSpotMenu,
+    dismissSpot,
     onCtxPick,
     onStripUpdate,
     addLinkType,

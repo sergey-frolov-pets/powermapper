@@ -1,5 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { EDGE_PANEL_GAP, EDGE_PANEL_W, edgePanelAt, edgePanelHeight } from "./panel";
+import {
+  EDGE_PANEL_GAP,
+  EDGE_PANEL_W,
+  edgePanelAt,
+  edgePanelHeight,
+  emptySpotActions,
+} from "./panel";
+
+describe("emptySpotActions", () => {
+  it("без буфера — три кнопки создания", () => {
+    expect(emptySpotActions(false).map((a) => a.id)).toEqual([
+      "new",
+      "new-group",
+      "group-import",
+    ]);
+  });
+
+  it("с буфером — «Вставить» первой", () => {
+    expect(emptySpotActions(true).map((a) => a.id)).toEqual([
+      "paste",
+      "new",
+      "new-group",
+      "group-import",
+    ]);
+  });
+});
 
 describe("edgePanelAt", () => {
   it("не накрывает горизонтальную связь: зазор до хорды ≥ половины панели", () => {

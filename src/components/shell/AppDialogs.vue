@@ -18,7 +18,7 @@ import type { PhotoMatchPlan } from "@/core/photo/match";
 import type { MmdProfile } from "@/core/files";
 
 defineProps<{
-  ctxMenu: { x: number; y: number; target: unknown; point: { x: number; y: number }; spot?: boolean } | null;
+  ctxMenu: { x: number; y: number; target: unknown; point: { x: number; y: number } } | null;
   ctxItems: MenuItem[];
   teamDialog: { mode: "create" | "edit"; teamId?: string; parent?: string } | null;
   teamDelete: string | null;

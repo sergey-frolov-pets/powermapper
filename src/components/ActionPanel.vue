@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Всплывающая панель иконок у карточки, связи или группы (BL-166 / BL-197 / BL-204).
- * Компактная колонка; подписи — тултипы на hover / long-press.
+ * Всплывающая панель иконок у карточки, связи, группы или пустого места
+ * (BL-166 / BL-197 / BL-204 / BL-214). Компактная колонка; подписи — тултипы.
  */
 import ActionPanelButton from "./ActionPanelButton.vue";
 import type { PanelAction, PanelIcon } from "@/core/edit/panel";
