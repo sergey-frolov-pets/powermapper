@@ -59,7 +59,7 @@ const actions = useContextActions({
 const {
   pendingDelete, teamDialog, teamDelete, groupFile, pendingGroups, ctxMenu, ctxItems, panel, pinnedNow,
   patchPerson, patchMany, patchRelation, onMove, onMoveMany, onRoute, onWaypointDelete, askDelete, doDelete,
-  deleteRelationsOnly, duplicateSelection, addLink, relayoutAll, unpin, copySelected, pasteHere, expandTeam,
+  deleteRelationsOnly, addLink, relayoutAll, unpin, copySelected, pasteHere, expandTeam,
   saveTeam, deleteGroup, onGroupFile, insertGroups, onPanelAction, onContext, onSpotMenu, dismissSpot, onCtxPick,
   onStripUpdate, addLinkType, patchLinkType, deleteLinkType, toggleComms, toggleLegend,
   consumeLinkPick, cancelAddLink, cancelLabelMove, finishLabelMove, labelMoveEdge,
@@ -240,9 +240,8 @@ shortcuts.register({ id: "redo-alt", label: "Повторить (альтерн�
 shortcuts.register({ id: "delete", label: "Удалить выбранное", combo: "Delete", run: () => askDelete() });
 shortcuts.register({ id: "delete-backspace", label: "Удалить выбранное", combo: "Backspace", run: () => askDelete() });
 shortcuts.register({ id: "relayout", label: "Авто-раскладка", combo: "L", run: () => void relayoutAll(true) });
-shortcuts.register({ id: "duplicate", label: "Дублировать карточку", combo: "Ctrl+D", run: () => duplicateSelection() });
-shortcuts.register({ id: "copy", label: "Скопировать карточки", combo: "Ctrl+C", run: () => copySelected() });
-shortcuts.register({ id: "paste", label: "Вставить карточки", combo: "Ctrl+V", run: () => pasteHere() });
+shortcuts.register({ id: "copy", label: "Копировать в буфер", combo: "Ctrl+C", run: () => copySelected() });
+shortcuts.register({ id: "paste", label: "Вставить", combo: "Ctrl+V", run: () => pasteHere() });
 registerNudgeShortcuts(shortcuts, {
   selection,
   layout,
@@ -371,7 +370,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @waypoint-remove-in-panel="(i) => inspectorRelation && onWaypointDelete(inspectorRelation.id, i)"
       @waypoint-pick-in-panel="(i) => inspectorRelation && onWaypointPick(inspectorRelation.id, i)"
       @select-relation="(id) => setSelection({ cards: [], edges: [id], teams: [] })"
-      @delete-relations="deleteRelationsOnly" @ask-delete="askDelete" @duplicate="duplicateSelection"
+      @delete-relations="deleteRelationsOnly" @ask-delete="askDelete" @copy="copySelected"
       @unpin="unpin" @add-relation="addLink" @photo-upload="uploadPhoto" @photo-reset="resetPhoto"
       @close-inspector="closeInspector"
       @present-stop="present.stop()" @present-regenerate="present.regenerate()"

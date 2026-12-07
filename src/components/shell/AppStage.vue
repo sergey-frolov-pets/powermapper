@@ -74,7 +74,7 @@ const emit = defineEmits<{
   selectRelation: [id: string];
   deleteRelations: [ids: string[]];
   askDelete: [];
-  duplicate: [];
+  copy: [];
   unpin: [id: string];
   addRelation: [from: string, to: string, kind: Relation["kind"]];
   photoUpload: [file: File];
@@ -262,7 +262,7 @@ defineExpose({
       @select-relation="emit('selectRelation', $event)"
       @delete-relations="emit('deleteRelations', $event)"
       @delete="emit('askDelete')"
-      @duplicate="emit('duplicate')"
+      @copy="emit('copy')"
       @unpin="emit('unpin', $event)"
       @add-relation="(from, to, kind) => emit('addRelation', from, to, kind)"
       @photo-upload="emit('photoUpload', $event)"

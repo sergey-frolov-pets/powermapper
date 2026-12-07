@@ -35,7 +35,7 @@ const emit = defineEmits<{
   "update:newTo": [value: string];
   "update:newKind": [value: Relation["kind"]];
   addRelation: [];
-  duplicate: [];
+  copy: [];
   askDelete: [];
   setFileInput: [el: HTMLInputElement | null];
 }>();
@@ -242,7 +242,7 @@ function nameOf(people: Person[], id: string): string {
   </section>
 
   <footer>
-    <button type="button" @click="emit('duplicate')">Дублировать</button>
+    <button type="button" @click="emit('copy')">Копировать в буфер</button>
     <button type="button" class="danger" :class="{ confirm: confirmDelete }" @click="emit('askDelete')">
       {{ confirmDelete ? "Точно удалить?" : "Удалить" }}
     </button>

@@ -10,11 +10,10 @@ import {
   addRelative,
   assignTeam,
   copySelection,
+  copyTeam,
   createTeam,
   dissolveTeam,
-  duplicatePeople,
   expandTeamLevel,
-  duplicateTeam,
   groupCards,
   importGroups,
   pasteClipboard,
@@ -116,7 +115,9 @@ export function useContextActions(deps: ContextActionsDeps) {
   );
 
   const pinnedNow = computed(() => (deps.doc.value ? pinnedCount(deps.doc.value) : 0));
-  const clipboardReady = computed(() => Boolean(clipboard.value?.people.length));
+  const clipboardReady = computed(
+    () => Boolean(clipboard.value?.people.length || clipboard.value?.teams?.length),
+  );
 
   const panel = computed<PanelSpec | null>(() => {
     const d = deps.doc.value;
@@ -138,7 +139,7 @@ export function useContextActions(deps: ContextActionsDeps) {
       const actions: PanelAction[] = [
         { id: "team-props", title: "Свойства группы", icon: "props" },
         { id: "team-subgroup", title: "Вложенная группа", icon: "subgroup" },
-        { id: "team-duplicate", title: "Дублировать группу", icon: "duplicate" },
+        { id: "team-copy", title: "Копировать в буфер", icon: "copy" },
         { id: "team-delete", title: "Удалить группу", icon: "trash", danger: true },
       ];
       return { at: { x: frame.x + frame.width, y: frame.y + frame.height / 2 }, actions };
@@ -195,7 +196,7 @@ export function useContextActions(deps: ContextActionsDeps) {
       );
     }
     actions.push(
-      { id: "copy", title: "Скопировать", icon: "copy" },
+      { id: "copy", title: "Копировать в буфер", icon: "copy" },
       { id: "group", title: "Создать группу из выделенных", icon: "group" },
       { id: "delete", title: "Удалить", icon: "trash", danger: true },
     );
@@ -343,16 +344,6 @@ export function useContextActions(deps: ContextActionsDeps) {
     deps.setSelection({ ...deps.selection.value, edges: [] });
   }
 
-  function duplicateSelection(): void {
-    if (!deps.doc.value || !deps.selection.value.cards.length) return;
-    const positions: Record<string, { x: number; y: number }> = {};
-    for (const card of deps.layout.value?.cards ?? []) positions[card.id] = { x: card.x, y: card.y };
-    const res = duplicatePeople(deps.doc.value, deps.selection.value.cards, { positions });
-    if (res.doc === deps.doc.value) return;
-    deps.applyDoc(res.doc, `дублирование (${res.ids.length})`);
-    deps.setSelection({ cards: res.ids, edges: [], teams: [] });
-  }
-
   async function createAt(point: { x: number; y: number }, team?: string): Promise<void> {
     if (!deps.doc.value) return;
     const res = addPerson(deps.doc.value, { name: "Новая карточка", at: point, team });
@@ -446,22 +437,59 @@ export function useContextActions(deps: ContextActionsDeps) {
     deps.setSelection({ cards: [res.id], edges: [], teams: [] });
   }
 
-  function copySelected(): void {
-    if (!deps.doc.value || !deps.selection.value.cards.length) return;
+  function layoutPositionsOf(ids: Iterable<string>): Record<string, { x: number; y: number }> {
+    const want = new Set(ids);
     const positions: Record<string, { x: number; y: number }> = {};
-    const selected = new Set(deps.selection.value.cards);
     for (const card of deps.layout.value?.cards ?? []) {
-      if (selected.has(card.id)) positions[card.id] = { x: card.x, y: card.y };
+      if (want.has(card.id)) positions[card.id] = { x: card.x, y: card.y };
     }
-    clipboard.value = copySelection(deps.doc.value, deps.selection.value.cards, positions);
-    spotAt.value = null;
-    const n = clipboard.value.people.length;
-    const links = clipboard.value.relations.length;
+    return positions;
+  }
+
+  function announceCopy(payload: ClipboardPayload): void {
+    const n = payload.people.length;
+    const links = payload.relations.length;
+    const groups = payload.teams?.length ?? 0;
+    if (groups) {
+      deps.say(
+        links
+          ? `скопировано групп: ${groups}, карточек: ${n}, связей: ${links} — тапните свободное место`
+          : `скопировано групп: ${groups}, карточек: ${n} — тапните свободное место`,
+      );
+      return;
+    }
     deps.say(
       links
         ? `скопировано карточек: ${n}, связей внутри: ${links} — тапните свободное место`
         : `скопировано карточек: ${n} — тапните свободное место`,
     );
+  }
+
+  function copyGroup(teamId: string): void {
+    if (!deps.doc.value || !teamId) return;
+    const positions: Record<string, { x: number; y: number }> = {};
+    for (const card of deps.layout.value?.cards ?? []) {
+      positions[card.id] = { x: card.x, y: card.y };
+    }
+    const payload = copyTeam(deps.doc.value, teamId, positions);
+    if (!payload.teams?.length && !payload.people.length) return;
+    clipboard.value = payload;
+    spotAt.value = null;
+    announceCopy(payload);
+  }
+
+  function copySelected(): void {
+    const d = deps.doc.value;
+    if (!d) return;
+    const s = deps.selection.value;
+    if (s.teams.length === 1 && !s.cards.length && !s.edges.length) {
+      copyGroup(s.teams[0]);
+      return;
+    }
+    if (!s.cards.length) return;
+    clipboard.value = copySelection(d, s.cards, layoutPositionsOf(s.cards));
+    spotAt.value = null;
+    announceCopy(clipboard.value);
   }
 
   function pasteHere(at?: { x: number; y: number }): void {
@@ -476,9 +504,16 @@ export function useContextActions(deps: ContextActionsDeps) {
       { x: 40, y: 40 };
     spotAt.value = null;
     const res = pasteClipboard(d, payload, point);
-    if (!res.ids.length) return;
-    deps.applyDoc(res.doc, `вставка (${res.ids.length})`);
-    deps.setSelection({ cards: res.ids, edges: [], teams: [] });
+    if (!res.ids.length && !res.teamIds.length) return;
+    deps.applyDoc(
+      res.doc,
+      res.teamIds.length ? `вставка группы (${res.ids.length})` : `вставка (${res.ids.length})`,
+    );
+    if (res.teamIds.length) {
+      deps.setSelection({ cards: [], edges: [], teams: [res.teamIds[0]] });
+    } else {
+      deps.setSelection({ cards: res.ids, edges: [], teams: [] });
+    }
     deps.say(
       payload.relations.length
         ? `вставлено карточек: ${res.ids.length}, связей: ${payload.relations.length}`
@@ -529,17 +564,6 @@ export function useContextActions(deps: ContextActionsDeps) {
       deps.setSelection({ cards: [], edges: [], teams: [res.id] });
     }
     teamDialog.value = null;
-  }
-
-  function duplicateGroup(teamId: string): void {
-    const d = deps.doc.value;
-    if (!d || !teamId) return;
-    const positions: Record<string, { x: number; y: number }> = {};
-    for (const card of deps.layout.value?.cards ?? []) positions[card.id] = { x: card.x, y: card.y };
-    const res = duplicateTeam(d, teamId, { positions });
-    if (!res.teamId) return;
-    deps.applyDoc(res.doc, `дублирование группы (${res.ids.length})`);
-    deps.setSelection({ cards: [], edges: [], teams: [res.teamId] });
   }
 
   function deleteGroup(mode: "keep" | "people"): void {
@@ -643,7 +667,6 @@ export function useContextActions(deps: ContextActionsDeps) {
     const at = spotAt.value;
     if (id === "boss" || id === "colleague" || id === "subordinate") addRelativeCard(id);
     else if (id === "add-link") beginAddLink();
-    else if (id === "duplicate") duplicateSelection();
     else if (id === "copy") copySelected();
     else if (id === "paste") pasteHere();
     else if (id === "new" && at) void createAt(at);
@@ -671,7 +694,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     } else if (id === "team-props") teamDialog.value = { mode: "edit", teamId: deps.selection.value.teams[0] };
     else if (id === "team-subgroup") {
       teamDialog.value = { mode: "create", parent: deps.selection.value.teams[0] };
-    } else if (id === "team-duplicate") duplicateGroup(deps.selection.value.teams[0]);
+    } else if (id === "team-copy") copyGroup(deps.selection.value.teams[0]);
     else if (id === "team-delete") teamDelete.value = deps.selection.value.teams[0];
   }
 
@@ -737,7 +760,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     const target = ctxMenu.value?.target;
     if (target?.kind === "card") {
       return [
-        { id: "duplicate", label: "Дублировать" },
+        { id: "copy", label: "Копировать в буфер" },
         { id: "delete", label: "Удалить карточку" },
         { id: "new", label: "Новая карточка здесь", before: true },
       ];
@@ -767,7 +790,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     const target = ctxMenu.value?.target;
     ctxMenu.value = null;
     if (id === "paste") pasteHere(at);
-    else if (id === "duplicate") duplicateSelection();
+    else if (id === "copy") copySelected();
     else if (id === "delete") askDelete();
     else if (id === "delete-edge") {
       pendingDelete.value = { cards: [], edges: [...deps.selection.value.edges] };
@@ -828,7 +851,6 @@ export function useContextActions(deps: ContextActionsDeps) {
     askDelete,
     doDelete,
     deleteRelationsOnly,
-    duplicateSelection,
     createAt,
     addLink,
     relayoutAll,

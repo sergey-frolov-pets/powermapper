@@ -27,7 +27,7 @@ const emit = defineEmits<{
   (e: "select-relation", id: string): void;
   (e: "delete-relations", ids: string[]): void;
   (e: "delete"): void;
-  (e: "duplicate"): void;
+  (e: "copy"): void;
   (e: "unpin", id: string): void;
   (e: "add-relation", from: string, to: string, kind: Relation["kind"]): void;
   (e: "photo-upload", file: File): void;
@@ -154,7 +154,7 @@ defineExpose({ focusId });
         </select>
       </label>
       <div class="row">
-        <button type="button" @click="emit('duplicate')">Дублировать</button>
+        <button type="button" @click="emit('copy')">Копировать в буфер</button>
         <button type="button" class="danger" :class="{ confirm: confirmDelete }" @click="askDelete">
           {{ confirmDelete ? "Точно удалить?" : "Удалить" }}
         </button>
@@ -193,7 +193,7 @@ defineExpose({ focusId });
       @update:new-to="newTo = $event"
       @update:new-kind="newKind = $event"
       @add-relation="addRelation"
-      @duplicate="emit('duplicate')"
+      @copy="emit('copy')"
       @ask-delete="askDelete"
       @set-file-input="(el) => { fileInput = el }"
     />
