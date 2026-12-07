@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { assignPorts, evenEdgeSlots, portAt, preferredSidePair, PORT_GAP } from "./ports";
-import { cornerInset } from "./link";
+import {
+  assignPorts,
+  evenEdgeSlots,
+  facesAway,
+  portAt,
+  preferredSidePair,
+  resolveSidePair,
+  PORT_GAP,
+} from "./ports";
+import { cornerInset, linkGeometry } from "./link";
 import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout } from "./layout";
 import { SAMPLE_TEAMS } from "@/samples";
+import { inflate } from "./ortho";
 
 describe("evenEdgeSlots", () => {
   it("равномерно: 1 → середина, n → i/(n+1)", () => {
@@ -34,6 +43,72 @@ describe("preferredSidePair", () => {
     const parent = { x: 40, y: 0, width: 120, height: 144 };
     expect(preferredSidePair(child, parent, "influence")).toEqual(["top", "bottom"]);
     expect(preferredSidePair(parent, child, "influence")).toEqual(["bottom", "top"]);
+  });
+});
+
+describe("facesAway / resolveSidePair", () => {
+  const lower = { x: 0, y: 200, width: 120, height: 140 };
+  const upper = { x: 200, y: 0, width: 120, height: 140 };
+
+  it("низ→верх при источнике ниже — спиной", () => {
+    expect(facesAway(lower, upper, "bottom", "top")).toBe(true);
+    expect(facesAway(lower, upper, "top", "bottom")).toBe(false);
+    expect(facesAway(upper, lower, "bottom", "top")).toBe(false);
+  });
+
+  it("resolve сбрасывает обход через низ к верхнему якорю", () => {
+    expect(resolveSidePair(lower, upper, "influence", undefined, "bottom", "top")).toEqual([
+      "top",
+      "bottom",
+    ]);
+  });
+
+  it("assignPorts не оставляет bottom→top на нижнем→верхнем", () => {
+    const cards = new Map([
+      ["cfo", { id: "cfo", ...lower }],
+      ["ceo", { id: "ceo", ...upper }],
+    ]);
+    const ports = assignPorts(
+      [
+        {
+          id: "bad",
+          fromId: "cfo",
+          toId: "ceo",
+          kind: "influence",
+          fromSide: "bottom",
+          toSide: "top",
+        },
+      ],
+      cards,
+    );
+    const ends = ports.get("bad")!;
+    expect(ends.fromSide).toBe("top");
+    expect(ends.toSide).toBe("bottom");
+    expect(ends.from.point.y).toBe(lower.y);
+    expect(ends.to.point.y).toBe(upper.y + upper.height);
+  });
+
+  it("ломаная не уходит ниже обеих карточек при «спиной» портах", () => {
+    const fromPort = portAt(lower, "bottom", lower.x + lower.width / 2);
+    const toPort = portAt(upper, "top", upper.x + upper.width / 2);
+    const geo = linkGeometry({
+      from: lower,
+      to: upper,
+      shape: "elbow",
+      via: [],
+      obstacles: [inflate(lower, 12), inflate(upper, 12)],
+      gap: 12,
+      fromPort,
+      toPort,
+    });
+    const maxY = Math.max(...geo.points.map((p) => p.y));
+    const minCardY = Math.min(lower.y, upper.y);
+    const maxCardBottom = Math.max(lower.y + lower.height, upper.y + upper.height);
+    // Трасса между карточками, не петля ниже низа.
+    expect(maxY).toBeLessThanOrEqual(maxCardBottom + 1);
+    expect(Math.min(...geo.points.map((p) => p.y))).toBeGreaterThanOrEqual(minCardY - 1);
+    expect(geo.from.y).toBe(lower.y);
+    expect(geo.to.y).toBe(upper.y + upper.height);
   });
 });
 
