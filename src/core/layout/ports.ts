@@ -171,14 +171,15 @@ export function preferredSidePair(
   const absDy = Math.abs(dy);
   const rankGap = absDy >= Math.max(from.height, to.height) * 0.55;
 
-  if (kind === "reports") {
-    return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
-  }
-  if (rankGap) {
-    return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
-  }
-  if (absDy < Math.max(36, Math.min(from.height, to.height) * 0.35)) {
+  // Как code2graph crossTeamRoute: при перекрытии карточек по Y (>8) —
+  // боковые порты, иначе полка низ→верх / дуга влияния.
+  const overlapY =
+    Math.min(from.y + from.height, to.y + to.height) - Math.max(from.y, to.y);
+  if (overlapY > 8) {
     return dx >= 0 ? ["right", "left"] : ["left", "right"];
+  }
+  if (kind === "reports" || rankGap) {
+    return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
   }
   return absDx >= absDy
     ? dx >= 0

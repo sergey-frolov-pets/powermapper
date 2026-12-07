@@ -176,8 +176,11 @@ export function useContextActions(deps: ContextActionsDeps) {
         { id: "props", title: "Свойства связи", icon: "props" },
         { id: "edge-delete", title: "Удалить связь", icon: "trash", danger: true },
       );
+      const otherPaths = l.links
+        .filter((other) => other.id !== link.id)
+        .map((other) => other.points);
       return {
-        at: edgePanelAt(link, l.cards, actions.length),
+        at: edgePanelAt(link, l.cards, actions.length, { otherPaths }),
         actions,
         place: "topLeft",
       };

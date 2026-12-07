@@ -65,8 +65,9 @@ export function emptySpotActions(clipboardReady: boolean): PanelAction[] {
 }
 
 /**
- * Зазор от трассы до центра панели (React Flow / Figma: toolbar beside longest
- * segment, не на path). На таче чуть больше — палец не перекрывает линию.
+ * Минимальный зазор от трассы до центра панели.
+ * Реальный зазор считается от половины высоты панели — иначе 4 кнопки
+ * накрывают линию при EDGE_PANEL_GAP=56.
  */
 export const EDGE_PANEL_GAP = 56;
 /** Компактная кнопка панели (desktop); на таче CSS чуть крупнее. */
@@ -131,6 +132,31 @@ function distRectToPoly(rect: Box, poly: readonly Point[]): number {
   return best;
 }
 
+/**
+ * Упростить плотный сэмпл кривой: для якоря панели достаточно ортогонального
+ * каркаса / хорды, иначе longestSegment цепляется за микросегмент Безье.
+ */
+function panelPoly(points: readonly Point[], from: Point, to: Point): Point[] {
+  if (points.length < 2) return [from, to];
+  if (points.length <= 8) return points.map((p) => ({ x: p.x, y: p.y }));
+  // Оставляем концы и точки излома (смена направления).
+  const out: Point[] = [{ x: points[0].x, y: points[0].y }];
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const a = out[out.length - 1];
+    const b = points[i];
+    const c = points[i + 1];
+    const d1x = Math.sign(b.x - a.x);
+    const d1y = Math.sign(b.y - a.y);
+    const d2x = Math.sign(c.x - b.x);
+    const d2y = Math.sign(c.y - b.y);
+    if (d1x !== d2x || d1y !== d2y) out.push({ x: b.x, y: b.y });
+  }
+  const last = points[points.length - 1];
+  out.push({ x: last.x, y: last.y });
+  if (out.length >= 2) return out;
+  return [from, to];
+}
+
 /** Длиннейший сегмент трассы — якорь тулбара (как labelX/Y в React Flow). */
 function longestSegment(poly: readonly Point[]): { a: Point; b: Point; mid: Point; nx: number; ny: number } {
   let bestA = poly[0];
@@ -158,9 +184,14 @@ function longestSegment(poly: readonly Point[]): { a: Point; b: Point; mid: Poin
   };
 }
 
+export interface EdgePanelOptions {
+  /** Чужие трассы (параллельные связи в том же коридоре) — панель не должна на них садиться. */
+  otherPaths?: readonly (readonly Point[])[];
+}
+
 /**
  * Точка привязки панели у связи (top-left): сбоку от длиннейшего сегмента трассы,
- * не от хорды (иначе на U-образной связи панель садится на горизонтальную полку).
+ * с зазором ≥ половины высоты панели, без наезда на свою и чужие трассы.
  */
 export function edgePanelAt(
   link: {
@@ -170,24 +201,30 @@ export function edgePanelAt(
   },
   cards: readonly Box[],
   actionCount: number,
+  options: EdgePanelOptions = {},
 ): Point {
   const panelH = edgePanelHeight(actionCount);
-  const poly = link.points.length >= 2 ? link.points : [link.from, link.to];
+  const poly = panelPoly(link.points, link.from, link.to);
   const seg = longestSegment(poly);
   const mx = seg.mid.x;
   const my = seg.mid.y;
-  // Нормаль к сегменту + запасные направления (тач: больше кандидатов).
+  // Центр панели должен быть дальше половины высоты + запас, иначе колонка
+  // кнопок накрывает горизонтальную связь (баг на скрине).
+  const minAmp = Math.max(EDGE_PANEL_GAP, Math.ceil(panelH / 2) + 24);
   const dirs: Point[] = [
     { x: seg.nx, y: seg.ny },
     { x: -seg.nx, y: -seg.ny },
     { x: -seg.ny, y: seg.nx },
     { x: seg.ny, y: -seg.nx },
   ];
-  const amps = [EDGE_PANEL_GAP, EDGE_PANEL_GAP + 20, EDGE_PANEL_GAP + 40, EDGE_PANEL_GAP + 64];
+  const amps = [minAmp, minAmp + 24, minAmp + 48, minAmp + 80, minAmp + 120];
+  const minPathClear = Math.max(EDGE_PANEL_W * 0.7, 18);
+
+  const avoidPolys: readonly (readonly Point[])[] = [poly, ...(options.otherPaths ?? [])];
 
   let bestTopLeft = {
-    x: mx + EDGE_PANEL_GAP - EDGE_PANEL_W / 2,
-    y: my - panelH / 2,
+    x: mx + seg.nx * minAmp - EDGE_PANEL_W / 2,
+    y: my + seg.ny * minAmp - panelH / 2,
   };
   let bestScore = -Infinity;
   for (const dir of dirs) {
@@ -200,14 +237,18 @@ export function edgePanelAt(
         width: EDGE_PANEL_W,
         height: panelH,
       };
-      const pathClear = distRectToPoly(rect, poly);
-      // Жёстко: панель не должна накрывать трассу (центр и углы).
-      if (pathClear < EDGE_PANEL_W * 0.55) continue;
+      let pathClear = Infinity;
+      for (const path of avoidPolys) {
+        pathClear = Math.min(pathClear, distRectToPoly(rect, path));
+      }
+      if (pathClear < minPathClear) continue;
       let cardClear = Infinity;
       for (const c of cards) cardClear = Math.min(cardClear, clearance(center, c));
-      let score = Math.min(pathClear, 96) * 4;
-      score += cardClear < 0 ? cardClear * 12 : Math.min(cardClear, 56);
-      score -= (amp - EDGE_PANEL_GAP) * 0.08;
+      // Не поощряем «улететь далеко»: иначе сторона от карточки проигрывает
+      // дальней стороне с огромным pathClear.
+      let score = Math.min(pathClear, minAmp + 28) * 3;
+      score += cardClear < 0 ? cardClear * 16 : Math.min(cardClear, 72) * 1.4;
+      score -= (amp - minAmp) * 0.45;
       if (score > bestScore) {
         bestScore = score;
         bestTopLeft = topLeft;

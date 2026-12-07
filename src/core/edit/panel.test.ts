@@ -27,7 +27,7 @@ describe("emptySpotActions", () => {
 });
 
 describe("edgePanelAt", () => {
-  it("не накрывает горизонтальную связь: зазор до сегмента ≥ половины панели", () => {
+  it("не накрывает горизонтальную связь: зазор ≥ половины высоты панели", () => {
     const link = {
       from: { x: 0, y: 40 },
       to: { x: 200, y: 40 },
@@ -36,13 +36,38 @@ describe("edgePanelAt", () => {
         { x: 200, y: 40 },
       ],
     };
-    const at = edgePanelAt(link, [], 3);
-    const panelH = edgePanelHeight(3);
+    const at = edgePanelAt(link, [], 4);
+    const panelH = edgePanelHeight(4);
     const cx = at.x + EDGE_PANEL_W / 2;
     const cy = at.y + panelH / 2;
-    // Центр панели сбоку от сегмента y=40, не на линии.
-    expect(Math.abs(cy - 40)).toBeGreaterThanOrEqual(EDGE_PANEL_GAP - 8);
-    expect(Math.abs(cx - 100)).toBeLessThan(EDGE_PANEL_GAP + 40);
+    // Центр дальше половины колонки — иначе кнопки лежат на линии.
+    expect(Math.abs(cy - 40)).toBeGreaterThanOrEqual(panelH / 2 + 20);
+    expect(Math.abs(cx - 100)).toBeLessThan(EDGE_PANEL_GAP + 80);
+  });
+
+  it("не садится на параллельную чужую связь в том же коридоре", () => {
+    const link = {
+      from: { x: 0, y: 40 },
+      to: { x: 300, y: 40 },
+      points: [
+        { x: 0, y: 40 },
+        { x: 300, y: 40 },
+      ],
+    };
+    const neighbor = [
+      { x: 0, y: 52 },
+      { x: 300, y: 52 },
+    ];
+    const at = edgePanelAt(link, [], 4, { otherPaths: [neighbor] });
+    const panelH = edgePanelHeight(4);
+    const rect = { x: at.x, y: at.y, w: EDGE_PANEL_W, h: panelH };
+    // Чужая полка y=52 не внутри панели.
+    const hitsNeighbor =
+      52 >= rect.y && 52 <= rect.y + rect.h && rect.x < 300 && rect.x + rect.w > 0;
+    expect(hitsNeighbor).toBe(false);
+    // Своя y=40 тоже не внутри.
+    const hitsOwn = 40 >= rect.y && 40 <= rect.y + rect.h && rect.x < 300 && rect.x + rect.w > 0;
+    expect(hitsOwn).toBe(false);
   });
 
   it("на U-образной связи панель не садится на горизонтальную полку", () => {
