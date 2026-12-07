@@ -148,6 +148,20 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 /**
+ * Коридор Y между якорями встречных граней (низ→верх / верх→низ).
+ * Same-side U (оба низа) — null: полка снаружи, зажим не нужен.
+ */
+function portCorridorY(points: readonly Pt[]): { lo: number; hi: number } | null {
+  if (points.length < 2) return null;
+  const y0 = points[0].y;
+  const y1 = points[points.length - 1].y;
+  const lo = Math.min(y0, y1);
+  const hi = Math.max(y0, y1);
+  if (hi - lo < 20) return null;
+  return { lo: lo + 4, hi: hi - 4 };
+}
+
+/**
  * Якоря на одной грани — равномерно i/(n+1)
  * (Simple Pipeline for Orthogonal Graph Drawing, arXiv:2309.01671).
  * Если уже even и с зазором — не трогаем (порты зафиксированы до роутинга).
@@ -343,7 +357,10 @@ export function separateHorizontals(
       const prev = shelf.index > 0 ? points[shelf.index - 1] : undefined;
       // Пятачок должен остаться снаружи карточки: полка — в сторону исходного stub.
       const outward = prev ? Math.sign(a.y - prev.y) || 1 : 1;
+      // Коридор между якорями: иначе поиск «вниз» уводит полку за детей (петля вокруг).
+      const band = portCorridorY(points);
       const free = (cand: number): boolean => {
+        if (band && (cand < band.lo || cand > band.hi)) return false;
         if (shelfBlocked(cand, x0, x1, cards, frames)) return false;
         if (taken.some((t) => Math.abs(t.y - cand) < LANE_GAP && rangesOverlap(x0, x1, t.x0, t.x1))) {
           return false;
@@ -353,14 +370,16 @@ export function separateHorizontals(
         if (prev && outward !== 0 && Math.sign(cand - prev.y) === -outward) return false;
         return true;
       };
+      const seed = band ? clamp(y, band.lo, band.hi) : y;
       // Не уводим полку в карточку, на границу команды и на уже занятый уровень.
-      let place = y;
+      let place = seed;
       if (!free(place)) {
         let ok = false;
-        // Сначала в сторону stub, потом в противоположную.
+        const maxStep = band ? Math.max(band.hi - band.lo, LANE_GAP) : 240;
+        // Сначала в сторону stub, потом в противоположную — только внутри коридора.
         for (const dir of [outward, -outward]) {
-          for (let step = LANE_GAP; step <= 240; step += LANE_GAP) {
-            const cand = y + dir * step;
+          for (let step = LANE_GAP; step <= maxStep; step += LANE_GAP) {
+            const cand = seed + dir * step;
             if (free(cand)) {
               place = cand;
               ok = true;
@@ -369,14 +388,15 @@ export function separateHorizontals(
           }
           if (ok) break;
         }
-        if (!ok) place = y;
+        // Лучше полка на рамке команды, чем обход через низ вокруг карты.
+        if (!ok) place = seed;
       }
       a.y = place;
       b.y = place;
       // Якорь на карточке (points[0] / last) не трогаем — только полка и стык пятачка.
       shelf.locked = true;
       taken.push({ y: place, x0, x1 });
-      y += LANE_GAP;
+      y = band ? clamp(place + LANE_GAP, band.lo, band.hi) : place + LANE_GAP;
     }
   }
 
@@ -406,7 +426,9 @@ export function separateHorizontals(
     const b = points[index + 1];
     const x0 = Math.min(a.x, b.x);
     const x1 = Math.max(a.x, b.x);
+    const band = portCorridorY(points);
     const crowded = (y: number): boolean => {
+      if (band && (y < band.lo || y > band.hi)) return true;
       if (shelfBlocked(y, x0, x1, cards, frames)) return true;
       if (taken.some((t) => Math.abs(t.y - y) < LANE_GAP && rangesOverlap(x0, x1, t.x0, t.x1))) {
         return true;
@@ -421,22 +443,24 @@ export function separateHorizontals(
       }
       return false;
     };
-    let next = a.y;
+    let next = band ? clamp(a.y, band.lo, band.hi) : a.y;
     if (crowded(next)) {
       let found = false;
-      for (let step = LANE_GAP; step <= 480; step += LANE_GAP) {
-        if (!crowded(a.y + step)) {
-          next = a.y + step;
+      const maxStep = band ? Math.max(band.hi - band.lo, LANE_GAP) : 480;
+      for (let step = LANE_GAP; step <= maxStep; step += LANE_GAP) {
+        if (!crowded(next + step)) {
+          next = next + step;
           found = true;
           break;
         }
-        if (!crowded(a.y - step)) {
-          next = a.y - step;
+        if (!crowded(next - step)) {
+          next = next - step;
           found = true;
           break;
         }
       }
-      if (!found) {
+      // Нет свободного уровня в коридоре — оставляем зажатый next, без обхода снаружи.
+      if (!found && !band) {
         taken.push({ y: a.y, x0, x1 });
         continue;
       }
