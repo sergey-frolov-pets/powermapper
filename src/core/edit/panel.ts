@@ -51,6 +51,21 @@ export interface PanelSpec {
 }
 
 /**
+ * Кнопки всплывающей панели по тапу на пустое место (BL-213):
+ * создать карточку / группу / импорт .mmd; «Вставить» — если буфер не пуст.
+ */
+export function emptySpotActions(clipboardReady: boolean): PanelAction[] {
+  const actions: PanelAction[] = [];
+  if (clipboardReady) actions.push({ id: "paste", title: "Вставить", icon: "paste" });
+  actions.push(
+    { id: "new", title: "Новая карточка", icon: "plus" },
+    { id: "new-group", title: "Новая группа", icon: "group" },
+    { id: "group-import", title: "Группа из .mmd…", icon: "import" },
+  );
+  return actions;
+}
+
+/**
  * Зазор от трассы до центра панели (React Flow / Fragiola: toolbar beside path,
  * не на path; панель центрируется, иначе «левая» сторона растёт в линию).
  */

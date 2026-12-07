@@ -60,7 +60,7 @@ const {
   pendingDelete, teamDialog, teamDelete, groupFile, pendingGroups, ctxMenu, ctxItems, panel, pinnedNow,
   patchPerson, patchMany, patchRelation, onMove, onMoveMany, onRoute, onWaypointDelete, askDelete, doDelete,
   deleteRelationsOnly, duplicateSelection, addLink, relayoutAll, unpin, copySelected, pasteHere, expandTeam,
-  saveTeam, deleteGroup, onGroupFile, insertGroups, onPanelAction, onContext, onSpotMenu, onCtxPick,
+  saveTeam, deleteGroup, onGroupFile, insertGroups, onPanelAction, onContext, onSpotMenu, dismissSpot, onCtxPick,
   onStripUpdate, addLinkType, patchLinkType, deleteLinkType, toggleComms, toggleLegend,
   consumeLinkPick, cancelAddLink, cancelLabelMove, finishLabelMove, labelMoveEdge,
 } = actions;
@@ -271,6 +271,7 @@ shortcuts.register({
   run: () => {
     if (cancelAddLink()) return;
     if (cancelLabelMove()) return;
+    if (dismissSpot()) return;
     if (ctxMenu.value) { ctxMenu.value = null; return; }
     if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
