@@ -163,17 +163,9 @@ function locked(folder: LibraryFolder): boolean {
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: 22px;
+  min-height: 28px;
   max-width: 100%;
   min-width: 0;
-}
-.folder-body {
-  /* Под названием: чуть правее шеврона, без лишнего depth*10 */
-  padding-left: 14px;
-  margin-top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
 }
 .folder-toggle {
   flex: none;
@@ -208,110 +200,6 @@ function locked(folder: LibraryFolder): boolean {
 .folder-ico {
   flex: none;
   font-size: 11px;
-}
-.folder-acts,
-.doc-acts {
-  display: none;
-  gap: 1px;
-  flex: none;
-}
-.folder-row:hover .folder-acts,
-.folder-row:focus-within .folder-acts,
-.lib-doc:hover .doc-acts,
-.lib-doc:focus-within .doc-acts,
-.lib-doc.selected .doc-acts {
-  display: inline-flex;
-}
-.act {
-  width: 20px;
-  height: 20px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--ui-ink-2);
-  cursor: pointer;
-  font-size: 11px;
-  padding: 0;
-}
-.act:hover {
-  background: var(--ui-surface-2);
-  color: var(--ui-ink);
-}
-.act.danger:hover {
-  color: var(--ui-danger);
-  background: var(--ui-danger-soft);
-}
-.lib-doc {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  color: var(--ui-ink);
-  padding: 1px 4px 1px 0;
-  border-radius: var(--ui-r-sm);
-  min-height: 22px;
-}
-.lib-doc:hover,
-.lib-doc.selected {
-  background: var(--ui-surface-2);
-}
-.lib-doc.on {
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent);
-}
-.lib-doc.checked {
-  outline: 1px solid color-mix(in srgb, var(--ui-accent) 45%, transparent);
-  outline-offset: -1px;
-}
-.doc-check {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 22px;
-  margin: 0;
-  cursor: pointer;
-}
-.doc-check input {
-  margin: 0;
-  accent-color: var(--ui-accent);
-  cursor: pointer;
-}
-.doc-name {
-  flex: 1;
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  justify-content: space-between;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: var(--ui-text-sm) / 1.3 var(--ui-font);
-  text-align: left;
-  cursor: pointer;
-  padding: 2px 0;
-}
-.doc-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.pres-badge {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  display: grid;
-  place-items: center;
-  border-radius: 4px;
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent);
-  font-size: 8px;
-  line-height: 1;
 }
 .locked-hint {
   margin: 0 0 4px;
