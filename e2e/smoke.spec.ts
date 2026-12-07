@@ -1,10 +1,18 @@
 import { expect, test } from "@playwright/test";
 
-test("открыть пример → выделить карточку → свойства", async ({ page }) => {
+test("новая карта → карточка → свойства", async ({ page }) => {
   await page.goto("/");
-  const open = page.getByTestId("open-sample").last();
-  await expect(open).toBeVisible();
-  await open.click();
+  const create = page.getByTestId("new-map").last();
+  await expect(create).toBeVisible();
+  await create.click();
+
+  const canvas = page.getByTestId("power-canvas");
+  await expect(canvas).toBeVisible({ timeout: 15_000 });
+  await canvas.click({ position: { x: 280, y: 220 } });
+
+  const spotPanel = page.locator(".action-panel");
+  await expect(spotPanel).toBeVisible();
+  await spotPanel.getByRole("button", { name: "Новая карточка" }).click();
 
   const card = page.locator('[data-testid="person-card"]').first();
   await expect(card).toBeVisible({ timeout: 15_000 });

@@ -64,7 +64,8 @@ const emit = defineEmits<{
   waypointRemove: [id: string, index: number];
   doDelete: [];
   cancelDelete: [];
-  startSample: [];
+  startNew: [];
+  openLibrary: [];
   openImport: [];
   patch: [id: string, patch: Partial<Person>];
   patchMany: [ids: string[], patch: Partial<Person>];
@@ -231,10 +232,11 @@ defineExpose({
       <div v-if="!doc" class="empty">
         <div class="empty-card">
           <p class="empty-title">Карта не загружена</p>
-          <p class="empty-note">Откройте пример или вставьте Mermaid-схему во вкладке импорта.</p>
+          <p class="empty-note">Создайте новую карту, откройте из библиотеки или импортируйте схему.</p>
           <div class="empty-actions">
-            <button type="button" class="btn btn-primary" data-testid="open-sample" @click="emit('startSample')">Открыть пример</button>
-            <button type="button" class="btn" @click="emit('openImport')">Импорт</button>
+            <button type="button" class="btn btn-primary" data-testid="new-map" @click="emit('startNew')">Новая карта</button>
+            <button type="button" class="btn" data-testid="open-library" @click="emit('openLibrary')">Из библиотеки</button>
+            <button type="button" class="btn" data-testid="open-import" @click="emit('openImport')">Импорт</button>
           </div>
         </div>
       </div>
