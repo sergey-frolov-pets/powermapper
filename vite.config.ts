@@ -14,7 +14,7 @@ const version = resolveBuildVersion(fileURLToPath(new URL(".", import.meta.url))
 /** CSP только в production-сборке (BL-134); в dev не ломаем HMR/ws. */
 const PROD_CSP =
   "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; " +
-  "script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+  "script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
   "font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'";
 
 function buildVersionPlugin(v: BuildVersion): Plugin {
@@ -80,7 +80,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff2,json}"],
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff2,json,wasm}"],
       },
     }),
   ],

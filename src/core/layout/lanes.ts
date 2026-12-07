@@ -22,6 +22,8 @@ export interface LaneRoute {
   kind: string;
   fromId: string;
   toId: string;
+  /** Id связи документа — для пропуска libavoid-трасс. */
+  id?: string;
   /** Ручные изгибы: полки через них не сдвигаем. */
   via?: readonly Pt[];
 }
@@ -606,11 +608,6 @@ function pinEndsToCards(routes: readonly LaneRoute[], cards: readonly LaneCard[]
     switch (end.side) {
       case "top":
         point.y = card.y;
-        if (neighbour && Math.abs(neighbour.x - point.x) < EPS) {
-          /* вертикальный пятачок — x общий */
-        } else if (neighbour) {
-          neighbour.y = Math.min(neighbour.y, card.y - 1);
-        }
         break;
       case "bottom":
         point.y = card.y + card.height;
@@ -621,6 +618,27 @@ function pinEndsToCards(routes: readonly LaneRoute[], cards: readonly LaneCard[]
       case "right":
         point.x = card.x + card.width;
         break;
+    }
+    // Держим ортогональность пятачка: сосед делит x (верх/низ) или y (бока).
+    if (!neighbour) continue;
+    if (end.side === "top" || end.side === "bottom") {
+      if (Math.abs(neighbour.x - point.x) < EPS || Math.abs(neighbour.y - point.y) < EPS) {
+        // уже ось
+      } else {
+        neighbour.x = point.x;
+      }
+      if (end.side === "top" && neighbour.y > card.y - 1) neighbour.y = card.y - 1;
+      if (end.side === "bottom" && neighbour.y < card.y + card.height + 1) {
+        neighbour.y = card.y + card.height + 1;
+      }
+    } else {
+      if (Math.abs(neighbour.x - point.x) >= EPS && Math.abs(neighbour.y - point.y) >= EPS) {
+        neighbour.y = point.y;
+      }
+      if (end.side === "left" && neighbour.x > card.x - 1) neighbour.x = card.x - 1;
+      if (end.side === "right" && neighbour.x < card.x + card.width + 1) {
+        neighbour.x = card.x + card.width + 1;
+      }
     }
   }
 }
@@ -634,16 +652,26 @@ export function separateLinkLanes(
   routes: LaneRoute[],
   cards: readonly LaneCard[],
   frames: readonly LaneCard[] = [],
+  /**
+   * Id связей из libavoid: якоря/полки уже разведены роутером.
+   * Их не гоняем через separateHorizontals/Verticals (иначе снова зигзаги),
+   * но участвуют в spreadContacts вместе с остальными.
+   */
+  libavoidIds: ReadonlySet<string> = new Set(),
 ): void {
   if (routes.length === 0) return;
+  const isLib = (r: LaneRoute): boolean => Boolean(r.id && libavoidIds.has(r.id));
+  const legacy = routes.filter((r) => !isLib(r));
   // Сначала отодвигаем от углов (в том числе одиночные), потом разводим соседей.
   nudgeOffCorners(routes, cards);
   if (routes.length >= 2) {
     spreadContacts(routes, cards);
-    separateHorizontals(routes, cards, frames);
-    separateVerticals(routes, cards, frames);
-    nudgeOffCorners(routes, cards);
-    spreadContacts(routes, cards);
+    if (legacy.length) {
+      separateHorizontals(legacy, cards, frames);
+      separateVerticals(legacy, cards, frames);
+      nudgeOffCorners(legacy, cards);
+      spreadContacts(routes, cards);
+    }
   }
   pinEndsToCards(routes, cards);
   nudgeOffCorners(routes, cards);
@@ -651,6 +679,7 @@ export function separateLinkLanes(
     // Плотные сэмплы Безье почти вертикальны → isOrthogonal=true, compress
     // схлопывает дугу. Soft-ortho L/Z (мало точек) сжимаем как раньше.
     if (route.shape === "curve" && route.points.length > 6) continue;
+    if (isLib(route)) continue;
     if (!isOrthogonal(route.points)) continue;
     const next = compressLane(route.points);
     route.points.length = 0;
@@ -661,9 +690,43 @@ export function separateLinkLanes(
   if (routes.length >= 2) spreadContacts(routes, cards);
   pinEndsToCards(routes, cards);
   // Even-slots на разных ширинах карточек разъезжают x — склеиваем вертикали.
-  alignVerticalCorridors(routes, cards);
+  alignVerticalCorridors(legacy, cards);
   // Финальный зажим: якорь не должен вылезти за usable своей карточки.
   clampEndsToUsable(routes, cards);
+  // После сдвига якорей (spread/clamp) восстанавливаем ортогональность.
+  for (const route of routes) {
+    if (route.shape === "curve" && route.points.length > 6) continue;
+    if (!isOrthogonal(route.points) || route.points.some((p, i, arr) => {
+      if (i === 0) return false;
+      const a = arr[i - 1];
+      return Math.abs(a.x - p.x) >= EPS && Math.abs(a.y - p.y) >= EPS;
+    })) {
+      const fixed = repairOrthogonal(route.points);
+      route.points.length = 0;
+      route.points.push(...fixed);
+    }
+  }
+}
+
+/** Разбить диагональные секции на L (после сдвига якорей). */
+function repairOrthogonal(points: readonly Pt[]): Pt[] {
+  if (points.length < 2) return points.map((p) => ({ x: p.x, y: p.y }));
+  const out: Pt[] = [{ x: points[0].x, y: points[0].y }];
+  for (let i = 1; i < points.length; i += 1) {
+    const a = out[out.length - 1];
+    const b = points[i];
+    if (Math.abs(a.x - b.x) < EPS || Math.abs(a.y - b.y) < EPS) {
+      out.push({ x: b.x, y: b.y });
+      continue;
+    }
+    // Предпочитаем сначала шаг по нормали выхода (доля большего катета).
+    const mid =
+      Math.abs(a.x - b.x) >= Math.abs(a.y - b.y)
+        ? { x: b.x, y: a.y }
+        : { x: a.x, y: b.y };
+    out.push(mid, { x: b.x, y: b.y });
+  }
+  return compressLane(out);
 }
 
 /** Зажать каждый конец в usable своей грани (без выталкивания чужого конца). */
@@ -676,8 +739,11 @@ function clampEndsToUsable(routes: readonly LaneRoute[], cards: readonly LaneCar
     const hi = (horizontal ? card.x + card.width : card.y + card.height) - inset;
     if (hi < lo) continue;
     const point = end.route.points[end.index];
-    if (horizontal) point.x = clamp(point.x, lo, hi);
-    else point.y = clamp(point.y, lo, hi);
+    const value = horizontal ? point.x : point.y;
+    const next = clamp(value, lo, hi);
+    if (Math.abs(next - value) < 0.01) continue;
+    // Через writePort — иначе сдвиг якоря ломает ортогональность пятачка.
+    writePort(end, next, horizontal, cards);
   }
 }
 

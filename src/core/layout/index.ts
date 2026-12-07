@@ -103,6 +103,11 @@ export {
   type PreviewBox,
 } from "./preview";
 export { smoothStepPoints } from "./smoothstep";
+export {
+  ensureLibavoid,
+  libavoidReady,
+  routeOrthogonalBatch,
+} from "./libavoid-route";
 
 export {
   assignPorts,

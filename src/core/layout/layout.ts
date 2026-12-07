@@ -23,6 +23,11 @@ import { assignPorts, type PortEnds } from "./ports";
 import { shiftAlong } from "./anchor-sticky";
 import { textWidth } from "./text";
 import { measureCard, type CardMeasure, type CardView } from "./card";
+import {
+  libavoidReady,
+  routeOrthogonalBatch,
+  type AvoidEdge,
+} from "./libavoid-route";
 
 export { textWidth } from "./text";
 export { measureCard } from "./card";
@@ -282,10 +287,20 @@ function curveLaneIndex(
   return 0;
 }
 
-/** Развести порты и параллельные полки, обновить SVG-пути. */
-function beautifyLinks(links: LinkPath[], cards: PlacedCard[], frames: TeamFrame[] = []): void {
+/**
+ * Развести порты и параллельные полки, обновить SVG-пути.
+ * Связи из libavoid участвуют в разводе якорей, но без separateHorizontals
+ * (иначе снова появляются зигзаги).
+ */
+function beautifyLinks(
+  links: LinkPath[],
+  cards: PlacedCard[],
+  frames: TeamFrame[] = [],
+  libavoidIds: ReadonlySet<string> = new Set(),
+): void {
   if (links.length === 0) return;
   const routes: LaneRoute[] = links.map((link) => ({
+    id: link.id,
     points: link.points,
     shape: link.shape,
     kind: link.relation.kind,
@@ -297,6 +312,7 @@ function beautifyLinks(links: LinkPath[], cards: PlacedCard[], frames: TeamFrame
     routes,
     cards.map((c) => ({ id: c.id, x: c.x, y: c.y, width: c.width, height: c.height })),
     frames.map((f) => ({ id: f.id, x: f.x, y: f.y, width: f.width, height: f.height })),
+    libavoidIds,
   );
   const cardBoxes = cards.map((c) => ({
     x: c.x,
@@ -319,6 +335,171 @@ function beautifyLinks(links: LinkPath[], cards: PlacedCard[], frames: TeamFrame
       });
     }
   }
+}
+
+/** Подписи рамок команд — препятствия для libavoid (карточки передаём отдельно). */
+function frameLabelObstacles(frames: TeamFrame[]): { x: number; y: number; width: number; height: number }[] {
+  return frames.map((f) => ({
+    x: f.x + 10,
+    y: f.y + 2,
+    width: textWidth(f.label, 12) + 4,
+    height: FRAME_HEADER - 4,
+  }));
+}
+
+/** Секция ломаной режет чужую карточку (свои концы не считаем). */
+function elbowHitsForeign(link: LinkPath, cards: readonly PlacedCard[]): boolean {
+  const pts = link.points;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    for (const card of cards) {
+      if (card.id === link.relation.from || card.id === link.relation.to) continue;
+      const r = { x: card.x, y: card.y, width: card.width, height: card.height };
+      const horizontal = Math.abs(a.y - b.y) < 0.6;
+      if (horizontal) {
+        if (a.y <= r.y + 0.6 || a.y >= r.y + r.height - 0.6) continue;
+        if (Math.max(a.x, b.x) > r.x + 0.6 && Math.min(a.x, b.x) < r.x + r.width - 0.6) {
+          return true;
+        }
+      } else {
+        if (a.x <= r.x + 0.6 || a.x >= r.x + r.width - 0.6) continue;
+        if (Math.max(a.y, b.y) > r.y + 0.6 && Math.min(a.y, b.y) < r.y + r.height - 0.6) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function countBends(points: readonly { x: number; y: number }[]): number {
+  let n = 0;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    const c = points[i + 1];
+    const d1x = Math.sign(b.x - a.x);
+    const d1y = Math.sign(b.y - a.y);
+    const d2x = Math.sign(c.x - b.x);
+    const d2y = Math.sign(c.y - b.y);
+    if (d1x !== d2x || d1y !== d2y) n += 1;
+  }
+  return n;
+}
+
+/**
+ * Вставить обязательные via в ломаную (libavoid может спрятать checkpoint на прямой).
+ */
+function ensureViaPoints(
+  points: { x: number; y: number }[],
+  via: readonly { x: number; y: number }[],
+): { x: number; y: number }[] {
+  let out = points;
+  for (const p of via) {
+    if (out.some((q) => Math.abs(q.x - p.x) < 0.5 && Math.abs(q.y - p.y) < 0.5)) continue;
+    // Ближайший сегмент — вставляем ортогонально через via.
+    let best = 0;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < out.length - 1; i += 1) {
+      const a = out[i];
+      const b = out[i + 1];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len2 = dx * dx + dy * dy || 1;
+      const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+      const qx = a.x + t * dx;
+      const qy = a.y + t * dy;
+      const d = Math.hypot(p.x - qx, p.y - qy);
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+    const a = out[best];
+    const b = out[best + 1];
+    const mid: { x: number; y: number }[] = [];
+    if (Math.abs(a.x - p.x) >= 0.5 && Math.abs(a.y - p.y) >= 0.5) {
+      mid.push(Math.abs(a.x - p.x) >= Math.abs(a.y - p.y) ? { x: p.x, y: a.y } : { x: a.x, y: p.y });
+    }
+    mid.push({ x: p.x, y: p.y });
+    if (Math.abs(b.x - p.x) >= 0.5 && Math.abs(b.y - p.y) >= 0.5) {
+      mid.push(Math.abs(b.x - p.x) >= Math.abs(b.y - p.y) ? { x: p.x, y: b.y } : { x: b.x, y: p.y });
+    }
+    out = [...out.slice(0, best + 1), ...mid, ...out.slice(best + 1)];
+  }
+  return out;
+}
+
+/**
+ * Перетрассировать «грязные» ломаные через libavoid (пакетно).
+ * Чистые L/Z без пересечений не трогаем — иначе 200 карточек не влезают в бюджет.
+ * Возвращает id связей, которые успешно прошли готовый роутер.
+ */
+function applyLibavoidElbows(
+  links: LinkPath[],
+  cards: PlacedCard[],
+  frames: TeamFrame[],
+  ports: Map<string, PortEnds>,
+): Set<string> {
+  const done = new Set<string>();
+  if (!libavoidReady()) return done;
+  const elbows = links.filter((link) => link.shape === "elbow");
+  if (!elbows.length) return done;
+
+  // На небольших картах — все ломаные (качество важнее). На больших — только битые.
+  const smallMap = cards.length <= 80 && elbows.length <= 120;
+  const dirty = elbows.filter((link) => {
+    if (smallMap) return true;
+    if (link.relation.via && link.relation.via.length) return true;
+    if (countBends(link.points) >= 4) return true;
+    return elbowHitsForeign(link, cards);
+  });
+  if (!dirty.length) return done;
+
+  const edges: AvoidEdge[] = [];
+  for (const link of dirty) {
+    const ends = ports.get(link.id);
+    if (!ends) continue;
+    edges.push({
+      id: link.id,
+      fromId: link.relation.from,
+      toId: link.relation.to,
+      from: ends.from,
+      to: ends.to,
+      via: link.relation.via,
+    });
+  }
+  if (!edges.length) return done;
+
+  const routed = routeOrthogonalBatch({
+    cards: cards.map((c) => ({
+      id: c.id,
+      x: c.x,
+      y: c.y,
+      width: c.width,
+      height: c.height,
+    })),
+    obstacles: frameLabelObstacles(frames),
+    edges,
+    gap: LINK_GAP,
+    nudge: 14,
+  });
+  if (!routed) return done;
+
+  for (const link of dirty) {
+    let points = routed.get(link.id);
+    if (!points || points.length < 2) continue;
+    if (link.relation.via?.length) {
+      points = ensureViaPoints(points, link.relation.via);
+    }
+    link.points = points.map((p) => ({ x: round(p.x), y: round(p.y) }));
+    link.from = { ...link.points[0] };
+    link.to = { ...link.points[link.points.length - 1] };
+    link.d = roundedPath(link.points, LINK_CORNER);
+    done.add(link.id);
+  }
+  return done;
 }
 /** Ломаная ортогонального ребра подчинения — та же геометрия, что в SVG-пути. */
 export function elbowPolyline(e: ReportingElbow): Point[] {
@@ -510,7 +691,6 @@ export function reportEdges(doc: PowerMapDoc, layout: LayoutResult): RenderedEdg
   return out;
 }
 
-/** Пересчёт одной кривой влияния по текущим позициям — для предпросмотра драга изгиба. */
 /** Пересчёт геометрии одной связи по текущему документу — для предпросмотра драга. */
 export function computeLink(
   doc: PowerMapDoc,
@@ -519,8 +699,9 @@ export function computeLink(
   theme?: Theme,
 ): LinkPath | null {
   const cards = new Map(layout.cards.map((c) => [c.id, c]));
-  const ends = portsForCards(doc, cards).get(relation.id);
-  return buildLinkPath(
+  const ports = portsForCards(doc, cards);
+  const ends = ports.get(relation.id);
+  const link = buildLinkPath(
     doc,
     cards,
     relation,
@@ -530,6 +711,11 @@ export function computeLink(
     0,
     ends ? { from: ends.from, to: ends.to } : undefined,
   );
+  if (!link) return null;
+  if (link.shape === "elbow" && libavoidReady() && ends) {
+    applyLibavoidElbows([link], layout.cards, layout.frames, new Map([[relation.id, ends]]));
+  }
+  return link;
 }
 
 /** Старое имя для кривых влияния: оставлено для совместимости вызовов. */
@@ -684,7 +870,9 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
     );
     if (link) links.push(link);
   }
-  beautifyLinks(links, placedCards, frames);
+  // Ломаные — готовый libavoid (обход карточек, без самописных зигзагов).
+  const libavoidIds = applyLibavoidElbows(links, placedCards, frames, ports);
+  beautifyLinks(links, placedCards, frames, libavoidIds);
   // Таблица коммуникаций и старые потребители смотрят на связи влияния.
   const influences = links.filter((l) => l.relation.kind === "influence");
 

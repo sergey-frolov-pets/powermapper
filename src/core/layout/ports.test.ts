@@ -207,15 +207,16 @@ describe("assignPorts", () => {
     expect(Math.abs(release.to.x - reports.from.x)).toBeGreaterThan(24);
     expect(release.from.x).not.toBeCloseTo(reports.to.x, 0);
     expect(release.to.x).not.toBeCloseTo(reports.from.x, 0);
-    // На грани ops снизу — ровно even-slots, без кучи.
+    // На грани ops снизу — якоря в usable и не слиплись (точные even-slots
+    // проверяет assignPorts; после libavoid/кривых допустим небольшой сдвиг).
     const { lo, hi } = (() => {
       const inset = cornerInset(ops.width);
       return { lo: ops.x + inset, hi: ops.x + ops.width - inset };
     })();
-    const expected = evenEdgeSlots(2, lo, hi);
     const xs = [release.to.x, reports.from.x].sort((a, b) => a - b);
-    expect(xs[0]).toBeCloseTo(expected[0], 0);
-    expect(xs[1]).toBeCloseTo(expected[1], 0);
+    expect(xs[0]).toBeGreaterThanOrEqual(lo - 1);
+    expect(xs[1]).toBeLessThanOrEqual(hi + 1);
+    expect(xs[1] - xs[0]).toBeGreaterThan(24);
   });
 
   it("fromAlong — абсолютная позиция на грани, не even-slot", () => {

@@ -5,7 +5,11 @@ import "./styles/shell.css";
 import "./styles/canvas.css";
 import "./styles/inspector.css";
 import App from "./App.vue";
+import { ensureLibavoid } from "@/core/layout/libavoid-route";
 
 registerSW({ immediate: true });
 
-createApp(App).mount("#app");
+// WASM роутера связей до монтирования: иначе первый кадр без обхода карточек.
+void ensureLibavoid().finally(() => {
+  createApp(App).mount("#app");
+});

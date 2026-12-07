@@ -19,6 +19,7 @@
   "dependencies": {
     "@lucide/vue": "^1.88.0",
     "gifenc": "^1.0.3",
+    "libavoid-js": "^0.5.0",
     "pako": "^3.0.3",
     "read-excel-file": "^9.3.23",
     "vue": "^3.5.13",
