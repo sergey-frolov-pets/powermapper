@@ -13,6 +13,7 @@ import {
   type LaneRoute,
 } from "@/core/layout/lanes";
 import { borderPoint, cornerInset } from "@/core/layout/link";
+import { SAMPLE_TEAMS } from "@/samples";
 
 describe("якоря связей", () => {
   it("borderPoint не садится на угол даже при диагональном луче", () => {
@@ -108,6 +109,76 @@ describe("разведение дорожек связей", () => {
     const xs = routes.map((r) => r.points[0].x).sort((a, b) => a - b);
     expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(8);
     expect(xs[2] - xs[1]).toBeGreaterThanOrEqual(8);
+  });
+
+  it("демо: полки подчинения не петляют ниже детей", () => {
+    const doc = parseMermaid(SAMPLE_TEAMS).doc!;
+    const layout = computeLayout(doc);
+    for (const link of layout.links.filter((l) => l.relation.kind === "reports")) {
+      const lo = Math.min(link.from.y, link.to.y);
+      const hi = Math.max(link.from.y, link.to.y);
+      for (const p of link.points) {
+        expect(p.y).toBeGreaterThanOrEqual(lo - 0.6);
+        expect(p.y).toBeLessThanOrEqual(hi + 0.6);
+      }
+    }
+  });
+
+  it("полка не уходит за коридор якорей при рамке команды в зазоре", () => {
+    const cards: LaneCard[] = [
+      { id: "ceo", x: 0, y: 0, width: 120, height: 140 },
+      { id: "a", x: -40, y: 200, width: 100, height: 140 },
+      { id: "b", x: 140, y: 200, width: 100, height: 140 },
+      { id: "c", x: 280, y: 200, width: 100, height: 140 },
+    ];
+    const frames: LaneCard[] = [{ id: "back", x: 100, y: 170, width: 320, height: 400 }];
+    const routes: LaneRoute[] = [
+      {
+        points: [
+          { x: 30, y: 140 },
+          { x: 30, y: 170 },
+          { x: 10, y: 170 },
+          { x: 10, y: 200 },
+        ],
+        shape: "elbow",
+        kind: "reports",
+        fromId: "ceo",
+        toId: "a",
+      },
+      {
+        points: [
+          { x: 60, y: 140 },
+          { x: 60, y: 170 },
+          { x: 190, y: 170 },
+          { x: 190, y: 200 },
+        ],
+        shape: "elbow",
+        kind: "reports",
+        fromId: "ceo",
+        toId: "b",
+      },
+      {
+        points: [
+          { x: 90, y: 140 },
+          { x: 90, y: 170 },
+          { x: 330, y: 170 },
+          { x: 330, y: 200 },
+        ],
+        shape: "elbow",
+        kind: "reports",
+        fromId: "ceo",
+        toId: "c",
+      },
+    ];
+    separateHorizontals(routes, cards, frames);
+    for (const route of routes) {
+      const lo = Math.min(route.points[0].y, route.points[route.points.length - 1].y);
+      const hi = Math.max(route.points[0].y, route.points[route.points.length - 1].y);
+      for (const p of route.points) {
+        expect(p.y).toBeGreaterThanOrEqual(lo - 0.6);
+        expect(p.y).toBeLessThanOrEqual(hi + 0.6);
+      }
+    }
   });
 
   it("полки одного родителя разведены, влияние не лежит на них", () => {

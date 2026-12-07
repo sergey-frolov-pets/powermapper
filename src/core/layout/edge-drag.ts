@@ -38,11 +38,11 @@ const VIA_INSERT_GAP = 20;
  * Обход углов якорем: снаружи карточки до этой дистанции двигаем грань,
  * не via (иначе «бюджет» с верха на бок перехватывается изгибом).
  */
-const ANCHOR_WALK = 64;
+const ANCHOR_WALK = 96;
 /** Доля длины хорды: хват «тела» связи, не конца. */
-const MID_GRAB_FRAC = 0.28;
-const MID_GRAB_MIN = 12;
-const MID_GRAB_MAX = 36;
+const MID_GRAB_FRAC = 0.36;
+const MID_GRAB_MIN = 16;
+const MID_GRAB_MAX = 52;
 const MID_GRAB_BIAS = 8;
 
 const SIDES: Side[] = ["top", "right", "bottom", "left"];

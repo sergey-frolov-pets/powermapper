@@ -122,6 +122,20 @@ describe("edge-drag: якорь до via", () => {
     expect(model.via).toEqual([{ x: 210, y: 40 }]);
   });
 
+  it("хват ближе к концу (~40px) — якорь по грани, не mid-grab", () => {
+    const model = startEdgeDrag({
+      pointer: { x: 160, y: 40 },
+      from: { x: 120, y: 40 },
+      to: { x: 300, y: 40 },
+      via: [],
+      fromSide: "right",
+      toSide: "left",
+      straight: false,
+    });
+    expect(model.phase).toBe("anchor");
+    expect(model.end).toBe("from");
+  });
+
   it("короткий релиз: mid-grab и увод влево дают via", () => {
     const tall = { id: "ops", x: 144, y: 208, width: 137, height: 144 };
     const low = { id: "dev", x: 135, y: 416, width: 148, height: 144 };
