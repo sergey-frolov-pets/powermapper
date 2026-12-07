@@ -74,7 +74,7 @@ export interface SelfLoop {
 /** Отрезки «тела» связи без концевых пятачков. */
 export function bodySegments(points: readonly Pt[], id = ""): Seg[] {
   const segs: Seg[] = [];
-  if (points.length < 2) return segs;
+  if (!points || points.length < 2) return segs;
   const lens: number[] = [];
   let total = 0;
   for (let i = 0; i < points.length - 1; i += 1) {

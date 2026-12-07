@@ -688,16 +688,29 @@ export function routeEchelon(input: EchelonRouteInput): Pt[] {
       }
       busY = bus;
     }
-    // Если внешняя шина занята — сдвигаем на свободный эшелон.
+    // Если внешняя шина занята (связями или карточками) — сдвигаем на свободный эшелон.
+    const busCrossesCard = (axis: number, horizontal: boolean): boolean => {
+      const lo = horizontal ? Math.min(stubA.y, stubB.y) : Math.min(stubA.x, stubB.x);
+      const hi = horizontal ? Math.max(stubA.y, stubB.y) : Math.max(stubA.x, stubB.x);
+      for (const c of input.cards) {
+        const cLo = horizontal ? c.y : c.x;
+        const cHi = horizontal ? c.y + c.height : c.x + c.width;
+        const cAxisLo = horizontal ? c.x : c.y;
+        const cAxisHi = horizontal ? c.x + c.width : c.y + c.height;
+        if (axis <= cAxisLo + EPS || axis >= cAxisHi - EPS) continue;
+        if (hi <= cLo + EPS || lo >= cHi - EPS) continue;
+        return true;
+      }
+      return false;
+    };
     const shiftBus = (base: number, horizontal: boolean): number => {
-      if (!occupied) return base;
-      for (let step = 0; step <= 12; step += 1) {
+      for (let step = 0; step <= 24; step += 1) {
         for (const dir of step === 0 ? [0] : [1, -1]) {
           const cand = base + dir * step * ECHELON_GAP;
-          const ok = horizontal
-            ? occupied.freeV(cand, stubA.y, stubB.y)
-            : occupied.freeH(cand, stubA.x, stubB.x);
-          if (ok) return cand;
+          const free =
+            !occupied ||
+            (horizontal ? occupied.freeV(cand, stubA.y, stubB.y) : occupied.freeH(cand, stubA.x, stubB.x));
+          if (free && !busCrossesCard(cand, horizontal)) return cand;
         }
       }
       return base;
@@ -1025,7 +1038,9 @@ function fixResidualOverlaps(
     const links: LinkLike[] = order
       .filter((id) => paths.has(id))
       .map((id) => ({ id, points: paths.get(id)! }));
-    const pairs = findPairOverlaps(links).filter((p) => p.length > OVERLAP_MIN);
+    // Финальная доводка чистит любые наложения, не только «различимые»:
+    // порог шума — для детектора в тестах, а не для исправления.
+    const pairs = findPairOverlaps(links);
     if (!pairs.length) break;
     // Поздняя связь уступает: она уже видела занятые секции, но не смогла.
     const index = new Map(order.map((id, i) => [id, i]));
