@@ -121,7 +121,8 @@ svg.grab {
   justify-content: center;
   gap: 5px;
 }
-.tools button.fit {
+.tools button.fit,
+.tools button.zoom-step {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -129,7 +130,8 @@ svg.grab {
   height: 28px;
   padding: 0;
 }
-.tools button.fit .action-icon {
+.tools button.fit .action-icon,
+.tools button.zoom-step .action-icon {
   width: 16px;
   height: 16px;
 }

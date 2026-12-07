@@ -107,6 +107,13 @@ watch(zoomPercent, (next) => {
   if (!zoomEditing.value) zoomDraft.value = `${next}%`;
 });
 
+/** Кнопки «−»/«+»: шаг зума к центру холста, поле процента синхронизируется. */
+function zoomStep(dir: 1 | -1): void {
+  const factor = dir > 0 ? 1.25 : 1 / 1.25;
+  pan.setScaleAt(size.value.w / 2, size.value.h / 2, pan.scale.value * factor);
+  zoomDraft.value = String(Math.round(pan.scale.value * 100)) + "%";
+}
+
 function beginZoomEdit(event: FocusEvent): void {
   zoomEditing.value = true;
   zoomDraft.value = String(zoomPercent.value);
@@ -424,6 +431,15 @@ function onZoomKeydown(event: KeyboardEvent): void {
           >
             <ActionIcon name="fit" />
           </button>
+          <button
+            type="button"
+            class="zoom-step"
+            aria-label="Уменьшить масштаб"
+            title="Уменьшить масштаб"
+            @click="zoomStep(-1)"
+          >
+            <ActionIcon name="zoom-out" />
+          </button>
           <input
             class="zoom"
             type="text"
@@ -438,6 +454,15 @@ function onZoomKeydown(event: KeyboardEvent): void {
             @blur="commitZoomEdit"
             @keydown="onZoomKeydown"
           />
+          <button
+            type="button"
+            class="zoom-step"
+            aria-label="Увеличить масштаб"
+            title="Увеличить масштаб"
+            @click="zoomStep(1)"
+          >
+            <ActionIcon name="zoom-in" />
+          </button>
         </div>
       </div>
       <p v-if="multiSelect" class="hint hint-mouse">несколько: клик добавляет/снимает · протяжка — панорама · рамка — добавить</p>
