@@ -21,6 +21,7 @@ import {
   snapCard,
   previewLink,
   dragRoutePoints,
+  OccupiedSegments,
   portAt,
   type EdgeDragModel,
   type LayoutResult,
@@ -348,7 +349,32 @@ function clientToWorld(e: { clientX: number; clientY: number }): Point {
   return pan.screenToWorld(e.clientX - o.left, e.clientY - o.top);
 }
 
+/**
+ * Windows/Chrome: без отмены дефолта браузер начинает нативную протяжку
+ * (изображение, выделение), присылает pointercancel — жест срывается.
+ * Только левая кнопка: у правой своя роль (панель действий), у касаний — жесты.
+ */
+function suppressNativeDrag(e: PointerEvent): void {
+  if (e.button === 0 && e.pointerType === "mouse") e.preventDefault();
+}
+
+/** Панель действий, открытая на pointerdown с правой кнопкой (Linux/Windows, тачпад). */
+let ctxOpenedAt = 0;
+
+function openContext(
+  target: Target | null,
+  e: PointerEvent,
+): void {
+  ctxOpenedAt = Date.now();
+  emit("context", target, clientToWorld(e), { x: e.clientX, y: e.clientY });
+}
+
 function onContextMenu(e: MouseEvent): void {
+  // Правая кнопка уже открыла панель на pointerdown — contextmenu лишь догоняет.
+  if (Date.now() - ctxOpenedAt < 500) {
+    e.preventDefault();
+    return;
+  }
   const point = clientToWorld(e);
   emit("context", hitTest(hitContext.value, point), point, { x: e.clientX, y: e.clientY });
 }
@@ -458,7 +484,17 @@ const linkEdges = computed<LinkPath[]>(() => {
         width: c.width,
         height: c.height,
       }));
-      const points = dragRoutePoints(start, end, m.fromSide, m.toSide, via, undefined, echCards);
+      // Live-трасса уважает уже нарисованные связи: иначе линия «скачет» в другой
+      // коридор в момент отпускания, когда срабатывает пакетный проход.
+      const occupied = new OccupiedSegments();
+      for (const other of props.layout.links) {
+        if (other.id !== drag.id) occupied.addPath(other.points);
+      }
+      const points = dragRoutePoints(start, end, m.fromSide, m.toSide, via, undefined, echCards, {
+        fromId: relation.from,
+        toId: relation.to,
+        occupied,
+      });
       const d = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
       const next: LinkPath = {
         ...base,
@@ -580,6 +616,13 @@ function onCanvasTouchDown(e: PointerEvent): void {
 }
 
 function onBackgroundDown(e: PointerEvent): void {
+  if (e.button === 2) {
+    // Пустое место: та же панель действий, что и по тапу.
+    e.stopPropagation();
+    openContext(null, e);
+    return;
+  }
+  suppressNativeDrag(e);
   const intent = backgroundIntent({
     locked: locked.value,
     button: e.button,
@@ -603,6 +646,7 @@ const linking = ref<{ from: string; x1: number; y1: number; x2: number; y2: numb
 const linkTarget = ref<string | null>(null);
 
 function onLinkStart(e: PointerEvent, id: string): void {
+  suppressNativeDrag(e);
   const card = props.layout.cards.find((c) => c.id === id);
   if (!card || e.button !== 0) return;
   // Замок / «несколько»: ручка не тянет связь — жест по ней переносит холст.
@@ -655,6 +699,14 @@ function dragItems(card: { id: string; x: number; y: number; person: { team?: st
 }
 
 function onCardDown(e: PointerEvent, id: string): void {
+  if (e.button === 2) {
+    // Linux/Windows и тачпад: панель по правой кнопке — сразу, не ждём contextmenu.
+    e.stopPropagation();
+    emit("pick", { kind: "card", id }, false);
+    openContext({ kind: "card", id }, e);
+    return;
+  }
+  suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
   const additive = isAdditive(e);
@@ -695,6 +747,7 @@ function onCardDown(e: PointerEvent, id: string): void {
 
 /** Легенда и таблица коммуникаций: тот же драг, что у карточек, без snap. */
 function onOverlayDown(e: PointerEvent, id: typeof LEGEND_DRAG_ID | typeof COMMS_DRAG_ID): void {
+  suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
   const intent = elementIntent(elementGesture(e));
@@ -756,6 +809,12 @@ function startDragAt(
 }
 
 function onEdgeDown(e: PointerEvent, id: string): void {
+  if (e.button === 2) {
+    e.stopPropagation();
+    openContext({ kind: "edge", id }, e);
+    return;
+  }
+  suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
   const additive = isAdditive(e);
@@ -819,6 +878,7 @@ function beginEdgeDrag(
 
 /** Захват подписи связи (режим «Передвинуть подпись»). */
 function onLabelGrab(e: PointerEvent, id: string): void {
+  suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
   if (locked.value || multiSelect.value || spaceDown.value) return;
@@ -840,6 +900,7 @@ function onLabelGrab(e: PointerEvent, id: string): void {
 }
 
 function onWaypointGrab(e: PointerEvent, id: string, index: number): void {
+  suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
   // Сначала узел — иначе pick сбрасывал выделение via.
@@ -856,6 +917,7 @@ function onWaypointGrab(e: PointerEvent, id: string, index: number): void {
 
 /** Явный захват конца связи (якорь) — не mid-grab via. */
 function onAnchorGrab(e: PointerEvent, id: string, end: "from" | "to"): void {
+  suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
   emit("pick", { kind: "edge", id }, isAdditive(e));
@@ -874,6 +936,13 @@ function onWaypointRemove(id: string, index: number): void {
 }
 
 function onFrameDown(e: PointerEvent, id: string): void {
+  if (e.button === 2) {
+    e.stopPropagation();
+    emit("pick", { kind: "team", id }, false);
+    openContext({ kind: "team", id }, e);
+    return;
+  }
+  suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
   const additive = isAdditive(e);

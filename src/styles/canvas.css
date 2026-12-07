@@ -114,14 +114,20 @@ svg.grab {
   display: flex;
   gap: 6px;
   align-items: center;
+  flex-wrap: nowrap;
 }
+/* Без подписей: квадрат 28×28, как у остальных кнопок панели, подсказка — title. */
 .tools button.tool-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
 }
-.tools button.fit {
+.tools button.fit,
+.tools button.zoom-step {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -129,11 +135,12 @@ svg.grab {
   height: 28px;
   padding: 0;
 }
-.tools button.fit .action-icon {
+.tools button.fit .action-icon,
+.tools button.zoom-step .action-icon {
   width: 16px;
   height: 16px;
 }
-/* Значок побольше текста: иначе теряется рядом с подписью и в квадрате 48×44 (BL-180/177). */
+/* Значок по центру квадрата; на телефоне растёт до 20 px (см. медиа ниже). */
 .tools button.tool-toggle .tool-icon,
 .tools button.tool-toggle svg {
   width: 16px;
@@ -246,12 +253,10 @@ button {
     height: 44px;
     font-size: 15px;
   }
-  /* На телефоне тумблеры — только значок: места на панели мало. */
-  .tool-text {
-    display: none;
-  }
-  /* Без подписи иконка центрируется в квадрате; чуть крупнее, чтобы читалась. */
+  /* Тумблеры — квадрат 48×44, значок крупнее, чтобы читался пальцем. */
   .tools button.tool-toggle {
+    width: 48px;
+    height: 44px;
     padding: 0;
     gap: 0;
   }

@@ -107,6 +107,13 @@ watch(zoomPercent, (next) => {
   if (!zoomEditing.value) zoomDraft.value = `${next}%`;
 });
 
+/** Кнопки «−»/«+»: шаг зума к центру холста, поле процента синхронизируется. */
+function zoomStep(dir: 1 | -1): void {
+  const factor = dir > 0 ? 1.25 : 1 / 1.25;
+  pan.setScaleAt(size.value.w / 2, size.value.h / 2, pan.scale.value * factor);
+  zoomDraft.value = String(Math.round(pan.scale.value * 100)) + "%";
+}
+
 function beginZoomEdit(event: FocusEvent): void {
   zoomEditing.value = true;
   zoomDraft.value = String(zoomPercent.value);
@@ -155,6 +162,7 @@ function onZoomKeydown(event: KeyboardEvent): void {
       :class="{ grab: spaceDown }"
       aria-hidden="true"
       @wheel="onWheel"
+      @dragstart.prevent
       @pointerdown.capture="onCanvasTouchDown"
       @contextmenu.prevent="onContextMenu"
       @pointerdown="onBackgroundDown"
@@ -378,7 +386,6 @@ function onZoomKeydown(event: KeyboardEvent): void {
                 d="M13.5 10.5V6.75C13.5 4.26472 15.5147 2.25 18 2.25C20.4853 2.25 22.5 4.26472 22.5 6.75V10.5M3.75 21.75H14.25C15.4926 21.75 16.5 20.7426 16.5 19.5V12.75C16.5 11.5074 15.4926 10.5 14.25 10.5H3.75C2.50736 10.5 1.5 11.5074 1.5 12.75V19.5C1.5 20.7426 2.50736 21.75 3.75 21.75Z"
               />
             </svg>
-            <span class="tool-text">Замок</span>
           </button>
           <button
             type="button"
@@ -412,7 +419,6 @@ function onZoomKeydown(event: KeyboardEvent): void {
                 d="M13.5 16.875H16.875M16.875 16.875H20.25M16.875 16.875V13.5M16.875 16.875V20.25M6 10.5H8.25C9.49264 10.5 10.5 9.49264 10.5 8.25V6C10.5 4.75736 9.49264 3.75 8.25 3.75H6C4.75736 3.75 3.75 4.75736 3.75 6V8.25C3.75 9.49264 4.75736 10.5 6 10.5ZM6 20.25H8.25C9.49264 20.25 10.5 19.2426 10.5 18V15.75C10.5 14.5074 9.49264 13.5 8.25 13.5H6C4.75736 13.5 3.75 14.5074 3.75 15.75V18C3.75 19.2426 4.75736 20.25 6 20.25ZM15.75 10.5H18C19.2426 10.5 20.25 9.49264 20.25 8.25V6C20.25 4.75736 19.2426 3.75 18 3.75H15.75C14.5074 3.75 13.5 4.75736 13.5 6V8.25C13.5 9.49264 14.5074 10.5 15.75 10.5Z"
               />
             </svg>
-            <span class="tool-text">Несколько</span>
           </button>
           <button
             type="button"
@@ -422,6 +428,15 @@ function onZoomKeydown(event: KeyboardEvent): void {
             @click="fit"
           >
             <ActionIcon name="fit" />
+          </button>
+          <button
+            type="button"
+            class="zoom-step"
+            aria-label="Уменьшить масштаб"
+            title="Уменьшить масштаб"
+            @click="zoomStep(-1)"
+          >
+            <ActionIcon name="zoom-out" />
           </button>
           <input
             class="zoom"
@@ -437,6 +452,15 @@ function onZoomKeydown(event: KeyboardEvent): void {
             @blur="commitZoomEdit"
             @keydown="onZoomKeydown"
           />
+          <button
+            type="button"
+            class="zoom-step"
+            aria-label="Увеличить масштаб"
+            title="Увеличить масштаб"
+            @click="zoomStep(1)"
+          >
+            <ActionIcon name="zoom-in" />
+          </button>
         </div>
       </div>
       <p v-if="multiSelect" class="hint hint-mouse">несколько: клик добавляет/снимает · протяжка — панорама · рамка — добавить</p>
