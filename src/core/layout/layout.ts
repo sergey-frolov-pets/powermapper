@@ -20,6 +20,7 @@ import {
 } from "./link";
 import { inflate, type Pt, type Rect as ObstacleRect } from "./ortho";
 import { refreshRouteDrawing, separateLinkLanes, type LaneRoute } from "./lanes";
+import { balanceDoglegs, collapseRuns, straightenLinks } from "./straighten";
 import { assignPorts, type PortEnds } from "./ports";
 import { shiftAlong } from "./anchor-sticky";
 import { libavoidReady, routeOrthogonalBatch } from "./libavoid-route";
@@ -966,6 +967,41 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
       }
     }
   }
+  // Требование 08.12: прямая важнее излома. Выпрямляем связи, которым мешает
+  // только сдвинутый якорь, затем балансируем сегменты Z-ломаных.
+  const straightRoutes = routedLinks.map((l) => ({
+    id: l.id,
+    kind: l.relation.kind,
+    shape: l.shape,
+    points: l.points,
+    fromId: l.relation.from,
+    toId: l.relation.to,
+    via: l.relation.via,
+  }));
+  const straightCards = placedCards.map((c) => ({
+    id: c.id,
+    x: c.x,
+    y: c.y,
+    width: c.width,
+    height: c.height,
+  }));
+  const runs = collapseRuns(straightRoutes);
+  const geomChanged = straightenLinks(straightRoutes, straightCards);
+  const balanced = balanceDoglegs(straightRoutes, straightCards);
+  if (geomChanged + balanced + runs > 0) {
+    const foreign = routedLinks.map((l) => l.points);
+    for (const link of routedLinks) {
+      link.d = roundedPath(link.points, LINK_CORNER);
+      link.from = { ...link.points[0] };
+      link.to = { ...link.points[link.points.length - 1] };
+      if (link.relation.labelAt) {
+        link.mid = { x: round(link.relation.labelAt.x), y: round(link.relation.labelAt.y) };
+      } else if (link.relation.label) {
+        link.mid = labelAnchor(link.points, link.from, link.to, { cards: placedCards, foreign });
+      }
+    }
+  }
+
   // Таблица коммуникаций и старые потребители смотрят на связи влияния.
   const influences = links.filter((l) => l.relation.kind === "influence");
 

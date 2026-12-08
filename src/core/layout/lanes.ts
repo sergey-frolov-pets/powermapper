@@ -5,7 +5,6 @@
  */
 
 import { cornerInset, geometryPath, splinePath, type LinkShape } from "./link";
-import { evenEdgeSlots } from "./ports";
 import type { Pt } from "./ortho";
 
 export interface LaneCard {
@@ -202,9 +201,27 @@ export function spreadContacts(routes: readonly LaneRoute[], cards: readonly Lan
       }
     }
     if (!collided) continue;
-    const expected = evenEdgeSlots(sorted.length, lo, hi);
+    // Минимальный раздвиг от текущих позиций: якорь не должен уезжать от
+    // «своего» места (прямая связь важнее равномерных слотов).
+    // Углы: якорь не ближе 16 px от кромки (стрелка не липнет к углу).
+    const edgeLo = (horizontal ? card.x : card.y) + 16;
+    const edgeHi = (horizontal ? card.x + card.width : card.y + card.height) - 16;
+    const gl = Math.max(lo, Math.min(edgeLo, hi));
+    const gh = Math.min(hi, Math.max(edgeHi, lo));
+    const values = sorted.map((end) => {
+      const p = end.route.points[end.index];
+      return clamp(horizontal ? p.x : p.y, gl, gh);
+    });
+    for (let i = 1; i < values.length; i += 1) {
+      const want = values[i - 1] + CONTACT_GAP;
+      if (values[i] < want) values[i] = want;
+    }
+    for (let i = values.length - 2; i >= 0; i -= 1) {
+      const want = values[i + 1] - CONTACT_GAP;
+      if (values[i] > want) values[i] = want;
+    }
     for (let i = 0; i < sorted.length; i += 1) {
-      writePort(sorted[i], expected[i], horizontal, cards);
+      writePort(sorted[i], clamp(values[i], gl, gh), horizontal, cards);
     }
   }
 }
