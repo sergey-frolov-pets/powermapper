@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ContextMenu from "@/components/ContextMenu.vue";
 import TeamDialog from "@/components/TeamDialog.vue";
 import GroupImportDialog from "@/components/GroupImportDialog.vue";
 import ImportDialog from "@/components/ImportDialog.vue";
@@ -8,7 +7,6 @@ import ExcelImportDialog from "@/components/ExcelImportDialog.vue";
 import PhotoIndexDialog from "@/components/PhotoIndexDialog.vue";
 import PhotoMatchDialog from "@/components/PhotoMatchDialog.vue";
 import SaveMmdDialog from "@/components/SaveMmdDialog.vue";
-import type { MenuItem } from "@/components/context-menu";
 import type { ImportGroupOption } from "@/core/edit/panel";
 import type { PowerMapDoc } from "@/core/model/doc";
 import type { ExtParseError } from "@/core/import-issues";
@@ -18,8 +16,6 @@ import type { PhotoMatchPlan } from "@/core/photo/match";
 import type { MmdProfile } from "@/core/files";
 
 defineProps<{
-  ctxMenu: { x: number; y: number; target: unknown; point: { x: number; y: number } } | null;
-  ctxItems: MenuItem[];
   teamDialog: { mode: "create" | "edit"; teamId?: string; parent?: string } | null;
   teamDelete: string | null;
   pendingGroups: { fileName: string; parsed: PowerMapDoc; options: ImportGroupOption[] } | null;
@@ -38,8 +34,6 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  ctxPick: [id: string];
-  closeCtx: [];
   groupFile: [e: Event];
   saveTeam: [value: { label: string; parent?: string; levels?: number }];
   closeTeam: [];
@@ -67,15 +61,6 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <ContextMenu
-    v-if="ctxMenu"
-    :x="ctxMenu.x"
-    :y="ctxMenu.y"
-    :items="ctxItems"
-    @pick="emit('ctxPick', $event)"
-    @close="emit('closeCtx')"
-  />
-
   <input
     :ref="(el) => emit('setGroupFile', el as HTMLInputElement | null)"
     type="file"

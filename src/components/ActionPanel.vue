@@ -1,18 +1,56 @@
 <script setup lang="ts">
 /**
  * Всплывающая панель иконок у карточки, связи, группы или пустого места
- * (BL-166 / BL-197 / BL-204 / BL-214). Компактная колонка; подписи — тултипы.
+ * (BL-166 / BL-197 / BL-204 / BL-214 / BL-227). Компактная колонка; подписи — тултипы.
+ * Держится за грип-шапку: панель можно оттащить от объекта, позиция живёт до
+ * смены объекта (panelKey), в документ и в память не пишется.
  */
+import { ref, watch } from "vue";
+
 import ActionPanelButton from "./ActionPanelButton.vue";
 import type { PanelAction, PanelIcon } from "@/core/edit/panel";
 
-defineProps<{
+const props = defineProps<{
   left: number;
   top: number;
   actions: PanelAction[];
+  /** Ключ панели: другой объект или новый жест — смещение драга сбрасывается. */
+  panelKey?: string;
 }>();
 
 const emit = defineEmits<{ (e: "action", id: string): void }>();
+
+/** Смещение от точки привязки: только для текущего открытия. */
+const shift = ref({ x: 0, y: 0 });
+watch(
+  () => props.panelKey,
+  () => {
+    shift.value = { x: 0, y: 0 };
+  },
+);
+
+let drag: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
+
+function onGripDown(e: PointerEvent): void {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  e.preventDefault();
+  const el = e.currentTarget as HTMLElement | null;
+  el?.setPointerCapture?.(e.pointerId);
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: shift.value.x, dy: shift.value.y };
+}
+
+function onGripMove(e: PointerEvent): void {
+  if (!drag || drag.id !== e.pointerId) return;
+  e.stopPropagation();
+  shift.value = { x: drag.dx + e.clientX - drag.x, y: drag.dy + e.clientY - drag.y };
+}
+
+function onGripUp(e: PointerEvent): void {
+  if (!drag || drag.id !== e.pointerId) return;
+  e.stopPropagation();
+  drag = null;
+}
 
 /** Линейные иконки 16×16: один путь или несколько. */
 const ICONS: Record<PanelIcon, string[]> = {
@@ -43,7 +81,25 @@ const ICONS: Record<PanelIcon, string[]> = {
 </script>
 
 <template>
-  <div class="action-panel" :style="{ left: `${left}px`, top: `${top}px` }" @pointerdown.stop @click.stop>
+  <div
+    class="action-panel"
+    :style="{ left: `${left + shift.x}px`, top: `${top + shift.y}px` }"
+    @pointerdown.stop
+    @click.stop
+  >
+    <div
+      class="grip"
+      role="button"
+      tabindex="-1"
+      aria-label="Перетащить панель"
+      title="Перетащить панель"
+      @pointerdown="onGripDown"
+      @pointermove="onGripMove"
+      @pointerup="onGripUp"
+      @pointercancel="onGripUp"
+    >
+      <span class="grip-dots" aria-hidden="true" />
+    </div>
     <ActionPanelButton
       v-for="a in actions"
       :id="a.id"
@@ -74,11 +130,38 @@ const ICONS: Record<PanelIcon, string[]> = {
   backdrop-filter: blur(8px);
   animation: panel-in 120ms ease-out;
 }
+/* Грип: за него панель тащат; тач не должен уходить в панораму холста. */
+.grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 12px;
+  margin: -1px -1px 0;
+  border-radius: 6px 6px 2px 2px;
+  cursor: grab;
+  touch-action: none;
+}
+.grip:active {
+  cursor: grabbing;
+}
+.grip-dots {
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 3px 0 rgba(255, 255, 255, 0.28);
+}
 
 @media (pointer: coarse) {
   .action-panel {
     gap: 3px;
     padding: 4px;
+  }
+  .grip {
+    height: 20px;
+  }
+  .grip-dots {
+    width: 22px;
   }
 }
 

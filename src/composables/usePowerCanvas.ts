@@ -631,7 +631,22 @@ function onBackgroundDown(e: PointerEvent): void {
     space: spaceDown.value,
   });
   if (intent === "none") return;
-  if (e.pointerType === "touch") touchTap = { x: e.clientX, y: e.clientY, active: true };
+  if (e.pointerType === "touch") {
+    touchTap = { x: e.clientX, y: e.clientY, active: true };
+    // Пустое место на таче: тап панель не открывает, её показывает долгий тап.
+    clearPress();
+    press = { x: e.clientX, y: e.clientY, id: "", pointerId: e.pointerId };
+    pressTimer = setTimeout(() => {
+      pressTimer = null;
+      const p = press;
+      press = null;
+      if (!p) return;
+      navigator.vibrate?.(8);
+      touchTap = null;
+      const point = clientToWorld({ clientX: p.x, clientY: p.y });
+      emit("context", null, point, { x: p.x, y: p.y });
+    }, LONG_PRESS_MS);
+  }
   if (intent === "pan") {
     pan.startPan(e);
     svg.value?.setPointerCapture(e.pointerId);
@@ -818,13 +833,28 @@ function onEdgeDown(e: PointerEvent, id: string): void {
   if (e.button !== 0) return;
   e.stopPropagation();
   const additive = isAdditive(e);
-  if (isDirectPointer(e)) {
+  const direct = isDirectPointer(e);
+  if (direct) {
     tapCandidate = {
       target: { kind: "edge", id },
       x: e.clientX,
       y: e.clientY,
       moved: false,
     };
+    // Долгое нажатие на связи — панель действий (замена контекстному меню).
+    clearPress();
+    press = { x: e.clientX, y: e.clientY, id, pointerId: e.pointerId };
+    pressTimer = setTimeout(() => {
+      pressTimer = null;
+      const p = press;
+      press = null;
+      if (!p) return;
+      navigator.vibrate?.(8);
+      edgeDrag.value = null;
+      tapCandidate = null;
+      const point = clientToWorld({ clientX: p.x, clientY: p.y });
+      emit("context", { kind: "edge", id }, point, { x: p.x, y: p.y });
+    }, LONG_PRESS_MS);
   }
   emit("pick", { kind: "edge", id }, additive);
   const intent = elementIntent(elementGesture(e, additive));
