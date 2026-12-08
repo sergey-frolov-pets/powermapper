@@ -47,6 +47,8 @@ export interface PanelSpec {
   at: Point;
   actions: PanelAction[];
   place?: "attach" | "topLeft";
+  /** Идентификатор открытия панели: смена ключа сбрасывает смещение драга. */
+  key?: string;
 }
 
 /**

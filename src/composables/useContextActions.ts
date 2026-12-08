@@ -1,8 +1,7 @@
 /**
- * CRUD, панели действий, контекстное меню и команды раскладки (R1d / BL-170).
+ * CRUD, панели действий и команды раскладки (R1d / BL-170 / BL-227).
  */
 import { computed, nextTick, onScopeDispose, ref, watch, type ComputedRef, type Ref } from "vue";
-import type { MenuItem } from "@/components/context-menu";
 import {
   addLinkStyle,
   addPerson,
@@ -77,6 +76,8 @@ export interface ContextActionsDeps {
   getCanvas: () => CanvasHost | null;
   focusPersonId: () => void;
   pickedWaypoint: Ref<{ edge: string; index: number } | null>;
+  /** Тач-устройство: панель открывается только долгим тапом, не тапом. */
+  coarsePointer: Ref<boolean> | { value: boolean };
 }
 
 export function useContextActions(deps: ContextActionsDeps) {
@@ -92,12 +93,15 @@ export function useContextActions(deps: ContextActionsDeps) {
   const pendingGroups = ref<{ fileName: string; parsed: PowerMapDoc; options: ImportGroupOption[] } | null>(
     null,
   );
-  const ctxMenu = ref<{
-    x: number;
-    y: number;
-    target: Target | null;
-    point: { x: number; y: number };
-  } | null>(null);
+  /**
+   * Панель действий, открытая жестом (ПКМ / долгий тап): точка привязки и объект.
+   * Пока выделение совпадает с target — панель стоит в точке жеста, а не у объекта.
+   */
+  const panelAnchor = ref<{ x: number; y: number; target: Target | null } | null>(null);
+  /** Панель открыта жестом — на тач-устройстве это единственный способ её показать. */
+  const pressPanel = ref(false);
+  /** Номер открытия: смена ключа сбрасывает смещение драга панели. */
+  const panelSeq = ref(0);
   /** Режим «Добавить связь»: ждём клик по целевой карточке. */
   const linkFrom = ref<string | null>(null);
   /** Режим «Передвинуть подпись»: id связи, у которой двигаем текст. */
@@ -107,20 +111,42 @@ export function useContextActions(deps: ContextActionsDeps) {
     if (deleteTimer) clearTimeout(deleteTimer);
   });
 
-  // Выделение объекта снимает панель по пустому месту.
+  // Выделение объекта снимает панель по пустому месту; уход выделения с объекта
+  // закрывает панель, открытую жестом (ПКМ / долгий тап).
   watch(
     () => deps.selection.value,
     (s) => {
       if (s.cards.length || s.edges.length || s.teams.length) spotAt.value = null;
+      const anchor = panelAnchor.value;
+      if (anchor?.target && !selectionHas(s, anchor.target)) closePressPanel();
     },
   );
+
+  function selectionHas(s: Selection, target: Target): boolean {
+    if (target.kind === "card") return s.cards.includes(target.id);
+    if (target.kind === "edge") return s.edges.includes(target.id);
+    return s.teams.includes(target.id);
+  }
+
+  function closePressPanel(): void {
+    panelAnchor.value = null;
+    pressPanel.value = false;
+  }
+
+  /** Escape / «закрыть»: снять панель жеста и панель по пустому месту. */
+  function dismissPanel(): boolean {
+    const had = Boolean(panelAnchor.value) || Boolean(spotAt.value);
+    closePressPanel();
+    spotAt.value = null;
+    return had;
+  }
 
   const pinnedNow = computed(() => (deps.doc.value ? pinnedCount(deps.doc.value) : 0));
   const clipboardReady = computed(
     () => Boolean(clipboard.value?.people.length || clipboard.value?.teams?.length),
   );
 
-  const panel = computed<PanelSpec | null>(() => {
+  const basePanel = computed<PanelSpec | null>(() => {
     const d = deps.doc.value;
     const l = deps.layout.value;
     if (!d || !l) return null;
@@ -211,6 +237,39 @@ export function useContextActions(deps: ContextActionsDeps) {
         : { x: first.x + first.width, y: first.y },
       actions,
     };
+  });
+
+  /**
+   * Ключ текущего объекта для панели: смена выделения сбрасывает смещение драга,
+   * поэтому каждая панель открывается у своего объекта.
+   */
+  const selectionKey = computed(() => {
+    const s = deps.selection.value;
+    if (s.teams.length === 1 && !s.cards.length && !s.edges.length) return `team:${s.teams[0]}`;
+    if (s.edges.length === 1 && !s.cards.length && !s.teams.length) return `edge:${s.edges[0]}`;
+    if (s.cards.length) return `cards:${s.cards.join(",")}`;
+    return "spot";
+  });
+
+  /**
+   * Панель для холста. Жест (ПКМ / долгий тап) ставит её в точку нажатия;
+   * на тач-устройстве тап панель не показывает вовсе — только выделение.
+   */
+  const panel = computed<PanelSpec | null>(() => {
+    const spec = basePanel.value;
+    const anchor = panelAnchor.value;
+    if (anchor) {
+      if (!spec) return null;
+      return {
+        ...spec,
+        at: { x: anchor.x, y: anchor.y },
+        place: "topLeft",
+        key: `${spec.key ?? "panel"}:press:${panelSeq.value}`,
+      };
+    }
+    if (!spec) return null;
+    if (deps.coarsePointer.value && !pressPanel.value) return null;
+    return { ...spec, key: selectionKey.value };
   });
 
   function patchPerson(id: string, patch: Partial<Person>): void {
@@ -672,6 +731,8 @@ export function useContextActions(deps: ContextActionsDeps) {
 
   function onPanelAction(id: string): void {
     const at = spotAt.value;
+    // Клик по кнопке закрывает панель жеста: дальше работает выделение/диалог.
+    closePressPanel();
     if (id === "boss" || id === "colleague" || id === "subordinate") addRelativeCard(id);
     else if (id === "add-link") beginAddLink();
     else if (id === "copy") copySelected();
@@ -734,84 +795,40 @@ export function useContextActions(deps: ContextActionsDeps) {
     deps.applyDoc(next, "удаление типа связи");
   }
 
+  /** ПКМ и долгий тап: панель действий в точке жеста (замена контекстному меню). */
   function onContext(
     target: Target | null,
     point: { x: number; y: number },
-    screen: { x: number; y: number },
+    _screen: { x: number; y: number },
   ): void {
+    panelSeq.value += 1;
+    pressPanel.value = true;
     if (target) {
       deps.onPick(target, false);
       spotAt.value = null;
-      ctxMenu.value = { x: screen.x, y: screen.y, target, point };
+      panelAnchor.value = { x: point.x, y: point.y, target };
       return;
     }
     deps.clearSelection();
-    // ПКМ по пустому — та же ActionPanel, что и по тапу.
+    panelAnchor.value = null;
     spotAt.value = point;
-    ctxMenu.value = null;
   }
 
+  /**
+   * Тап по пустому месту: «создать / вставить». На таче тап панель только
+   * снимает (pressPanel = false), показывается она лишь после долгого тапа.
+   */
   function onSpotMenu(point: { x: number; y: number }, _screen: { x: number; y: number }): void {
     deps.clearSelection();
+    panelAnchor.value = null;
+    pressPanel.value = false;
     spotAt.value = point;
-    ctxMenu.value = null;
   }
 
   function dismissSpot(): boolean {
     if (!spotAt.value) return false;
     spotAt.value = null;
     return true;
-  }
-
-  const ctxItems = computed<MenuItem[]>(() => {
-    const target = ctxMenu.value?.target;
-    if (target?.kind === "card") {
-      return [
-        { id: "copy", label: "Копировать в буфер" },
-        { id: "delete", label: "Удалить карточку" },
-        { id: "new", label: "Новая карточка здесь", before: true },
-      ];
-    }
-    if (target?.kind === "edge") {
-      const relation = deps.doc.value?.relations.find((r) => r.id === target.id);
-      const items: MenuItem[] = [];
-      const shape = relation?.line === "straight" ? "straight" : "elbow";
-      const mark = (value: string): string => (shape === value ? "✓ " : "   ");
-      items.push({ id: "line-straight", label: `${mark("straight")}Прямая линия` });
-      items.push({ id: "line-elbow", label: `${mark("elbow")}Ломаная` });
-      if (relation?.via?.length) items.push({ id: "straighten", label: "Убрать изгибы", before: true });
-      items.push({ id: "delete-edge", label: "Удалить связь", before: !relation?.via?.length });
-      items.push({ id: "new", label: "Новая карточка здесь", before: true });
-      return items;
-    }
-    return [
-      { id: "new", label: "Новая карточка здесь" },
-      { id: "relayout", label: "Авто-раскладка", before: true },
-      { id: "fit", label: "Вписать в окно" },
-    ];
-  });
-
-  function onCtxPick(id: string): void {
-    const at = ctxMenu.value?.point;
-    const target = ctxMenu.value?.target;
-    ctxMenu.value = null;
-    if (id === "paste") pasteHere(at);
-    else if (id === "copy") copySelected();
-    else if (id === "delete") askDelete();
-    else if (id === "delete-edge") {
-      pendingDelete.value = { cards: [], edges: [...deps.selection.value.edges] };
-      doDelete();
-    } else if (id === "straighten" && target?.kind === "edge") onRoute(target.id, []);
-    else if (id.startsWith("line-") && target?.kind === "edge") {
-      const line = id.replace("line-", "") as Relation["line"];
-      patchRelation(target.id, { line });
-    } else if (id === "new" && at) void createAt(at);
-    else if (id === "new-group" && at) void createGroupAt(at);
-    else if (id === "group-import" && at) {
-      importAt.value = at;
-      groupFile.value?.click();
-    } else if (id === "relayout") void relayoutAll(true);
-    else if (id === "fit") deps.getCanvas()?.fit();
   }
 
   function onStripUpdate(strip: PowerMapDoc["strip"]): void {
@@ -843,8 +860,6 @@ export function useContextActions(deps: ContextActionsDeps) {
     teamDelete,
     groupFile,
     pendingGroups,
-    ctxMenu,
-    ctxItems,
     panel,
     pinnedNow,
     patchPerson,
@@ -872,7 +887,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     onContext,
     onSpotMenu,
     dismissSpot,
-    onCtxPick,
+    dismissPanel,
     onStripUpdate,
     addLinkType,
     patchLinkType,

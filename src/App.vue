@@ -54,13 +54,13 @@ const {
 const actions = useContextActions({
   doc, layout, selection, setSelection, clearSelection, onPick, openInspector, applyDoc, say,
   themeTokens, cardView, getCanvas: () => stageRef.value, focusPersonId: () => stageRef.value?.focusPersonId(),
-  pickedWaypoint,
+  pickedWaypoint, coarsePointer,
 });
 const {
-  pendingDelete, teamDialog, teamDelete, groupFile, pendingGroups, ctxMenu, ctxItems, panel, pinnedNow,
+  pendingDelete, teamDialog, teamDelete, groupFile, pendingGroups, panel, pinnedNow,
   patchPerson, patchMany, patchRelation, onMove, onMoveMany, onRoute, onWaypointDelete, askDelete, doDelete,
   deleteRelationsOnly, addLink, relayoutAll, unpin, copySelected, pasteHere, expandTeam,
-  saveTeam, deleteGroup, onGroupFile, insertGroups, onPanelAction, onContext, onSpotMenu, dismissSpot, onCtxPick,
+  saveTeam, deleteGroup, onGroupFile, insertGroups, onPanelAction, onContext, onSpotMenu, dismissSpot, dismissPanel,
   onStripUpdate, addLinkType, patchLinkType, deleteLinkType, toggleComms, toggleLegend,
   consumeLinkPick, cancelAddLink, cancelLabelMove, finishLabelMove, labelMoveEdge,
 } = actions;
@@ -285,7 +285,7 @@ shortcuts.register({
     if (cancelAddLink()) return;
     if (cancelLabelMove()) return;
     if (dismissSpot()) return;
-    if (ctxMenu.value) { ctxMenu.value = null; return; }
+    if (dismissPanel()) return;
     if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
     if (importOpen.value) { importOpen.value = false; return; }
@@ -393,12 +393,12 @@ function setGroupFile(el: HTMLInputElement | null): void {
     />
 
     <AppDialogs
-      :ctx-menu="ctxMenu" :ctx-items="ctxItems" :team-dialog="teamDialog" :team-delete="teamDelete"
+      :team-dialog="teamDialog" :team-delete="teamDelete"
       :pending-groups="pendingGroups" :doc="doc" :import-open="importOpen" :import-text="importText"
       :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen" :excel-open="excelOpen" :photos-open="photosOpen"
       :photo-match-open="photoMatchOpen" :photo-index="photoIndex"
       :mmd-dialog-open="mmdDialogOpen" :mmd-profile="mmdProfile"
-      @ctx-pick="onCtxPick" @close-ctx="ctxMenu = null" @group-file="onGroupFile"
+      @group-file="onGroupFile"
       @set-group-file="setGroupFile" @save-team="saveTeam" @close-team="teamDialog = null"
       @confirm-groups="insertGroups" @close-groups="pendingGroups = null" @delete-group="deleteGroup"
       @clear-team-delete="teamDelete = null" @update:import-text="onImportText" @close-import="importOpen = false"

@@ -326,6 +326,7 @@ function onZoomKeydown(event: KeyboardEvent): void {
       :left="panelPos.left"
       :top="panelPos.top"
       :actions="panel.actions"
+      :panel-key="panel.key"
       @action="(id) => emit('panelAction', id)"
     />
     <template v-if="!presenting">
