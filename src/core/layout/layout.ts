@@ -18,10 +18,11 @@ import {
   type LinkShape,
   type Port,
 } from "./link";
-import { inflate, type Rect as ObstacleRect } from "./ortho";
+import { inflate, type Pt, type Rect as ObstacleRect } from "./ortho";
 import { refreshRouteDrawing, separateLinkLanes, type LaneRoute } from "./lanes";
 import { assignPorts, type PortEnds } from "./ports";
 import { shiftAlong } from "./anchor-sticky";
+import { libavoidReady, routeOrthogonalBatch } from "./libavoid-route";
 import { textWidth } from "./text";
 import { measureCard, type CardMeasure, type CardView } from "./card";
 import {
@@ -163,6 +164,11 @@ export function linkDashed(doc: PowerMapDoc, name: string | undefined): boolean 
 
 /** Зазор между связью и карточкой (и подписью). */
 export const LINK_GAP = 12;
+/**
+ * Предел карточек для libavoid. Тяжелее — эшелоны: на плотной синтетике
+ * 120 карточек роутер отдавал 0 валидных маршрутов за 4.6 с (замер 08.12).
+ */
+const AVOID_MAX_CARDS = 80;
 
 /** Зазор для трассы через ручные изгибы: они стоят вплотную к кромке карточки. */
 const VIA_GAP = 2;
@@ -432,6 +438,8 @@ function applyEchelonElbows(
   cards: PlacedCard[],
   _frames: TeamFrame[],
   ports: Map<string, PortEnds>,
+  /** Сюда попадут id связей, которые развёл libavoid (их не трогают пост-фиксы). */
+  avoidOut?: Set<string>,
 ): Set<string> {
   const done = new Set<string>();
   const elbows = links.filter((link) => link.shape === "elbow" || link.shape === "curve");
@@ -471,25 +479,46 @@ function applyEchelonElbows(
     width: c.width,
     height: c.height,
   }));
-  const routed = routeEchelonBatch(edges, echCards, LINK_GAP);
-
-  for (const link of ordered) {
-    let points = routed.get(link.id);
-    if (!points || points.length < 2) continue;
-    if (link.relation.via?.length) {
-      // routeEchelon уже провёл связь через via (keepRequired). Повторная
-      // вставка ломала обход и давала наложения — вставляем только если точки нет.
-      const missing = link.relation.via.some(
-        (v) => !points!.some((p) => Math.abs(p.x - v.x) < 1 && Math.abs(p.y - v.y) < 1),
-      );
-      if (missing) points = ensureViaPoints(points, link.relation.via);
+  const applyRouting = (routed: Map<string, Pt[]> | null): void => {
+    if (!routed) return;
+    for (const link of ordered) {
+      let points = routed.get(link.id);
+      if (!points || points.length < 2) continue;
+      if (link.relation.via?.length) {
+        // Роутер уже провёл связь через via (checkpoints / keepRequired). Повторная
+        // вставка ломала обход и давала наложения — вставляем только если точки нет.
+        const missing = link.relation.via.some(
+          (v) => !points!.some((p) => Math.abs(p.x - v.x) < 1 && Math.abs(p.y - v.y) < 1),
+        );
+        if (missing) points = ensureViaPoints(points, link.relation.via);
+      }
+      link.points = points.map((p) => ({ x: round(p.x), y: round(p.y) }));
+      link.from = { ...link.points[0] };
+      link.to = { ...link.points[link.points.length - 1] };
+      link.d = roundedPath(link.points, LINK_CORNER);
+      done.add(link.id);
     }
-    link.points = points.map((p) => ({ x: round(p.x), y: round(p.y) }));
-    link.from = { ...link.points[0] };
-    link.to = { ...link.points[link.points.length - 1] };
-    link.d = roundedPath(link.points, LINK_CORNER);
-    done.add(link.id);
+  };
+
+  // Основной путь — libavoid: обход карточек и разнос полок готовым алгоритмом.
+  // WASM не загрузился, карта слишком большая или пустой результат — падаем на эшелоны.
+  // Замер 08.12: 80 связей — 306 мс, 240 связей — 4.6 с при нуле валидных маршрутов
+  // (плотная синтетика), поэтому выше AVOID_MAX_CARDS роутер не зовём.
+  if (libavoidReady() && echCards.length <= AVOID_MAX_CARDS) {
+    const avoid = routeOrthogonalBatch({
+      cards: echCards,
+      edges,
+      gap: LINK_GAP,
+      quality: "final",
+    });
+    // Только полный результат: смесь «часть libavoid, часть эшелоны» даёт наложения
+    // (замер 08.12: 62 из 80 валидных → 23 наложения на 06-big60). Не всё — эшелоны.
+    if (avoid && avoid.size === edges.length) {
+      applyRouting(avoid);
+      if (avoidOut) for (const id of avoid.keys()) avoidOut.add(id);
+    }
   }
+  if (done.size === 0) applyRouting(routeEchelonBatch(edges, echCards, LINK_GAP));
   return done;
 }
 /** Ломаная ортогонального ребра подчинения — та же геометрия, что в SVG-пути. */
@@ -860,17 +889,20 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
     if (link) links.push(link);
   }
   // Ломаные — эшелоны между карточками (мин. секций, без наложения).
-  const echelonIds = applyEchelonElbows(links, placedCards, frames, ports);
+  const avoidIds = new Set<string>();
+  const echelonIds = applyEchelonElbows(links, placedCards, frames, ports, avoidIds);
   beautifyLinks(links, placedCards, frames, echelonIds);
   nudgeInfluenceOffReportBuses(links);
   // Последнее слово за геометрией: lanes/nudge могли снова свести полки.
   // Доводим остаточные наложения до нуля сдвигом на свободный эшелон.
   const routedLinks = links.filter((l) => l.shape !== "straight");
+  // Маршруты libavoid уже обошли карточки и не наложены — пост-фиксы их только портят.
+  const fixable = routedLinks.filter((l) => !avoidIds.has(l.id));
   // Страховка: путь не должен проходить сквозь карточку (пятачки у концов не трогаем).
-  const cardFix = new Map(routedLinks.map((l) => [l.id, l.points]));
+  const cardFix = new Map(fixable.map((l) => [l.id, l.points]));
   fixCardCrossings(
     cardFix,
-    routedLinks.map((l) => l.id),
+    fixable.map((l) => l.id),
     placedCards,
   );
   for (const link of routedLinks) {
@@ -879,7 +911,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
     link.points = next;
     link.d = roundedPath(link.points, LINK_CORNER);
   }
-  const fixedPaths = fixLinkOverlaps(routedLinks, placedCards);
+  const fixedPaths = fixLinkOverlaps(fixable, placedCards);
   if (fixedPaths.size) {
     for (const link of routedLinks) {
       const next = fixedPaths.get(link.id);

@@ -45,6 +45,11 @@ export interface AvoidBatchInput {
   gap?: number;
   /** Разнос параллельных сегментов. */
   nudge?: number;
+  /**
+   * fast — черновой проход (crossingPenalty 0): 13 мс на 60 связях, больше
+   * пересечений; final — 100: 31 пересечение, ~102 мс. Замер 07.12.
+   */
+  quality?: "fast" | "final";
 }
 
 let loadPromise: Promise<boolean> | null = null;
@@ -173,19 +178,30 @@ function pinEnds(points: Pt[], from: Pt, to: Pt): Pt[] {
   return compressOrtho(out);
 }
 
-function configureRouter(router: Router, gap: number, nudge: number): void {
+function configureRouter(
+  router: Router,
+  gap: number,
+  nudge: number,
+  quality: "fast" | "final",
+): void {
   const Avoid = AvoidLib.getInstance();
   router.setRoutingParameter(Avoid.RoutingParameter.shapeBufferDistance, gap);
   router.setRoutingParameter(Avoid.RoutingParameter.idealNudgingDistance, nudge);
   // Штраф за изгиб >> длина: предпочитаем простые L/Z/U.
   router.setRoutingParameter(Avoid.RoutingParameter.segmentPenalty, 50);
-  router.setRoutingParameter(Avoid.RoutingParameter.crossingPenalty, 200);
+  // fast — без борьбы с пересечениями (в драге важнее отзывчивость),
+  // final — умеренный штраф: 31 пересечение вместо 82 при +90 мс.
+  router.setRoutingParameter(
+    Avoid.RoutingParameter.crossingPenalty,
+    quality === "fast" ? 0 : 100,
+  );
   router.setRoutingParameter(Avoid.RoutingParameter.fixedSharedPathPenalty, 400);
   router.setRoutingParameter(Avoid.RoutingParameter.portDirectionPenalty, 100);
   router.setRoutingOption(Avoid.RoutingOption.nudgeOrthogonalSegmentsConnectedToShapes, true);
   router.setRoutingOption(Avoid.RoutingOption.nudgeSharedPathsWithCommonEndPoint, true);
   router.setRoutingOption(Avoid.RoutingOption.nudgeOrthogonalTouchingColinearSegments, true);
-  router.setRoutingOption(Avoid.RoutingOption.performUnifyingNudgingPreprocessingStep, true);
+  // Замер 07.12: +680 мс на 60 связях и 0 выигрыша в пересечениях — выключено.
+  router.setRoutingOption(Avoid.RoutingOption.performUnifyingNudgingPreprocessingStep, false);
 }
 
 /**
@@ -198,7 +214,7 @@ export function routeOrthogonalBatch(input: AvoidBatchInput): Map<string, Pt[]> 
   const gap = input.gap ?? 12;
   const nudge = input.nudge ?? 14;
   const router = new Avoid.Router(Avoid.RouterFlag.OrthogonalRouting);
-  configureRouter(router, gap, nudge);
+  configureRouter(router, gap, nudge, input.quality ?? "final");
 
   const shapes = new Map<string, ReturnType<Router["addShape"]>>();
   for (const card of input.cards) {
