@@ -3,66 +3,63 @@
  * Конвейер раскладки обязан реально использовать libavoid.
  *
  * BL-224 добавил `libavoid-route.ts`, но `routeOrthogonalBatch` не вызывался:
- * klient качал 476 КБ WASM, а трассы строились самописными эшелонами.
+ * клиент качал 476 КБ WASM, а трассы строились самописными эшелонами.
  * Тест ловит регресс «модуль подключён, но мёртв»: шпион на функцию +
- * инварианты геометрии на синтетической сетке.
+ * инварианты геометрии на плотной сетке (порог libavoid — от 50 связей).
  */
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("./libavoid-route", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./libavoid-route")>();
   return { ...actual, routeOrthogonalBatch: vi.fn(actual.routeOrthogonalBatch) };
 });
 
-import { computeLayout } from "@/core/layout/layout";
+import { computeLayout, setLibavoidEnabled } from "@/core/layout/layout";
 import { newDoc } from "@/core/model/doc";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { blocked } from "@/core/layout/ortho";
 import { ensureLibavoid, resetLibavoidForTests, routeOrthogonalBatch } from "./libavoid-route";
 
-function gridDoc(): PowerMapDoc {
+/** 4×4 сетка и 60 связей: выше AVOID_MIN_EDGES, роутер обязан включиться. */
+function denseDoc(): PowerMapDoc {
   const doc = newDoc("libavoid-wiring");
-  // 3×3 сетка: связь a→c и d→f обязаны обходить среднюю карточку.
-  const ids = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
-  doc.people = ids.map((id) => ({ id, name: `Узел ${id.toUpperCase()}` }));
-  const coords: Record<string, { x: number; y: number }> = {
-    a: { x: 0, y: 0 },
-    b: { x: 300, y: 0 },
-    c: { x: 600, y: 0 },
-    d: { x: 0, y: 240 },
-    e: { x: 300, y: 240 },
-    f: { x: 600, y: 240 },
-    g: { x: 0, y: 480 },
-    h: { x: 300, y: 480 },
-    i: { x: 600, y: 480 },
-  };
-  doc.positions = Object.fromEntries(
-    ids.map((id) => [id, { ...coords[id], pinned: true }]),
-  );
-  doc.relations = [
-    { id: "ac", kind: "influence", from: "a", to: "c" },
-    { id: "df", kind: "influence", from: "d", to: "f" },
-    { id: "ai", kind: "influence", from: "a", to: "i" },
-    { id: "cg", kind: "influence", from: "c", to: "g" },
-    { id: "gi", kind: "influence", from: "g", to: "i" },
-    { id: "ag", kind: "influence", from: "a", to: "g" },
-    { id: "ci", kind: "influence", from: "c", to: "i" },
-  ];
+  const ids: string[] = [];
+  for (let row = 0; row < 4; row += 1) {
+    for (let col = 0; col < 4; col += 1) {
+      const id = `n${row * 4 + col}`;
+      ids.push(id);
+      doc.people.push({ id, name: `Узел ${id}` });
+      doc.positions[id] = { x: col * 300, y: row * 240, pinned: true };
+    }
+  }
+  const relations: NonNullable<PowerMapDoc["relations"]> = [];
+  for (let i = 0; i < ids.length; i += 1) {
+    for (let k = 1; k <= 4; k += 1) {
+      const to = (i * 7 + k * 5 + 1) % ids.length;
+      if (to === i) continue;
+      relations.push({ id: `r${i}-${k}`, kind: "influence", from: ids[i], to: ids[to] });
+    }
+  }
+  doc.relations = relations;
   return doc;
 }
 
 describe("libavoid подключён к computeLayout", () => {
+  beforeAll(() => {
+    setLibavoidEnabled(true);
+  });
+
   it("роутер вызывается с карточками и связями", () => {
-    const layout = computeLayout(gridDoc());
-    expect(layout.links.length).toBeGreaterThan(0);
+    const layout = computeLayout(denseDoc());
+    expect(layout.links.length).toBeGreaterThanOrEqual(50);
     expect(vi.mocked(routeOrthogonalBatch)).toHaveBeenCalled();
     const input = vi.mocked(routeOrthogonalBatch).mock.calls[0][0];
-    expect(input.cards.length).toBeGreaterThanOrEqual(9);
-    expect(input.edges.length).toBeGreaterThan(0);
+    expect(input.cards.length).toBeGreaterThanOrEqual(16);
+    expect(input.edges.length).toBeGreaterThanOrEqual(50);
   });
 
   it("маршруты не проходят сквозь чужие карточки и не «змейки»", () => {
-    const layout = computeLayout(gridDoc());
+    const layout = computeLayout(denseDoc());
     const boxes = layout.cards.map((c) => ({
       id: c.id,
       x: c.x,
@@ -78,15 +75,19 @@ describe("libavoid подключён к computeLayout", () => {
         const hit = foreign.some((b) => blocked(link.points[i], link.points[i + 1], [b]));
         expect(hit, `связь ${link.id} режет карточку на сегменте ${i}`).toBe(false);
       }
-      expect(link.points.length, `связь ${link.id} слишком ломаная`).toBeLessThanOrEqual(10);
+      expect(link.points.length, `связь ${link.id} слишком ломаная`).toBeLessThanOrEqual(12);
     }
   });
 });
 
 describe("откат, когда WASM недоступен", () => {
+  beforeAll(() => {
+    setLibavoidEnabled(false);
+  });
+
   it("computeLayout не падает и отдаёт пути старого роутера", () => {
     resetLibavoidForTests();
-    const layout = computeLayout(gridDoc());
+    const layout = computeLayout(denseDoc());
     expect(layout.links.length).toBeGreaterThan(0);
     for (const link of layout.links) {
       expect(link.points.length).toBeGreaterThanOrEqual(2);

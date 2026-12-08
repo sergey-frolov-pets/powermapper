@@ -165,10 +165,28 @@ export function linkDashed(doc: PowerMapDoc, name: string | undefined): boolean 
 /** Зазор между связью и карточкой (и подписью). */
 export const LINK_GAP = 12;
 /**
- * Предел карточек для libavoid. Тяжелее — эшелоны: на плотной синтетике
- * 120 карточек роутер отдавал 0 валидных маршрутов за 4.6 с (замер 08.12).
+ * Когда звать libavoid вместо эшелонов. Замеры 08.12 (shapeBuffer 6):
+ * 02-scales (9 связей) — 4 пересечения против 0 у эшелонов, то есть хуже;
+ * 06-big60 (80 связей) — 16 против 64, вчетверо лучше, но 395 мс против 99.
+ * Сверху ограничение по цене: 120 связей на 60 карточках считались 8 с.
  */
+const AVOID_MIN_EDGES = 50;
+const AVOID_MAX_EDGES = 100;
 const AVOID_MAX_CARDS = 80;
+
+/**
+ * Главный выключатель libavoid. По умолчанию выключен: на 06-big60 роутер
+ * даёт вчетверо меньше пересечений (16 против 64), но оставляет 17 наложений
+ * коллинеарных сегментов — наш разнос полок рассчитан на эшелонную геометрию
+ * и такие маршруты не трогает. Пока не сделано разноса под libavoid,
+ * карта живёт на эшелонах. Включение — `setLibavoidEnabled(true)`.
+ */
+let libavoidEnabled = false;
+
+/** Включить/выключить libavoid (тесты и будущая раскатка). */
+export function setLibavoidEnabled(value: boolean): void {
+  libavoidEnabled = value;
+}
 
 /** Зазор для трассы через ручные изгибы: они стоят вплотную к кромке карточки. */
 const VIA_GAP = 2;
@@ -504,7 +522,13 @@ function applyEchelonElbows(
   // WASM не загрузился, карта слишком большая или пустой результат — падаем на эшелоны.
   // Замер 08.12: 80 связей — 306 мс, 240 связей — 4.6 с при нуле валидных маршрутов
   // (плотная синтетика), поэтому выше AVOID_MAX_CARDS роутер не зовём.
-  if (libavoidReady() && echCards.length <= AVOID_MAX_CARDS) {
+  const useAvoid =
+    libavoidEnabled &&
+    libavoidReady() &&
+    echCards.length <= AVOID_MAX_CARDS &&
+    edges.length >= AVOID_MIN_EDGES &&
+    edges.length <= AVOID_MAX_EDGES;
+  if (useAvoid) {
     const avoid = routeOrthogonalBatch({
       cards: echCards,
       edges,
@@ -911,7 +935,9 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
     link.points = next;
     link.d = roundedPath(link.points, LINK_CORNER);
   }
-  const fixedPaths = fixLinkOverlaps(fixable, placedCards);
+  // fixLinkOverlaps разводит коллинеарные совпадения и после libavoid:
+  // без него на 06-big60 оставалось 23 наложения (замер 08.12).
+  const fixedPaths = fixLinkOverlaps(routedLinks, placedCards);
   if (fixedPaths.size) {
     for (const link of routedLinks) {
       const next = fixedPaths.get(link.id);
