@@ -1138,12 +1138,22 @@ function onPointerUp(e?: PointerEvent): void {
   if (edgeRoute) {
     edgeDrag.value = null;
     if (edgeRoute.moved) {
-      emit("route", edgeRoute.id, edgeRoute.model.via, {
-        fromSide: edgeRoute.model.fromSide,
-        toSide: edgeRoute.model.toSide,
-        fromAlong: edgeRoute.model.fromAlong,
-        toAlong: edgeRoute.model.toAlong,
-      });
+      // Форму задаёт драг через захваченную точку; якоря на карточках —
+      // автоматические. Явные грани пишем только при драге самого якоря.
+      const explicit = edgeRoute.model.phase === "anchor";
+      emit(
+        "route",
+        edgeRoute.id,
+        edgeRoute.model.via,
+        explicit
+          ? {
+              fromSide: edgeRoute.model.fromSide,
+              toSide: edgeRoute.model.toSide,
+              fromAlong: edgeRoute.model.fromAlong,
+              toAlong: edgeRoute.model.toAlong,
+            }
+          : {},
+      );
     }
   }
   if (marquee.value) {

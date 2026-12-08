@@ -178,23 +178,8 @@ export function useContextActions(deps: ContextActionsDeps) {
       const link = l.links.find((x) => x.id === edgeId);
       const relation = d.relations.find((r) => r.id === edgeId);
       if (!link || !relation) return null;
-      const picked = deps.pickedWaypoint.value;
-      const hasPicked = Boolean(picked && picked.edge === edgeId);
       const hasLabel = Boolean(relation.label?.trim());
-      const actions: PanelAction[] = [
-        {
-          id: "edge-add-node",
-          title: "Добавить узел",
-          icon: "plus",
-          disabled: relation.line === "straight",
-        },
-        {
-          id: "edge-remove-node",
-          title: "Удалить выделенный узел",
-          icon: "minus",
-          disabled: !hasPicked,
-        },
-      ];
+      const actions: PanelAction[] = [];
       if (hasLabel) {
         actions.push({ id: "edge-move-label", title: "Передвинуть подпись", icon: "text-move" });
       }
@@ -686,49 +671,6 @@ export function useContextActions(deps: ContextActionsDeps) {
     deps.say(`вставлено групп: ${res.teams}, карточек: ${res.ids.length}`);
   }
 
-  /** Добавить via в середину выделенной связи и выделить новый узел. */
-  function addEdgeNode(): void {
-    const edgeId = deps.selection.value.edges[0];
-    if (!edgeId || !deps.doc.value) return;
-    const relation = deps.doc.value.relations.find((r) => r.id === edgeId);
-    if (!relation || relation.line === "straight") return;
-    const link = deps.layout.value?.links.find((l) => l.id === edgeId);
-    const via = (relation.via ?? []).map((p) => ({ ...p }));
-    let point = link
-      ? {
-          x: Math.round((link.from.x + link.to.x) / 2),
-          y: Math.round((link.from.y + link.to.y) / 2),
-        }
-      : { x: 0, y: 0 };
-    if (link && link.points.length >= 2) {
-      // Вставка на середину самого длинного сегмента пути.
-      let best = 0;
-      let bestLen = -1;
-      for (let i = 0; i < link.points.length - 1; i += 1) {
-        const a = link.points[i];
-        const b = link.points[i + 1];
-        const len = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-        if (len > bestLen) {
-          bestLen = len;
-          best = i;
-          point = {
-            x: Math.round((a.x + b.x) / 2),
-            y: Math.round((a.y + b.y) / 2),
-          };
-        }
-      }
-      // Индекс в via: сегмент 0 = до первого via, последний = после последнего.
-      const slot = Math.min(best, via.length);
-      via.splice(slot, 0, point);
-      patchRelation(edgeId, routePatch(relation, via));
-      deps.pickedWaypoint.value = { edge: edgeId, index: slot };
-      return;
-    }
-    via.push(point);
-    patchRelation(edgeId, routePatch(relation, via));
-    deps.pickedWaypoint.value = { edge: edgeId, index: via.length - 1 };
-  }
-
   function onPanelAction(id: string): void {
     const at = spotAt.value;
     // Клик по кнопке закрывает панель жеста: дальше работает выделение/диалог.
@@ -746,11 +688,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     } else if (id === "group") createGroupFromSelection();
     else if (id === "delete") askDelete();
     else if (id === "props") deps.openInspector();
-    else if (id === "edge-add-node") addEdgeNode();
-    else if (id === "edge-remove-node") {
-      const picked = deps.pickedWaypoint.value;
-      if (picked) onWaypointDelete(picked.edge, picked.index);
-    } else if (id === "edge-delete") {
+    else if (id === "edge-delete") {
       const edges = [...deps.selection.value.edges];
       if (edges.length) deleteRelationsOnly(edges);
     } else if (id === "edge-move-label") {

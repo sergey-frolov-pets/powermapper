@@ -95,17 +95,6 @@ function patchTip(end: "from" | "to", raw: string): void {
         </select>
       </label>
       <label class="f">
-        <span>Линия</span>
-        <select
-          :value="relation.line ?? ''"
-          @change="emit('patch', relation.id, { line: (($event.target as HTMLSelectElement).value || undefined) as Relation['line'] })"
-        >
-          <option value="">ломаная (по умолчанию)</option>
-          <option value="straight">прямая</option>
-          <option value="elbow">ломаная</option>
-        </select>
-      </label>
-      <label class="f">
         <span>Стиль</span>
         <select
           :value="relation.style ?? ''"
@@ -157,25 +146,6 @@ function patchTip(end: "from" | "to", raw: string): void {
         </select>
       </label>
     </div>
-    <div v-if="relation.via?.length" class="wp-block">
-      <span class="wp-title">Узлы связи: {{ relation.via.length }}</span>
-      <ul class="wp-list">
-        <li v-for="(p, i) in relation.via" :key="i" :class="{ picked: waypoint === i }">
-          <button type="button" class="wp-name" @click="emit('waypointPick', i)">
-            Узел {{ i + 1 }} · {{ Math.round(p.x) }}, {{ Math.round(p.y) }}
-          </button>
-          <button type="button" class="wp-del" @click="emit('waypointRemove', i)">Удалить</button>
-        </li>
-      </ul>
-    </div>
-    <button
-      v-if="waypoint != null"
-      type="button"
-      class="danger"
-      @click="emit('waypointRemove', waypoint)"
-    >
-      Удалить узел {{ waypoint + 1 }}
-    </button>
     <button type="button" class="danger" @click="emit('deleteRelation', relation.id)">Удалить связь</button>
   </section>
 </template>
