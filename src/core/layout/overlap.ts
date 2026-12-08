@@ -16,6 +16,11 @@ export interface Pt {
 export interface LinkLike {
   id: string;
   points: readonly Pt[];
+  /** Карточки-концы: нужны, чтобы отличить орг-шину от наложения. */
+  fromNode?: string;
+  toNode?: string;
+  /** Обязательные точки: такой путь нельзя двигать пост-фиксами. */
+  via?: readonly Pt[];
 }
 
 /** Допуск по нормали: связи ближе этого — «лежат друг на друге». */
@@ -155,6 +160,109 @@ export function findPairOverlaps(links: readonly LinkLike[]): PairOverlap[] {
       const fromPortB = Math.min(s2.startDist, s2.endDist) < PORT_ZONE;
       if (fromPortA && fromPortB) continue;
       out.push({ a: s1.id, b: s2.id, length, horizontal: s1.h, axis, from });
+    }
+  }
+  return out;
+}
+
+/**
+ * Строгий детектор: любые коллинеарные H/V перекрытия двух разных связей,
+ * включая припортовые и короткие сегменты. Обычный findPairOverlaps их
+ * намеренно пропускает (STUB_SKIP/PORT_ZONE), из-за чего наложения у портов
+ * не чинились финальной доводкой (замер influence-47: 10 таких наложений).
+ * minLen по умолчанию 6 px: перекрытия короче на экране не различимы.
+ */
+export function findStrictOverlaps(links: readonly LinkLike[], minLen = 6): PairOverlap[] {
+  const all: Seg[] = [];
+  const ends = new Map<string, { start: Pt; end: Pt }>();
+  const src = new Map<string, { from?: string; to?: string }>();
+  for (const link of links) {
+    const pts = link.points;
+    if (!pts.length) continue;
+    ends.set(link.id, { start: pts[0], end: pts[pts.length - 1] });
+    src.set(link.id, { from: link.fromNode, to: link.toNode });
+    for (let i = 1; i < pts.length; i += 1) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const h = Math.abs(a.y - b.y) < 0.01;
+      const v = Math.abs(a.x - b.x) < 0.01;
+      if (!h && !v) continue;
+      all.push({ a, b, id: link.id, idx: i - 1, h, startDist: 0, endDist: 0 });
+    }
+  }
+  const same = (p: Pt, q: Pt) => Math.abs(p.x - q.x) < 0.5 && Math.abs(p.y - q.y) < 0.5;
+  // Общая концевая точка — это орг-шина из одного порта (ствол дерева), а не
+  // наложение: две связи обязаны делить начало. Такие пары не считаем.
+  const sharedEnd = (a: string, b: string): boolean => {
+    const ea = ends.get(a);
+    const eb = ends.get(b);
+    if (!ea || !eb) return false;
+    return same(ea.start, eb.start) || same(ea.end, eb.end) || same(ea.start, eb.end) || same(ea.end, eb.start);
+  };
+  const out: PairOverlap[] = [];
+  const seen = new Set<string>();
+  // Шина из общего порта: перекрытие начинается (или заканчивается) в пределах
+  // PORT_BUS от концов обеих связей — так орг-дерево делит ствол от одной
+  // карточки. Это не наложение: линии обязаны совпасть у выхода из порта.
+  // Шина — только при известных карточках-концах и общем источнике/цели.
+  const PORT_BUS = 20;
+  const nearEdge = (along: number, lo: number, hi: number): boolean =>
+    (along >= lo - PORT_BUS && along <= lo + PORT_BUS) ||
+    (along >= hi - PORT_BUS && along <= hi + PORT_BUS);
+  const check = (s1: Seg, s2: Seg): void => {
+    if (s1.id === s2.id || s1.h !== s2.h) return;
+    const length = collinearOverlap(s1, s2);
+    if (length <= minLen) return;
+    if (sharedEnd(s1.id, s2.id)) return;
+    const axis = s1.h ? s1.a.y : s1.a.x;
+    const lo = Math.max(
+      s1.h ? Math.min(s1.a.x, s1.b.x) : Math.min(s1.a.y, s1.b.y),
+      s2.h ? Math.min(s2.a.x, s2.b.x) : Math.min(s2.a.y, s2.b.y),
+    );
+    const hi = lo + length;
+    const e1 = ends.get(s1.id);
+    const e2 = ends.get(s2.id);
+    const sa = src.get(s1.id);
+    const sb = src.get(s2.id);
+    const sameNode =
+      !!sa && !!sb && ((!!sa.from && sa.from === sb.from) || (!!sa.to && sa.to === sb.to));
+    const busSide = (e: { start: Pt; end: Pt } | undefined, fromStart: boolean): boolean => {
+      if (!e) return false;
+      const p = fromStart ? e.start : e.end;
+      // Точка должна лежать на самой линии (по перпендикуляру), иначе любая
+      // связь, кончающаяся рядом по другой оси, глушила бы наложение.
+      const perpendicular = s1.h ? Math.abs(p.y - axis) : Math.abs(p.x - axis);
+      if (perpendicular > COLLINEAR_TOL) return false;
+      return nearEdge(s1.h ? p.x : p.y, lo, hi);
+    };
+    if (sameNode) {
+      if ((busSide(e1, true) && busSide(e2, true)) || (busSide(e1, false) && busSide(e2, false))) {
+        return;
+      }
+      if ((busSide(e1, true) && busSide(e2, false)) || (busSide(e1, false) && busSide(e2, true))) {
+        return;
+      }
+    }
+    const key = `${s1.id}|${s2.id}|${s1.h ? "h" : "v"}|${Math.round(axis)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const from = s1.h
+      ? Math.max(Math.min(s1.a.x, s1.b.x), Math.min(s2.a.x, s2.b.x))
+      : Math.max(Math.min(s1.a.y, s1.b.y), Math.min(s2.a.y, s2.b.y));
+    out.push({ a: s1.id, b: s2.id, length, horizontal: s1.h, axis, from });
+  };
+  // Бакеты по оси (шаг 2.5 = COLLINEAR_TOL): без полного O(n^2) на 400 связях.
+  const buckets = new Map<number, Seg[]>();
+  for (const s of all) {
+    const k = (s.h ? 1 : 0) * 1e9 + Math.round((s.h ? s.a.y : s.a.x) / COLLINEAR_TOL);
+    const arr = buckets.get(k);
+    if (arr) arr.push(s);
+    else buckets.set(k, [s]);
+  }
+  for (const [k, group] of buckets) {
+    const near = [...group, ...(buckets.get(k + 1) ?? [])];
+    for (let i = 0; i < group.length; i += 1) {
+      for (let j = i + 1; j < near.length; j += 1) check(group[i], near[j]);
     }
   }
   return out;

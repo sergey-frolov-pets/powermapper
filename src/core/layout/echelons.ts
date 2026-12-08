@@ -7,7 +7,7 @@
  * Via (точка драга) — обязательная опора на эшелонах.
  */
 
-import { findPairOverlaps, findSelfLoops, type LinkLike } from "./overlap";
+import { findPairOverlaps, findSelfLoops, findStrictOverlaps, type LinkLike } from "./overlap";
 import { findCloseSegments, MIN_LINK_GAP } from "./close-gap";
 
 export interface Pt {
@@ -35,6 +35,10 @@ export const ARROW_HEIGHT = 7;
 export const MIN_EDGE_STUB = ARROW_HEIGHT * 2;
 /** Разнос параллельных эшелонов / занятых секций. */
 export const ECHELON_GAP = 14;
+/** Минимальный зазор прямой связи до чужих карточек (решение 08.12: 6 px). */
+export const DIRECT_CLEARANCE = 6;
+/** До этого числа связей включается строгая доводка наложений (у портов). */
+export const STRICT_OVERLAP_MAX_LINKS = 120;
 
 const EPS = 0.55;
 const BEND_PENALTY = 1e6;
@@ -83,6 +87,25 @@ function blocked(a: Pt, b: Pt, cards: readonly EchCard[]): boolean {
     return true;
   }
   return false;
+}
+
+/** Свободен ли осевой коридор a→b от карточек с зазором pad. */
+function clearCorridor(a: Pt, b: Pt, cards: readonly EchCard[], pad: number): boolean {
+  const horizontal = Math.abs(a.y - b.y) < EPS;
+  if (!horizontal && Math.abs(a.x - b.x) >= EPS) return false;
+  const lo = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
+  const hi = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
+  const axis = horizontal ? a.y : a.x;
+  for (const r of cards) {
+    const rLo = (horizontal ? r.x : r.y) - pad;
+    const rHi = (horizontal ? r.x + r.width : r.y + r.height) + pad;
+    const rAxisLo = (horizontal ? r.y : r.x) - pad;
+    const rAxisHi = horizontal ? r.y + r.height + pad : r.x + r.width + pad;
+    if (axis <= rAxisLo || axis >= rAxisHi) continue;
+    if (hi <= rLo + EPS || lo >= rHi - EPS) continue;
+    return false;
+  }
+  return true;
 }
 
 function compress(points: readonly Pt[]): Pt[] {
@@ -638,6 +661,42 @@ export function routeEchelon(input: EchelonRouteInput): Pt[] {
   // Блокеры: чужие карточки (свои — только тело, пятачок снаружи).
   const blockers = input.cards.filter((c) => c.id !== input.fromId && c.id !== input.toId);
 
+  // Прямая связь (эвристика 08.12): якоря выровнены на одну ось и коридор чист
+  // на DIRECT_CLEARANCE — ведём один отрезок вместо Z-ступеньки через эшелон.
+  if (via.length === 0) {
+    const f = input.from;
+    const t = input.to;
+    const hNorm = Math.abs(f.normal.x) > 0.5 && Math.abs(t.normal.x) > 0.5;
+    const vNorm = Math.abs(f.normal.y) > 0.5 && Math.abs(t.normal.y) > 0.5;
+    const collinear =
+      (hNorm && Math.abs(f.point.y - t.point.y) < 0.5) ||
+      (vNorm && Math.abs(f.point.x - t.point.x) < 0.5);
+    if (collinear && (f.point.x !== t.point.x || f.point.y !== t.point.y)) {
+      // Связь должна уходить от граней навстречу друг другу, а не «сквозь» них.
+      const forwardX = Math.sign(t.point.x - f.point.x) === Math.sign(f.normal.x) &&
+        Math.sign(f.point.x - t.point.x) === Math.sign(t.normal.x);
+      const forwardY = Math.sign(t.point.y - f.point.y) === Math.sign(f.normal.y) &&
+        Math.sign(f.point.y - t.point.y) === Math.sign(t.normal.y);
+      const forward = hNorm ? forwardX : forwardY;
+      const freeOccupied =
+        !occupied ||
+        (hNorm
+          ? occupied.freeH(
+              f.point.y,
+              Math.min(f.point.x, t.point.x),
+              Math.max(f.point.x, t.point.x),
+            )
+          : occupied.freeV(
+              f.point.x,
+              Math.min(f.point.y, t.point.y),
+              Math.max(f.point.y, t.point.y),
+            ));
+      if (forward && freeOccupied && clearCorridor(f.point, t.point, blockers, DIRECT_CLEARANCE)) {
+        return [{ x: f.point.x, y: f.point.y }, { x: t.point.x, y: t.point.y }];
+      }
+    }
+  }
+
   let stubA = stubPoint(input.from, stubLen);
   let stubB = stubPoint(input.to, stubLen);
 
@@ -1045,22 +1104,312 @@ function shiftSegment(
  * наложения, сдвигаем конфликтный сегмент более поздней связи на свободный
  * эшелон. Дешёво (срабатывает редко) и даёт гарантию «0 наложений».
  */
+/**
+ * Убрать «дрожание» после сдвигов: точки ближе 3 px и развороты на 180°.
+ */
+function tidy(points: readonly Pt[]): Pt[] {
+  let pts = compress(points);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let i = 1; i < pts.length; i += 1) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 3) {
+        pts = [...pts.slice(0, i), ...pts.slice(i + 1)];
+        changed = true;
+        break;
+      }
+    }
+    if (changed) continue;
+    for (let i = 1; i < pts.length - 1; i += 1) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const c = pts[i + 1];
+      const d1x = Math.sign(b.x - a.x);
+      const d1y = Math.sign(b.y - a.y);
+      const d2x = Math.sign(c.x - b.x);
+      const d2y = Math.sign(c.y - b.y);
+      if (d1x === -d2x && d1y === -d2y && (d1x !== 0 || d1y !== 0)) {
+        pts = [...pts.slice(0, i), ...pts.slice(i + 1)];
+        changed = true;
+        break;
+      }
+    }
+  }
+  return pts;
+}
+
+/** Число изгибов (смен направления) в ортогональном пути. */
+function bendsOf(points: readonly Pt[]): number {
+  let n = 0;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    const c = points[i + 1];
+    if (Math.sign(b.x - a.x) !== Math.sign(c.x - b.x) || Math.sign(b.y - a.y) !== Math.sign(c.y - b.y)) n += 1;
+  }
+  return n;
+}
+
+/** Есть ли разворот на 180° (линия возвращается по себе). */
+function hasUTurn(points: readonly Pt[]): boolean {
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    const c = points[i + 1];
+    const d1x = Math.sign(b.x - a.x);
+    const d1y = Math.sign(b.y - a.y);
+    const d2x = Math.sign(c.x - b.x);
+    const d2y = Math.sign(c.y - b.y);
+    if (d1x === -d2x && d1y === -d2y && (d1x !== 0 || d1y !== 0)) return true;
+  }
+  return false;
+}
+
+/** Пересекается ли кандидат с чужими путями: наложение или параллель ближе `gap`. */
+function touchesOthers(
+  cand: readonly Pt[],
+  others: readonly (readonly Pt[])[],
+  gap: number,
+): boolean {
+  for (const other of others) {
+    for (let i = 1; i < cand.length; i += 1) {
+      const a = cand[i - 1];
+      const b = cand[i];
+      const h = Math.abs(a.y - b.y) < EPS;
+      if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 4) continue;
+      const axis = h ? a.y : a.x;
+      const lo = h ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
+      const hi = h ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
+      for (let j = 1; j < other.length; j += 1) {
+        const c = other[j - 1];
+        const d = other[j];
+        const h2 = Math.abs(c.y - d.y) < EPS;
+        if (h !== h2) continue;
+        if (Math.abs(c.x - d.x) + Math.abs(c.y - d.y) < 4) continue;
+        const axis2 = h2 ? c.y : c.x;
+        const dist = Math.abs(axis - axis2);
+        if (dist <= 1 || dist >= gap) continue;
+        const lo2 = h2 ? Math.min(c.x, d.x) : Math.min(c.y, d.y);
+        const hi2 = h2 ? Math.max(c.x, d.x) : Math.max(c.y, d.y);
+        if (Math.min(hi, hi2) - Math.max(lo, lo2) >= 16) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Сдвиг сегмента i на заданную величину с сохранением ортогональности. */
+function shiftSegmentTo(
+  points: readonly Pt[],
+  i: number,
+  shift: number,
+  cards: readonly EchCard[],
+  others: readonly (readonly Pt[])[],
+): Pt[] | null {
+  const a = points[i];
+  const b = points[i + 1];
+  if (i < 1 || i + 2 >= points.length) return null;
+  const horizontal = Math.abs(a.y - b.y) < EPS;
+  let cand: Pt[];
+  if (horizontal) {
+    cand = [
+      ...points.slice(0, i),
+      { x: a.x, y: a.y + shift },
+      { x: b.x, y: b.y + shift },
+      ...points.slice(i + 1),
+    ];
+  } else {
+    cand = [
+      ...points.slice(0, i),
+      { x: a.x + shift, y: a.y },
+      { x: b.x + shift, y: b.y },
+      ...points.slice(i + 1),
+    ];
+  }
+  cand = tidy(cand);
+  if (bendsOf(cand) > bendsOf(points)) return null;
+  if (hasUTurn(cand)) return null;
+  if (cand.some((p, j) => j > 0 && blocked(cand[j - 1], p, cards))) return null;
+  if (touchesOthers(cand, others, MIN_LINK_GAP)) return null;
+  return cand;
+}
+
+/** Счёт «плохости» набора путей: наложения + самопересечения + близкие параллели. */
+function badness(paths: Map<string, Pt[]>, order: readonly string[]): number {
+  const links: LinkLike[] = [];
+  for (const id of order) {
+    const p = paths.get(id);
+    if (p) links.push({ id, points: p });
+  }
+  let score = findStrictOverlaps(links, 12).reduce((s, p) => s + 2 + p.length / 50, 0);
+  // Близкие параллели — вторичны: их цена ниже, иначе разнос отказывается
+  // от полезных сдвигов, лишь бы не сгустить кашу.
+  score += findCloseSegments(
+    links.map((l) => ({ id: l.id, from: "", to: "", points: l.points })),
+    MIN_LINK_GAP,
+  ).length * 0.3;
+  return score;
+}
+
+/**
+ * Канальный разнос: сегменты, лёгшие на одну ось, раскладываются по уровням
+ * с шагом MIN_LINK_GAP. Возвращает новые пути или null, если лучше не стало.
+ */
+function spreadAxisLanes(
+  base: Map<string, Pt[]>,
+  order: readonly string[],
+  cards: readonly EchCard[],
+  sources?: Map<string, { fromNode?: string; toNode?: string; pinned?: boolean }>,
+): number {
+  if (order.length > STRICT_OVERLAP_MAX_LINKS) return 0;
+  const before = badness(base, order);
+  const paths = new Map<string, Pt[]>(base);
+  const step = MIN_LINK_GAP;
+  type Seg = { id: string; i: number; h: boolean; axis: number; lo: number; hi: number };
+  const groups = new Map<string, Seg[]>();
+  for (const id of order) {
+    const points = paths.get(id);
+    if (!points || points.length < 4) continue;
+    if (sources?.get(id)?.pinned) continue;
+    for (let i = 1; i < points.length - 1; i += 1) {
+      const a = points[i];
+      const b = points[i + 1];
+      const h = Math.abs(a.y - b.y) < EPS;
+      const axis = h ? a.y : a.x;
+      const lo = h ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
+      const hi = h ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
+      // Пятачки у портов не разводим: они обязаны идти от своей грани.
+      if (hi - lo < 40) continue;
+      const key = (h ? "h" : "v") + Math.round(axis);
+      const arr = groups.get(key) ?? [];
+      arr.push({ id, i, h, axis, lo, hi });
+      groups.set(key, arr);
+    }
+  }
+  let moved = 0;
+  for (const arr of groups.values()) {
+    if (arr.length < 2) continue;
+    arr.sort((a, b) => a.lo - b.lo || b.hi - b.lo - (a.hi - a.lo));
+    const levels: { lo: number; hi: number }[][] = [];
+    const levelOf = new Map<Seg, number>();
+    for (const seg of arr) {
+      let lvl = 0;
+      while ((levels[lvl] ?? []).some((t) => Math.min(t.hi, seg.hi) - Math.max(t.lo, seg.lo) > 1.5)) lvl += 1;
+      if (!levels[lvl]) levels[lvl] = [];
+      levels[lvl].push({ lo: seg.lo, hi: seg.hi });
+      levelOf.set(seg, lvl);
+    }
+    if (levels.length < 2) continue;
+    for (const seg of arr) {
+      const lvl = levelOf.get(seg) ?? 0;
+      if (lvl === 0) continue;
+      const points = paths.get(seg.id);
+      if (!points) continue;
+      const k = Math.ceil(lvl / 2);
+      const baseShift = (lvl % 2 === 1 ? 1 : -1) * k * step;
+      const others = order.filter((id) => id !== seg.id && paths.has(id)).map((id) => paths.get(id)!);
+      const variants: number[] = [];
+      for (let m = 0; m <= 8; m += 1) {
+        for (const sign of m === 0 ? [1] : [1, -1]) {
+          const v = baseShift + sign * m * step;
+          if (!variants.includes(v)) variants.push(v);
+        }
+      }
+      // Индекс сегмента мог устареть: tidy/сдвиги меняют число точек. Ищем
+      // сегмент заново — та же ось и максимальное перекрытие с исходным.
+      const live = findSameSegment(points, seg.h, seg.axis, seg.lo, seg.hi);
+      if (live < 0) continue;
+      for (const shift of variants) {
+        const next = shiftSegmentTo(points, live, shift, cards, others);
+        if (!next) continue;
+        if (hasJitter(next)) continue;
+        paths.set(seg.id, next);
+        moved += 1;
+        break;
+      }
+    }
+  }
+  if (!moved) return 0;
+  const after = badness(paths, order);
+  if (after >= before) return 0;
+  for (const [id, points] of paths) base.set(id, points);
+  return moved;
+}
+
+/** Индекс сегмента с той же осью (±2.5) и максимальным перекрытием интервала. */
+function findSameSegment(
+  points: readonly Pt[],
+  h: boolean,
+  axis: number,
+  lo: number,
+  hi: number,
+): number {
+  let best = -1;
+  let bestOverlap = 0;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (Math.abs(a.y - b.y) < EPS !== h) continue;
+    const ax = h ? (a.y + b.y) / 2 : (a.x + b.x) / 2;
+    if (Math.abs(ax - axis) > 2.5) continue;
+    const l = h ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
+    const r = h ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
+    const ov = Math.min(r, hi) - Math.max(l, lo);
+    if (ov > bestOverlap) {
+      bestOverlap = ov;
+      best = i;
+    }
+  }
+  return best;
+}
+
+/** Дрожание: соседние точки слишком близко и есть ход «пилой» 1–3 px. */
+function hasJitter(points: readonly Pt[]): boolean {
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    const d = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    if (d > 0 && d < 3.5) return true;
+  }
+  return false;
+}
+
 function fixResidualOverlaps(
   paths: Map<string, Pt[]>,
   order: readonly string[],
   cards: readonly EchCard[],
+  sources?: Map<string, { fromNode?: string; toNode?: string; pinned?: boolean }>,
 ): number {
   let fixed = 0;
+  const index = new Map(order.map((id, i) => [id, i]));
   for (let pass = 0; pass < 3; pass += 1) {
     const links: LinkLike[] = order
       .filter((id) => paths.has(id))
-      .map((id) => ({ id, points: paths.get(id)! }));
+      .map((id) => ({
+        id,
+        points: paths.get(id)!,
+        fromNode: sources?.get(id)?.fromNode,
+        toNode: sources?.get(id)?.toNode,
+      }));
     // Финальная доводка чистит любые наложения, не только «различимые»:
     // порог шума — для детектора в тестах, а не для исправления.
-    const pairs = findPairOverlaps(links);
+    // Строгий детектор обязателен: обычный слеп в припортовой зоне и на
+    // коротких связях (замер influence-47: 10 наложений он не видел).
+    const plain = findPairOverlaps(links);
+    // Строгая доводка — для карт, где наложение видно глазом. На больших схемах
+    // эшелоны делят полки сотнями связей, строгий детектор даёт тысячи пар
+    // (замер 200 карточек: 3382) и выбивает перф-бюджет без пользы.
+    const strict =
+      links.length <= STRICT_OVERLAP_MAX_LINKS
+        ? findStrictOverlaps(links).filter(
+            (s) => !plain.some((p) => p.a === s.a && p.b === s.b && p.horizontal === s.horizontal),
+          )
+        : [];
+    const pairs = [...plain, ...strict];
     if (!pairs.length) break;
     // Поздняя связь уступает: она уже видела занятые секции, но не смогла.
-    const index = new Map(order.map((id, i) => [id, i]));
     let changed = false;
     for (const pair of pairs) {
       // Сначала уступает более поздняя связь; если у неё нет свободного места —
@@ -1070,6 +1419,8 @@ function fixResidualOverlaps(
       for (const victim of [late, early]) {
         const points = paths.get(victim);
         if (!points) continue;
+        // Связь с контрольной точкой (via) не двигаем: уйдёт с обязательной опоры.
+        if (sources?.get(victim)?.pinned) continue;
         const others = order
           .filter((id) => id !== victim && paths.has(id))
           .map((id) => paths.get(id)!);
@@ -1138,6 +1489,15 @@ function fixResidualOverlaps(
     }
     if (!moved) break;
   }
+  // Канальный разнос: полки, лёгшие на одну ось, раскладываются по уровням.
+  // Принимается, только если счёт «плохости» строго улучшился (см. badness).
+  if (process.env.LANE_OFF !== '1') {
+    for (let pass = 0; pass < 3; pass += 1) {
+      const moved = spreadAxisLanes(paths, order, cards, sources);
+      if (!moved) break;
+      fixed += moved;
+    }
+  }
   return fixed;
 }
 
@@ -1146,12 +1506,17 @@ function fixResidualOverlaps(
  * сдвигает конфликтные сегменты на свободные эшелоны, пока наложений нет.
  */
 export function fixLinkOverlaps(
-  links: readonly { id: string; points: readonly Pt[] }[],
+  links: readonly LinkLike[],
   cards: readonly EchCard[],
 ): Map<string, Pt[]> {
   const paths = new Map<string, Pt[]>(links.map((l) => [l.id, [...l.points]]));
   const before = new Map(links.map((l) => [l.id, l.points]));
-  fixResidualOverlaps(paths, links.map((l) => l.id), cards);
+  fixResidualOverlaps(
+    paths,
+    links.map((l) => l.id),
+    cards,
+    new Map(links.map((l) => [l.id, { fromNode: l.fromNode, toNode: l.toNode, pinned: Boolean(l.via?.length) }])),
+  );
   const changed = new Map<string, Pt[]>();
   for (const [id, next] of paths) {
     if (before.get(id) !== next) changed.set(id, next);
@@ -1185,7 +1550,12 @@ export function routeEchelonBatch(
     }
     out.set(edge.id, points);
   }
-  fixResidualOverlaps(out, edges.map((e) => e.id), cards);
+  fixResidualOverlaps(
+    out,
+    edges.map((e) => e.id),
+    cards,
+    new Map(edges.map((e) => [e.id, { fromNode: e.fromId, toNode: e.toId, pinned: Boolean(e.via?.length) }])),
+  );
   fixCardCrossings(out, edges.map((e) => e.id), cards);
   return out;
 }
