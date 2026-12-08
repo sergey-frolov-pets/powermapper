@@ -23,7 +23,6 @@ defineEmits<{
           :class="{ 'wp-dot--picked': picked && picked.edge === e.id && picked.index === i }"
           :r="picked && picked.edge === e.id && picked.index === i ? 7 : 5"
           @pointerdown.stop="$emit('grab', $event, e.id, i)"
-          @dblclick.stop="$emit('remove', e.id, i)"
         />
       </g>
     </template>
