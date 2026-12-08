@@ -7,6 +7,7 @@
  */
 
 import { cornerInset, type Box, type Port } from "./link";
+import { projectToPerimeter } from "./minimal";
 
 export type Side = "top" | "bottom" | "left" | "right";
 
@@ -114,15 +115,6 @@ export function portAt(box: Box, side: Side, along: number): Port {
   }
 }
 
-function facingSide(box: Box, toward: { x: number; y: number }): Side {
-  const c = centerOf(box);
-  const dx = toward.x - c.x;
-  const dy = toward.y - c.y;
-  if (Math.abs(dx) * box.height >= Math.abs(dy) * box.width) {
-    return dx >= 0 ? "right" : "left";
-  }
-  return dy >= 0 ? "bottom" : "top";
-}
 
 export function oppositeSide(side: Side): Side {
   if (side === "top") return "bottom";
@@ -160,9 +152,10 @@ export function preferredSidePair(
   via?: readonly { x: number; y: number }[],
 ): [Side, Side] {
   if (via && via.length) {
+    // Грань — ближайшая к точке драга, а не к центру карточки (требование 08.12).
     const viaPair: [Side, Side] = [
-      facingSide(from, via[0]),
-      facingSide(to, via[via.length - 1]),
+      projectToPerimeter(from, via[0]).side,
+      projectToPerimeter(to, via[via.length - 1]).side,
     ];
     // Via не должна навязывать обход «спиной» (низ нижнего → верх верхнего).
     if (!facesAway(from, to, viaPair[0], viaPair[1])) return viaPair;

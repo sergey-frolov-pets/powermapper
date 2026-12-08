@@ -10,6 +10,8 @@
 import { findPairOverlaps, findSelfLoops, findStrictOverlaps, type LinkLike } from "./overlap";
 import { findCloseSegments, MIN_LINK_GAP } from "./close-gap";
 
+import { minimalRoute } from "./minimal";
+
 export interface Pt {
   x: number;
   y: number;
@@ -651,6 +653,23 @@ export function routeEchelon(input: EchelonRouteInput): Pt[] {
   const stubLen = Math.max(input.stubLen ?? MIN_EDGE_STUB, MIN_EDGE_STUB);
   const occupied = input.occupied ?? null;
   const via = input.via ?? [];
+
+  // Минимальная трасса первой (требование 08.12): прямая / L / Z / U между
+  // выбранными гранями. Эшелонный A* — только когда она упирается в карточку
+  // или ложится на уже нарисованную линию.
+  if (via.length === 0) {
+    const mini = minimalRoute({
+      from: { point: input.from.point, normal: input.from.normal },
+      to: { point: input.to.point, normal: input.to.normal },
+      stub: stubLen,
+      cards: input.cards,
+      fromId: input.fromId,
+      toId: input.toId,
+      clearance: DIRECT_CLEARANCE,
+      occupied,
+    });
+    if (mini) return mini;
+  }
 
   const fromCard = input.fromId
     ? input.cards.find((c) => c.id === input.fromId)
