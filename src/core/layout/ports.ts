@@ -57,6 +57,8 @@ export interface PortEnds {
 }
 
 /** Минимальный шаг между коридорами одной пары. */
+/** Предел сдвига якоря при выравнивании по граням, px. */
+export const MAX_ALIGN_SHIFT = 24;
 export const PORT_GAP = 28;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -388,6 +390,53 @@ export function assignPorts(
     const bt = usableRange(to, side.toSide);
     if (bucket.fromAlong < bt.lo || bucket.fromAlong > bt.hi) continue;
     bucket.toAlong = bucket.fromAlong;
+    adjusted.set(link.id, bucket);
+  }
+
+  // Выравнивание якорей по граням (эвристика 08.12): если кромки пересекаются
+  // по диапазону, ставим общий along — связь идёт прямой линией без Z-ступеньки.
+  // Ручной драг (fromAlong/toAlong) не трогаем; при нескольких связях на грани
+  // не выравниваем — иначе якоря слипнутся и дадут наложение у порта.
+  for (const link of links) {
+    if (link.fromAlong !== undefined || link.toAlong !== undefined) continue;
+    // Связь с обязательной точкой (via) держит свою геометрию: выравнивание
+    // якорей увело бы путь с контрольной точки.
+    if (link.via?.length) continue;
+    const side = sides.get(link.id);
+    const bucket = adjusted.get(link.id);
+    const from = cards.get(link.fromId);
+    const to = cards.get(link.toId);
+    if (!side || !bucket || !from || !to) continue;
+    if (bucket.fromAlong === undefined || bucket.toAlong === undefined) continue;
+    if (Math.abs(bucket.fromAlong - bucket.toAlong) < 0.5) continue;
+    const facing =
+      (side.fromSide === "right" && side.toSide === "left") ||
+      (side.fromSide === "left" && side.toSide === "right") ||
+      (side.fromSide === "bottom" && side.toSide === "top") ||
+      (side.fromSide === "top" && side.toSide === "bottom");
+    if (!facing) continue;
+    const fromKey = `${link.fromId}|${side.fromSide}`;
+    const toKey = `${link.toId}|${side.toSide}`;
+    if ((edgeCount.get(fromKey) ?? 0) > 1 || (edgeCount.get(toKey) ?? 0) > 1) continue;
+    const rf = usableRange(from, side.fromSide);
+    const rt = usableRange(to, side.toSide);
+    const lo = Math.max(rf.lo, rt.lo);
+    const hi = Math.min(rf.hi, rt.hi);
+    if (hi - lo < 8) continue;
+    const common = clamp((bucket.fromAlong + bucket.toAlong) / 2, lo, hi);
+    // Мягкое выравнивание: якорь не «ползёт» за далеко перемещённым соседом
+    // (иначе одиночный якорь теряет стабильность при драге карточки).
+    if (
+      Math.abs(common - bucket.fromAlong) > MAX_ALIGN_SHIFT ||
+      Math.abs(common - bucket.toAlong) > MAX_ALIGN_SHIFT
+    ) {
+      continue;
+    }
+    if (Math.abs(common - bucket.fromAlong) < 0.5 && Math.abs(common - bucket.toAlong) < 0.5) {
+      continue;
+    }
+    bucket.fromAlong = common;
+    bucket.toAlong = common;
     adjusted.set(link.id, bucket);
   }
 

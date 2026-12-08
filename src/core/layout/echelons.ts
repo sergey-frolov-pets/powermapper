@@ -7,7 +7,7 @@
  * Via (точка драга) — обязательная опора на эшелонах.
  */
 
-import { findPairOverlaps, findSelfLoops, type LinkLike } from "./overlap";
+import { findPairOverlaps, findSelfLoops, findStrictOverlaps, type LinkLike } from "./overlap";
 import { findCloseSegments, MIN_LINK_GAP } from "./close-gap";
 
 export interface Pt {
@@ -35,6 +35,10 @@ export const ARROW_HEIGHT = 7;
 export const MIN_EDGE_STUB = ARROW_HEIGHT * 2;
 /** Разнос параллельных эшелонов / занятых секций. */
 export const ECHELON_GAP = 14;
+/** Минимальный зазор прямой связи до чужих карточек (решение 08.12: 6 px). */
+export const DIRECT_CLEARANCE = 6;
+/** До этого числа связей включается строгая доводка наложений (у портов). */
+export const STRICT_OVERLAP_MAX_LINKS = 120;
 
 const EPS = 0.55;
 const BEND_PENALTY = 1e6;
@@ -83,6 +87,25 @@ function blocked(a: Pt, b: Pt, cards: readonly EchCard[]): boolean {
     return true;
   }
   return false;
+}
+
+/** Свободен ли осевой коридор a→b от карточек с зазором pad. */
+function clearCorridor(a: Pt, b: Pt, cards: readonly EchCard[], pad: number): boolean {
+  const horizontal = Math.abs(a.y - b.y) < EPS;
+  if (!horizontal && Math.abs(a.x - b.x) >= EPS) return false;
+  const lo = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
+  const hi = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
+  const axis = horizontal ? a.y : a.x;
+  for (const r of cards) {
+    const rLo = (horizontal ? r.x : r.y) - pad;
+    const rHi = (horizontal ? r.x + r.width : r.y + r.height) + pad;
+    const rAxisLo = (horizontal ? r.y : r.x) - pad;
+    const rAxisHi = horizontal ? r.y + r.height + pad : r.x + r.width + pad;
+    if (axis <= rAxisLo || axis >= rAxisHi) continue;
+    if (hi <= rLo + EPS || lo >= rHi - EPS) continue;
+    return false;
+  }
+  return true;
 }
 
 function compress(points: readonly Pt[]): Pt[] {
@@ -638,6 +661,42 @@ export function routeEchelon(input: EchelonRouteInput): Pt[] {
   // Блокеры: чужие карточки (свои — только тело, пятачок снаружи).
   const blockers = input.cards.filter((c) => c.id !== input.fromId && c.id !== input.toId);
 
+  // Прямая связь (эвристика 08.12): якоря выровнены на одну ось и коридор чист
+  // на DIRECT_CLEARANCE — ведём один отрезок вместо Z-ступеньки через эшелон.
+  if (via.length === 0) {
+    const f = input.from;
+    const t = input.to;
+    const hNorm = Math.abs(f.normal.x) > 0.5 && Math.abs(t.normal.x) > 0.5;
+    const vNorm = Math.abs(f.normal.y) > 0.5 && Math.abs(t.normal.y) > 0.5;
+    const collinear =
+      (hNorm && Math.abs(f.point.y - t.point.y) < 0.5) ||
+      (vNorm && Math.abs(f.point.x - t.point.x) < 0.5);
+    if (collinear && (f.point.x !== t.point.x || f.point.y !== t.point.y)) {
+      // Связь должна уходить от граней навстречу друг другу, а не «сквозь» них.
+      const forwardX = Math.sign(t.point.x - f.point.x) === Math.sign(f.normal.x) &&
+        Math.sign(f.point.x - t.point.x) === Math.sign(t.normal.x);
+      const forwardY = Math.sign(t.point.y - f.point.y) === Math.sign(f.normal.y) &&
+        Math.sign(f.point.y - t.point.y) === Math.sign(t.normal.y);
+      const forward = hNorm ? forwardX : forwardY;
+      const freeOccupied =
+        !occupied ||
+        (hNorm
+          ? occupied.freeH(
+              f.point.y,
+              Math.min(f.point.x, t.point.x),
+              Math.max(f.point.x, t.point.x),
+            )
+          : occupied.freeV(
+              f.point.x,
+              Math.min(f.point.y, t.point.y),
+              Math.max(f.point.y, t.point.y),
+            ));
+      if (forward && freeOccupied && clearCorridor(f.point, t.point, blockers, DIRECT_CLEARANCE)) {
+        return [{ x: f.point.x, y: f.point.y }, { x: t.point.x, y: t.point.y }];
+      }
+    }
+  }
+
   let stubA = stubPoint(input.from, stubLen);
   let stubB = stubPoint(input.to, stubLen);
 
@@ -1049,15 +1108,33 @@ function fixResidualOverlaps(
   paths: Map<string, Pt[]>,
   order: readonly string[],
   cards: readonly EchCard[],
+  sources?: Map<string, { fromNode?: string; toNode?: string; pinned?: boolean }>,
 ): number {
   let fixed = 0;
   for (let pass = 0; pass < 3; pass += 1) {
     const links: LinkLike[] = order
       .filter((id) => paths.has(id))
-      .map((id) => ({ id, points: paths.get(id)! }));
+      .map((id) => ({
+        id,
+        points: paths.get(id)!,
+        fromNode: sources?.get(id)?.fromNode,
+        toNode: sources?.get(id)?.toNode,
+      }));
     // Финальная доводка чистит любые наложения, не только «различимые»:
     // порог шума — для детектора в тестах, а не для исправления.
-    const pairs = findPairOverlaps(links);
+    // Строгий детектор обязателен: обычный слеп в припортовой зоне и на
+    // коротких связях (замер influence-47: 10 наложений он не видел).
+    const plain = findPairOverlaps(links);
+    // Строгая доводка — для карт, где наложение видно глазом. На больших схемах
+    // эшелоны делят полки сотнями связей, строгий детектор даёт тысячи пар
+    // (замер 200 карточек: 3382) и выбивает перф-бюджет без пользы.
+    const strict =
+      links.length <= STRICT_OVERLAP_MAX_LINKS
+        ? findStrictOverlaps(links).filter(
+            (s) => !plain.some((p) => p.a === s.a && p.b === s.b && p.horizontal === s.horizontal),
+          )
+        : [];
+    const pairs = [...plain, ...strict];
     if (!pairs.length) break;
     // Поздняя связь уступает: она уже видела занятые секции, но не смогла.
     const index = new Map(order.map((id, i) => [id, i]));
@@ -1070,6 +1147,8 @@ function fixResidualOverlaps(
       for (const victim of [late, early]) {
         const points = paths.get(victim);
         if (!points) continue;
+        // Связь с контрольной точкой (via) не двигаем: уйдёт с обязательной опоры.
+        if (sources?.get(victim)?.pinned) continue;
         const others = order
           .filter((id) => id !== victim && paths.has(id))
           .map((id) => paths.get(id)!);
@@ -1146,12 +1225,17 @@ function fixResidualOverlaps(
  * сдвигает конфликтные сегменты на свободные эшелоны, пока наложений нет.
  */
 export function fixLinkOverlaps(
-  links: readonly { id: string; points: readonly Pt[] }[],
+  links: readonly LinkLike[],
   cards: readonly EchCard[],
 ): Map<string, Pt[]> {
   const paths = new Map<string, Pt[]>(links.map((l) => [l.id, [...l.points]]));
   const before = new Map(links.map((l) => [l.id, l.points]));
-  fixResidualOverlaps(paths, links.map((l) => l.id), cards);
+  fixResidualOverlaps(
+    paths,
+    links.map((l) => l.id),
+    cards,
+    new Map(links.map((l) => [l.id, { fromNode: l.fromNode, toNode: l.toNode, pinned: Boolean(l.via?.length) }])),
+  );
   const changed = new Map<string, Pt[]>();
   for (const [id, next] of paths) {
     if (before.get(id) !== next) changed.set(id, next);
@@ -1185,7 +1269,12 @@ export function routeEchelonBatch(
     }
     out.set(edge.id, points);
   }
-  fixResidualOverlaps(out, edges.map((e) => e.id), cards);
+  fixResidualOverlaps(
+    out,
+    edges.map((e) => e.id),
+    cards,
+    new Map(edges.map((e) => [e.id, { fromNode: e.fromId, toNode: e.toId, pinned: Boolean(e.via?.length) }])),
+  );
   fixCardCrossings(out, edges.map((e) => e.id), cards);
   return out;
 }

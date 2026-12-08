@@ -937,7 +937,16 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   }
   // fixLinkOverlaps разводит коллинеарные совпадения и после libavoid:
   // без него на 06-big60 оставалось 23 наложения (замер 08.12).
-  const fixedPaths = fixLinkOverlaps(routedLinks, placedCards);
+  const fixedPaths = fixLinkOverlaps(
+    routedLinks.map((l) => ({
+      id: l.id,
+      points: l.points,
+      fromNode: l.relation.from,
+      toNode: l.relation.to,
+      via: l.relation.via,
+    })),
+    placedCards,
+  );
   if (fixedPaths.size) {
     for (const link of routedLinks) {
       const next = fixedPaths.get(link.id);
