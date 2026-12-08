@@ -117,6 +117,8 @@ const ICONS: Record<PanelIcon, string[]> = {
 .action-panel {
   position: absolute;
   z-index: 6;
+  /* Ширину задают кнопки: грип её не расширяет. */
+  width: max-content;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -130,12 +132,15 @@ const ICONS: Record<PanelIcon, string[]> = {
   backdrop-filter: blur(8px);
   animation: panel-in 120ms ease-out;
 }
-/* Грип: за него панель тащат; тач не должен уходить в панораму холста. */
+/* Грип: за него панель тащат; тач не должен уходить в панораму холста.
+   Плашка не задаёт ширину — она тянется по ширине панели, а панель держится
+   по кнопкам (28 px). Видимая часть — только шесть точек 3×2. */
 .grip {
   display: flex;
+  align-self: stretch;
   align-items: center;
   justify-content: center;
-  height: 12px;
+  height: 10px;
   margin: -1px -1px 0;
   border-radius: 6px 6px 2px 2px;
   cursor: grab;
@@ -144,12 +149,19 @@ const ICONS: Record<PanelIcon, string[]> = {
 .grip:active {
   cursor: grabbing;
 }
+/* Шесть точек 2×2 в два ряда по три: базовая точка + пять теней. */
 .grip-dots {
-  width: 16px;
+  flex: none;
+  width: 2px;
   height: 2px;
-  border-radius: 1px;
-  background: rgba(255, 255, 255, 0.42);
-  box-shadow: 0 3px 0 rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  box-shadow:
+    4px 0 0 rgba(255, 255, 255, 0.5),
+    8px 0 0 rgba(255, 255, 255, 0.5),
+    0 4px 0 rgba(255, 255, 255, 0.38),
+    4px 4px 0 rgba(255, 255, 255, 0.38),
+    8px 4px 0 rgba(255, 255, 255, 0.38);
 }
 
 @media (pointer: coarse) {
@@ -158,10 +170,15 @@ const ICONS: Record<PanelIcon, string[]> = {
     padding: 4px;
   }
   .grip {
-    height: 20px;
+    height: 18px;
   }
   .grip-dots {
-    width: 22px;
+    box-shadow:
+      5px 0 0 rgba(255, 255, 255, 0.5),
+      10px 0 0 rgba(255, 255, 255, 0.5),
+      0 5px 0 rgba(255, 255, 255, 0.38),
+      5px 5px 0 rgba(255, 255, 255, 0.38),
+      10px 5px 0 rgba(255, 255, 255, 0.38);
   }
 }
 
