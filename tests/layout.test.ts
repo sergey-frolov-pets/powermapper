@@ -171,9 +171,10 @@ describe("computeLayout", () => {
     expect(layout.influences).toHaveLength(3);
     const blocker = layout.influences.find((i) => i.relation.linkType === "blocker")!;
     expect(blocker.dashed).toBe(true);
-    // Кривая: кубический сплайн (C) или скруглённая ломаная (Q) после обхода.
+    // Кривая: кубический сплайн (C), скруглённая ломаная (Q) или прямая (L),
+    // если маршрутизатор свёл связь к одному отрезку.
     const d = blocker.d.toLowerCase();
-    expect(d.includes("c ") || d.includes("q ")).toBe(true);
+    expect(d.includes("c ") || d.includes("q ") || d.includes("l ")).toBe(true);
   });
 
   it("60 карточек укладываются меньше чем за 300 мс", () => {

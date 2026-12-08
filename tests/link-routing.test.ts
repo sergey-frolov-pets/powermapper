@@ -106,14 +106,17 @@ describe("трассировка связей", () => {
     }
   });
 
-  it("одиночный якорь на грани — середина, не следует за сдвигом цели", () => {
+  it("одиночный якорь метит под цель, но не выходит за грань", () => {
     const doc = loadDoc(FILES[0]);
     const relation = doc.relations.find((r) => r.kind === "reports")!;
     const base = computeLayout(doc);
     const fromCard = base.cards.find((c) => c.id === relation.from)!;
     const before = base.links.find((l) => l.id === relation.id)!;
-    // Одна связь на грани → якорь в середине usable-диапазона.
-    expect(Math.abs(before.from.x - (fromCard.x + fromCard.width / 2))).toBeLessThan(2);
+    // Смещение одного якоря ради прямой линии разрешено (требование 08.12),
+    // но якорь обязан остаться внутри usable-диапазона грани.
+    const inset = cornerInset(fromCard.width);
+    expect(before.from.x).toBeGreaterThanOrEqual(fromCard.x + inset - 0.6);
+    expect(before.from.x).toBeLessThanOrEqual(fromCard.x + fromCard.width - inset + 0.6);
     const shifted = computeLayout({
       ...doc,
       positions: {
@@ -127,7 +130,9 @@ describe("трассировка связей", () => {
     });
     const after = shifted.links.find((l) => l.id === relation.id)!;
     const afterCard = shifted.cards.find((c) => c.id === relation.from)!;
-    expect(Math.abs(after.from.x - (afterCard.x + afterCard.width / 2))).toBeLessThan(2);
+    expect(Math.abs(after.from.x - before.from.x)).toBeLessThan(120);
+    expect(after.from.x).toBeGreaterThanOrEqual(afterCard.x + inset - 0.6);
+    expect(after.from.x).toBeLessThanOrEqual(afterCard.x + afterCard.width - inset + 0.6);
   });
 
   it("ломаные не ползут по кромке своей карточки", () => {

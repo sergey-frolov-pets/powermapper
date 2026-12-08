@@ -60,6 +60,8 @@ export interface PortEnds {
 /** Предел сдвига якоря при выравнивании по граням, px. */
 export const MAX_ALIGN_SHIFT = 24;
 export const PORT_GAP = 28;
+/** Минимальный зазор между якорями на одной грани: ширина стрелки (7) + воздух. */
+export const MIN_ANCHOR_GAP = 14;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -334,7 +336,9 @@ export function assignPorts(
     ]);
   }
 
-  // Слоты: явный along — как есть; остальные — равномерно i/(n+1).
+  // Слоты на грани: цель — координата второго конца связи (линия прямой),
+  // затем минимальный раздвиг, чтобы якоря не слипались под стрелкой.
+  // Явный along после драга — как есть.
   const adjusted = new Map<string, { fromAlong?: number; toAlong?: number }>();
   const edgeCount = new Map<string, number>();
   for (const [key, slots] of edgeSlots) {
@@ -355,23 +359,162 @@ export function assignPorts(
       unique.push(s);
     }
     edgeCount.set(key, unique.length);
-    const auto = unique.filter((s) => s.fixed === undefined);
-    const positions = evenEdgeSlots(auto.length, lo, hi);
-    let autoIndex = 0;
-    for (const slot of unique) {
-      const bucket = adjusted.get(slot.linkId) ?? {};
-      // Фиксированный along после драга: мягкий inset (как portAt), не even-slot 12px.
-      const softLo = (side === "top" || side === "bottom" ? card.x : card.y) + 4;
-      const softHi =
-        (side === "top" || side === "bottom" ? card.x + card.width : card.y + card.height) - 4;
-      const value =
-        slot.fixed !== undefined
-          ? clamp(slot.fixed, softLo, softHi)
-          : positions[autoIndex++];
-      if (slot.end === "from") bucket.fromAlong = value;
-      else bucket.toAlong = value;
-      adjusted.set(slot.linkId, bucket);
+    // Фиксированный along после драга: мягкий inset (как portAt), не even-slot 12px.
+    const softLo = (side === "top" || side === "bottom" ? card.x : card.y) + 4;
+    const softHi =
+      (side === "top" || side === "bottom" ? card.x + card.width : card.y + card.height) - 4;
+    // Якорь держим не ближе углового отступа: 16 px от угла (стрелка не липнет).
+    const nearLo = Math.min(card.x + 16, hi);
+    const nearHi = Math.max(card.x + card.width - 16, lo);
+    const wide = side === "left" || side === "right";
+    const pLo = wide ? Math.min(card.y + 16, hi) : nearLo;
+    const pHi = wide ? Math.max(card.y + card.height - 16, lo) : nearHi;
+    const place = unique.map((slot) => {
+      const fixed = slot.fixed !== undefined ? clamp(slot.fixed, softLo, softHi) : undefined;
+      return {
+        slot,
+        fixed,
+        pos: fixed ?? clamp(slot.prefer, Math.max(lo, pLo), Math.min(hi, pHi)),
+      };
+    });
+    if (place.length * MIN_ANCHOR_GAP <= hi - lo) {
+      // Минимальный раздвиг от «идеальных» координат: вперёд, затем назад.
+      for (let i = 0; i < place.length; i += 1) {
+        const want = i === 0 ? Math.max(lo, pLo) : place[i - 1].pos + MIN_ANCHOR_GAP;
+        if (place[i].pos < want) place[i].pos = want;
+        const fi = place[i].fixed;
+        if (fi !== undefined) place[i].pos = fi;
+        else place[i].pos = clamp(place[i].pos, lo, hi);
+      }
+      for (let i = place.length - 1; i >= 0; i -= 1) {
+        const want = i === place.length - 1 ? Math.min(hi, pHi) : place[i + 1].pos - MIN_ANCHOR_GAP;
+        if (place[i].pos > want) place[i].pos = want;
+        const fi = place[i].fixed;
+        if (fi !== undefined) place[i].pos = fi;
+        else place[i].pos = clamp(place[i].pos, lo, hi);
+      }
+    } else {
+      const positions = evenEdgeSlots(place.length, lo, hi);
+      place.forEach((p, i) => {
+        p.pos = p.fixed ?? positions[i] ?? p.pos;
+      });
     }
+    for (const p of place) {
+      const bucket = adjusted.get(p.slot.linkId) ?? {};
+      if (p.slot.end === "from") bucket.fromAlong = p.pos;
+      else bucket.toAlong = p.pos;
+      adjusted.set(p.slot.linkId, bucket);
+    }
+  }
+
+  // ── Порядок якорей на грани ───────────────────────────────────────────────
+  // Две связи с одной грани, у которых вторые концы стоят в обратном порядке,
+  // заведомо пересекаются. Меняем якоря местами — обмен позициями, не пересчёт.
+  const slotAlong = (s: EdgeSlot): number => {
+    const b = adjusted.get(s.linkId);
+    return (s.end === "from" ? b?.fromAlong : b?.toAlong) ?? Number.NaN;
+  };
+  const peerAlong = (s: EdgeSlot): number => {
+    const b = adjusted.get(s.linkId);
+    return (s.end === "from" ? b?.toAlong : b?.fromAlong) ?? Number.NaN;
+  };
+  const setAlong = (s: EdgeSlot, v: number): void => {
+    const b = adjusted.get(s.linkId);
+    if (!b) return;
+    if (s.end === "from") b.fromAlong = v;
+    else b.toAlong = v;
+  };
+  const uniqueFace = (slots: readonly EdgeSlot[]): EdgeSlot[] => {
+    const seen = new Set<string>();
+    const out: EdgeSlot[] = [];
+    for (const s of slots) {
+      const id = `${s.linkId}|${s.end}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push(s);
+    }
+    return out;
+  };
+
+  for (let pass = 0; pass < 2; pass += 1) {
+    let swapped = 0;
+    for (const slots of edgeSlots.values()) {
+      const unique = uniqueFace(slots);
+      if (unique.length < 2) continue;
+      const ordered = [...unique].sort((a, b) => slotAlong(a) - slotAlong(b));
+      for (let i = 0; i + 1 < ordered.length; i += 1) {
+        const a = ordered[i];
+        const b = ordered[i + 1];
+        if (a.fixed !== undefined || b.fixed !== undefined) continue;
+        const pa = peerAlong(a);
+        const pb = peerAlong(b);
+        if (!Number.isFinite(pa) || !Number.isFinite(pb) || pa <= pb) continue;
+        const va = slotAlong(a);
+        const vb = slotAlong(b);
+        setAlong(a, vb);
+        setAlong(b, va);
+        swapped += 1;
+      }
+    }
+    if (swapped === 0) break;
+  }
+
+  // ── Прямая линия важнее равномерности ─────────────────────────────────────
+  // Если на одной грани якорь связи единственный, а на другой — слот общего
+  // коридора, свободный якорь сдвигаем к слоту (в пределах своей грани, с
+  // учётом ширины стрелки). Недолёт до 24 px — двигаем и сам слот.
+  const facingPair = (fs: Side, ts: Side): boolean =>
+    (fs === "right" && ts === "left") ||
+    (fs === "left" && ts === "right") ||
+    (fs === "bottom" && ts === "top") ||
+    (fs === "top" && ts === "bottom");
+
+  for (const link of links) {
+    if (link.fromAlong !== undefined || link.toAlong !== undefined) continue;
+    if (link.via?.length) continue;
+    const side = sides.get(link.id);
+    const bucket = adjusted.get(link.id);
+    const from = cards.get(link.fromId);
+    const to = cards.get(link.toId);
+    if (!side || !bucket || !from || !to) continue;
+    if (bucket.fromAlong === undefined || bucket.toAlong === undefined) continue;
+    if (!facingPair(side.fromSide, side.toSide)) continue;
+    const nf = edgeCount.get(`${link.fromId}|${side.fromSide}`) ?? 0;
+    const nt = edgeCount.get(`${link.toId}|${side.toSide}`) ?? 0;
+    // Интересен ровно один свободный конец: оба свободных — случай общего
+    // коридора ниже, оба занятых — сдвигать некуда.
+    if ((nf === 1) === (nt === 1)) continue;
+    const freeIsFrom = nf === 1;
+    const freeBox = freeIsFrom ? from : to;
+    const freeSide = freeIsFrom ? side.fromSide : side.toSide;
+    const holdKey = freeIsFrom
+      ? `${link.toId}|${side.toSide}`
+      : `${link.fromId}|${side.fromSide}`;
+    const range = usableRange(freeBox, freeSide);
+    // Углы: якорь не ближе 16 px от кромки-перпендикуляра (стрелка не липнет).
+    const horiz = freeSide === "top" || freeSide === "bottom";
+    const edgeLo = (horiz ? freeBox.x : freeBox.y) + 16;
+    const edgeHi = (horiz ? freeBox.x + freeBox.width : freeBox.y + freeBox.height) - 16;
+    range.lo = Math.max(range.lo, Math.min(edgeLo, range.hi));
+    range.hi = Math.min(range.hi, Math.max(edgeHi, range.lo));
+    const hold = freeIsFrom ? bucket.toAlong : bucket.fromAlong;
+    let target = hold;
+    if (target < range.lo || target > range.hi) {
+      // Слот почти попал в грань — доводим его, если не слипнется с соседями.
+      const want = clamp(hold, range.lo, range.hi);
+      if (Math.abs(want - hold) > MAX_ALIGN_SHIFT) continue;
+      const neighbours = uniqueFace(edgeSlots.get(holdKey) ?? []).filter(
+        (s) => !(s.linkId === link.id && s.end === (freeIsFrom ? "to" : "from")),
+      );
+      const clash = neighbours.some((s) => Math.abs(slotAlong(s) - want) < MIN_ANCHOR_GAP);
+      if (clash) continue;
+      target = want;
+      if (freeIsFrom) bucket.toAlong = want;
+      else bucket.fromAlong = want;
+    }
+    if (freeIsFrom) bucket.fromAlong = target;
+    else bucket.toAlong = target;
+    adjusted.set(link.id, bucket);
   }
 
   // Один якорь на каждой грани — общий коридор (без микро-Z).

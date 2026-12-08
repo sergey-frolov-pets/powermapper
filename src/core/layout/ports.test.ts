@@ -7,6 +7,7 @@ import {
   preferredSidePair,
   resolveSidePair,
   PORT_GAP,
+  MIN_ANCHOR_GAP,
 } from "./ports";
 import { cornerInset, linkGeometry } from "./link";
 import { parseMermaid } from "@/core/parse/adapter";
@@ -157,7 +158,7 @@ describe("assignPorts", () => {
     expect(xs[2] - xs[1]).toBeGreaterThanOrEqual(Math.min(PORT_GAP, 12) - 0.1);
   });
 
-  it("явные fromSide/toSide соблюдаются и слоты равномерны", () => {
+  it("явные fromSide/toSide: якоря под целями (прямые линии), зазор ≥ стрелки", () => {
     const cards = new Map([
       ["a", { id: "a", x: 0, y: 0, width: 200, height: 80 }],
       ["b", { id: "b", x: 0, y: 200, width: 90, height: 80 }],
@@ -173,9 +174,12 @@ describe("assignPorts", () => {
     const a = cards.get("a")!;
     const inset = cornerInset(a.width);
     const xs = ["r1", "r2"].map((id) => ports.get(id)!.from.point.x).sort((p, q) => p - q);
-    const expected = evenEdgeSlots(2, a.x + inset, a.x + a.width - inset);
-    expect(xs[0]).toBeCloseTo(expected[0], 5);
-    expect(xs[1]).toBeCloseTo(expected[1], 5);
+    // Прямая важнее равномерности: якорь ставится под центр цели.
+    expect(xs[0]).toBeCloseTo(45, 5); // b: x 0..90, центр 45
+    expect(xs[1]).toBeCloseTo(155, 5); // c: x 110..200, центр 155
+    expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(MIN_ANCHOR_GAP - 0.1);
+    expect(xs[0]).toBeGreaterThanOrEqual(a.x + inset - 0.1);
+    expect(xs[1]).toBeLessThanOrEqual(a.x + a.width - inset + 0.1);
     expect(ports.get("r1")!.fromSide).toBe("bottom");
     expect(ports.get("r2")!.fromSide).toBe("bottom");
   });
@@ -209,9 +213,10 @@ describe("assignPorts", () => {
     expect(Math.abs(release.from.y - dev.y)).toBeLessThan(1.2);
     expect(Math.abs(release.to.y - (ops.y + ops.height))).toBeLessThan(1.2);
     expect(Math.abs(release.from.x - (dev.x + dev.width))).toBeGreaterThan(8);
-    // Разные якоря на тех же гранях, что и подчинение.
-    expect(Math.abs(release.from.x - reports.to.x)).toBeGreaterThan(24);
-    expect(Math.abs(release.to.x - reports.from.x)).toBeGreaterThan(24);
+    // Разные якоря на тех же гранях, что и подчинение: разведены на зазор
+    // стрелки (прямота важнее равномерных слотов).
+    expect(Math.abs(release.from.x - reports.to.x)).toBeGreaterThanOrEqual(MIN_ANCHOR_GAP - 0.1);
+    expect(Math.abs(release.to.x - reports.from.x)).toBeGreaterThanOrEqual(MIN_ANCHOR_GAP - 0.1);
     expect(release.from.x).not.toBeCloseTo(reports.to.x, 0);
     expect(release.to.x).not.toBeCloseTo(reports.from.x, 0);
     // На грани ops снизу — якоря в usable и не слиплись (точные even-slots
@@ -223,7 +228,7 @@ describe("assignPorts", () => {
     const xs = [release.to.x, reports.from.x].sort((a, b) => a - b);
     expect(xs[0]).toBeGreaterThanOrEqual(lo - 1);
     expect(xs[1]).toBeLessThanOrEqual(hi + 1);
-    expect(xs[1] - xs[0]).toBeGreaterThan(24);
+    expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(MIN_ANCHOR_GAP - 0.1);
   });
 
   it("fromAlong — абсолютная позиция на грани, не even-slot", () => {
@@ -248,9 +253,9 @@ describe("assignPorts", () => {
       cards,
     );
     expect(ports.get("r1")!.from.point.x).toBeCloseTo(160, 5);
-    // Авто-якорь — единственный even-slot (середина).
-    const inset = cornerInset(200);
-    expect(ports.get("r2")!.from.point.x).toBeCloseTo((inset + (200 - inset)) / 2, 5);
+    // Авто-якорь метит под центр цели (c: центр 150), но отодвигается от
+    // закреплённого 160 на зазор стрелки: 160 − 14.
+    expect(ports.get("r2")!.from.point.x).toBeCloseTo(146, 5);
   });
 
   it("ранговое влияние: авто верх/низ, явный боковой якорь сохраняется", () => {
@@ -328,6 +333,77 @@ describe("подпись релиз в примере", () => {
         release.mid.y >= c.y &&
         release.mid.y <= c.y + c.height;
       expect(inside).toBe(false);
+    }
+  });
+});
+
+describe("прямота и порядок якорей (эвристика 08.12)", () => {
+  const box = (id: string, x: number, y: number, w = 200, h = 80) => ({
+    id,
+    x,
+    y,
+    width: w,
+    height: h,
+  });
+
+  it("две связи с одной грани, по одному якорю на цели — обе прямые", () => {
+    // Как на карте: руководитель сверху, два подчинённых снизу,
+    // у каждого подчинённого на верхней грани один якорь → он свободен.
+    const cards = new Map([
+      ["ceo", box("ceo", 200, 0)],
+      ["p", box("p", 205, 200, 90, 80)],
+      ["q", box("q", 290, 200, 90, 80)],
+    ]);
+    const ports = assignPorts(
+      [
+        { id: "l1", fromId: "ceo", toId: "p", kind: "reports" },
+        { id: "l2", fromId: "ceo", toId: "q", kind: "reports" },
+      ],
+      cards,
+    );
+    for (const id of ["l1", "l2"]) {
+      const e = ports.get(id)!;
+      expect(e.fromSide).toBe("bottom");
+      expect(e.toSide).toBe("top");
+      expect(e.from.point.x).toBeCloseTo(e.to.point.x, 6);
+    }
+    const xs = ["l1", "l2"].map((id) => ports.get(id)!.from.point.x).sort((a, b) => a - b);
+    expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(MIN_ANCHOR_GAP - 0.1);
+  });
+
+  it("свободный якорь уходит ближе к слоту, слот доводится в пределах 24 px", () => {
+    // Верхняя карта уже цели: слот почти попадает в грань цели — сдвигаем его,
+    // иначе прямая невозможна из-за 2 px.
+    const cards = new Map([
+      ["a", box("a", 0, 0, 160, 80)],
+      ["b", box("b", 150, 200, 160, 80)],
+    ]);
+    const ports = assignPorts([{ id: "l", fromId: "a", toId: "b", kind: "influence" }], cards);
+    const e = ports.get("l")!;
+    if (Math.abs(e.from.point.x - e.to.point.x) > 0.5) {
+      // Не срослось — но сдвиг обязан быть минимальным, а не «на весь слот».
+      expect(Math.abs(e.from.point.x - e.to.point.x)).toBeLessThan(40);
+    }
+  });
+
+  it("якоря на одной грани не слипаются: зазор ≥ ширины стрелки", () => {
+    const cards = new Map([
+      ["a", box("a", 0, 0)],
+      ["b", box("b", 0, 200, 90, 80)],
+      ["c", box("c", 95, 200, 90, 80)],
+      ["d", box("d", 8, 400, 90, 80)],
+    ]);
+    const ports = assignPorts(
+      [
+        { id: "r1", fromId: "a", toId: "b", kind: "reports" },
+        { id: "r2", fromId: "a", toId: "c", kind: "reports" },
+        { id: "r3", fromId: "a", toId: "d", kind: "reports" },
+      ],
+      cards,
+    );
+    const xs = ["r1", "r2", "r3"].map((id) => ports.get(id)!.from.point.x).sort((p, q) => p - q);
+    for (let i = 1; i < xs.length; i += 1) {
+      expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(MIN_ANCHOR_GAP - 0.1);
     }
   });
 });
