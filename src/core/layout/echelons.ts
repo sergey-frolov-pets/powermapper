@@ -8,6 +8,7 @@
  */
 
 import { findPairOverlaps, findSelfLoops, type LinkLike } from "./overlap";
+import { findCloseSegments, MIN_LINK_GAP } from "./close-gap";
 
 export interface Pt {
   x: number;
@@ -986,14 +987,19 @@ function shiftSegment(
   i: number,
   cards: readonly EchCard[],
   others: readonly (readonly Pt[])[],
+  minGap = 0,
+  stepPx = ECHELON_GAP / 2,
 ): Pt[] | null {
   const a = points[i];
   const b = points[i + 1];
   if (i < 1 || i + 2 >= points.length) return null;
   const horizontal = Math.abs(a.y - b.y) < EPS;
   const dirs = [1, -1];
-  const step = ECHELON_GAP / 2;
-  for (let k = 1; k <= 24; k += 1) {
+  const step = stepPx;
+  // Для зазора нужен мелкий шаг в пределах 60 px: полосы между карточками
+  // бывают по 16 px, крупным шагом там свободного уровня не найти.
+  const maxSteps = minGap > 0 ? 30 : 24;
+  for (let k = 1; k <= maxSteps; k += 1) {
     for (const sign of dirs) {
       const shift = sign * k * step;
       let cand: Pt[];
@@ -1017,7 +1023,18 @@ function shiftSegment(
       if (findSelfLoops({ id: "cand", points: cand }).length) continue;
       const self = findPairOverlaps([{ id: "cand", points: cand }, ...others.map((o, j) => ({ id: "o" + j, points: o }))]);
       const own = self.filter((o) => o.a === "cand" || o.b === "cand");
-      if (own.length === 0) return cand;
+      if (own.length > 0) continue;
+      // Малый зазор — та же каша, что и наложение: линия 2 px от линии
+      // читается как одна. Требуем minGap от соседей.
+      if (minGap > 0) {
+        const candPoly = { id: "cand", from: "", to: "", points: cand };
+        const near = findCloseSegments(
+          [candPoly, ...others.map((o, j) => ({ id: "o" + j, from: "", to: "", points: o }))],
+          minGap,
+        ).filter((p) => p.linkA === "cand" || p.linkB === "cand");
+        if (near.length) continue;
+      }
+      return cand;
     }
   }
   return null;
@@ -1077,6 +1094,49 @@ function fixResidualOverlaps(
       if (changed) break;
     }
     if (!changed) break;
+  }
+  // Второй круг: малый зазор (2…MIN_LINK_GAP) между параллельными линиями —
+  // визуально та же каша, что и наложение, только детектор её не видел
+  // (STUB_SKIP + PORT_ZONE в overlap.ts). Двигаем сегмент более поздней связи.
+  for (let pass = 0; pass < 3; pass += 1) {
+    const closeLinks = order
+      .filter((id) => paths.has(id))
+      .map((id) => ({ id, from: "", to: "", points: paths.get(id)! }));
+    const close = findCloseSegments(closeLinks, MIN_LINK_GAP);
+    if (!close.length) break;
+    const orderIndex = new Map(order.map((id, i) => [id, i]));
+    let moved = false;
+    for (const pair of close) {
+      const late =
+        (orderIndex.get(pair.linkA) ?? 0) >= (orderIndex.get(pair.linkB) ?? 0) ? pair.linkA : pair.linkB;
+      const early = late === pair.linkA ? pair.linkB : pair.linkA;
+      for (const victim of [late, early]) {
+        const points = paths.get(victim);
+        if (!points) continue;
+        const others = order
+          .filter((id) => id !== victim && paths.has(id))
+          .map((id) => paths.get(id)!);
+        const candidates: number[] = [];
+        for (let i = 1; i < points.length - 1; i += 1) {
+          const a = points[i];
+          const b = points[i + 1];
+          const h = Math.abs(a.y - b.y) < EPS;
+          const axis = h ? a.y : a.x;
+          if (h === pair.h && Math.abs(axis - pair.axis) <= MIN_LINK_GAP) candidates.push(i);
+        }
+        for (const i of candidates) {
+          const next = shiftSegment(points, i, cards, others, MIN_LINK_GAP, 2);
+          if (!next) continue;
+          paths.set(victim, next);
+          fixed += 1;
+          moved = true;
+          break;
+        }
+        if (moved) break;
+      }
+      if (moved) break;
+    }
+    if (!moved) break;
   }
   return fixed;
 }
