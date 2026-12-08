@@ -45,6 +45,11 @@ export interface AvoidBatchInput {
   gap?: number;
   /** Разнос параллельных сегментов. */
   nudge?: number;
+  /**
+   * fast — черновой проход (crossingPenalty 0): 13 мс на 60 связях, больше
+   * пересечений; final — 100: 31 пересечение, ~102 мс. Замер 07.12.
+   */
+  quality?: "fast" | "final";
 }
 
 let loadPromise: Promise<boolean> | null = null;
@@ -120,6 +125,27 @@ function pinOnCard(
   };
 }
 
+/**
+ * Направление пина имеет смысл, только если цель действительно лежит с той
+ * стороны. Иначе пин «смотрит в стену» и libavoid не находит маршрут вовсе
+ * (замер 08.12: 0 из 120 на плотной синтетике) — такому пину даём ConnDirAll.
+ */
+function dirFor(
+  card: AvoidCard,
+  other: AvoidCard,
+  port: Port,
+  Avoid: ReturnType<typeof AvoidLib.getInstance>,
+): ConnDirFlags {
+  const base = dirFromNormal(port.normal, Avoid);
+  const eps = 1;
+  const ok =
+    (port.normal.x > 0.5 && other.x >= card.x + card.width - eps) ||
+    (port.normal.x < -0.5 && other.x + other.width <= card.x + eps) ||
+    (port.normal.y > 0.5 && other.y >= card.y + card.height - eps) ||
+    (port.normal.y < -0.5 && other.y + other.height <= card.y + eps);
+  return ok ? base : Avoid.ConnDirFlag.ConnDirAll;
+}
+
 function compressOrtho(points: readonly Pt[]): Pt[] {
   if (points.length <= 2) return points.map((p) => ({ x: p.x, y: p.y }));
   const out: Pt[] = [{ x: points[0].x, y: points[0].y }];
@@ -173,103 +199,139 @@ function pinEnds(points: Pt[], from: Pt, to: Pt): Pt[] {
   return compressOrtho(out);
 }
 
-function configureRouter(router: Router, gap: number, nudge: number): void {
+function configureRouter(
+  router: Router,
+  gap: number,
+  nudge: number,
+  quality: "fast" | "final",
+): void {
   const Avoid = AvoidLib.getInstance();
   router.setRoutingParameter(Avoid.RoutingParameter.shapeBufferDistance, gap);
   router.setRoutingParameter(Avoid.RoutingParameter.idealNudgingDistance, nudge);
   // Штраф за изгиб >> длина: предпочитаем простые L/Z/U.
   router.setRoutingParameter(Avoid.RoutingParameter.segmentPenalty, 50);
-  router.setRoutingParameter(Avoid.RoutingParameter.crossingPenalty, 200);
+  // fast — без борьбы с пересечениями (в драге важнее отзывчивость),
+  // final — умеренный штраф: 31 пересечение вместо 82 при +90 мс.
+  router.setRoutingParameter(
+    Avoid.RoutingParameter.crossingPenalty,
+    quality === "fast" ? 0 : 100,
+  );
   router.setRoutingParameter(Avoid.RoutingParameter.fixedSharedPathPenalty, 400);
   router.setRoutingParameter(Avoid.RoutingParameter.portDirectionPenalty, 100);
   router.setRoutingOption(Avoid.RoutingOption.nudgeOrthogonalSegmentsConnectedToShapes, true);
   router.setRoutingOption(Avoid.RoutingOption.nudgeSharedPathsWithCommonEndPoint, true);
   router.setRoutingOption(Avoid.RoutingOption.nudgeOrthogonalTouchingColinearSegments, true);
-  router.setRoutingOption(Avoid.RoutingOption.performUnifyingNudgingPreprocessingStep, true);
+  // Замер 08.12: включает разнос параллельных путей, но на 06-big60
+  // наложений всё равно 17 против 23 без него при +680 мс — выключено.
+  router.setRoutingOption(Avoid.RoutingOption.performUnifyingNudgingPreprocessingStep, false);
 }
 
 /**
- * Пакетный ортогональный роутинг. null — WASM ещё не готов.
- * Концы закрепляются на переданных якорях.
+ * Развести партию связей. Возвращает только достоверные маршруты:
+ * связи без валидного пути в Map не попадают (вызывающий откатывается).
+ *
+ * Два прохода: сначала пин выходит строго в свою сторону (красиво и
+ * предсказуемо), затем невалидные переразводятся с ConnDirAll — жёсткое
+ * направление на противоположных сторонах libavoid не всегда пробивает
+ * (замер 08.12: 18 из 80 связей на 06-big60 без второго прохода).
  */
 export function routeOrthogonalBatch(input: AvoidBatchInput): Map<string, Pt[]> | null {
   if (!ready || input.edges.length === 0) return null;
   const Avoid = AvoidLib.getInstance();
-  const gap = input.gap ?? 12;
+  const gap = input.gap ?? 6;
   const nudge = input.nudge ?? 14;
-  const router = new Avoid.Router(Avoid.RouterFlag.OrthogonalRouting);
-  configureRouter(router, gap, nudge);
-
-  const shapes = new Map<string, ReturnType<Router["addShape"]>>();
-  for (const card of input.cards) {
-    if (card.width < 1 || card.height < 1) continue;
-    shapes.set(card.id, router.addShape({
-      x: card.x,
-      y: card.y,
-      width: card.width,
-      height: card.height,
-    }));
-  }
-  for (const obs of input.obstacles ?? []) {
-    if (obs.width < 1 || obs.height < 1) continue;
-    router.addShape({ x: obs.x, y: obs.y, width: obs.width, height: obs.height });
-  }
-
+  const quality = input.quality ?? "final";
   const byId = new Map(input.cards.map((c) => [c.id, c]));
-  const connectors: { id: string; from: Pt; to: Pt; conn: ReturnType<Router["addConnector"]> }[] =
-    [];
+  const usable = input.edges.filter((e) => byId.has(e.fromId) && byId.has(e.toId));
 
-  for (let i = 0; i < input.edges.length; i += 1) {
-    const edge = input.edges[i];
-    const fromCard = byId.get(edge.fromId);
-    const toCard = byId.get(edge.toId);
-    const fromShape = shapes.get(edge.fromId);
-    const toShape = shapes.get(edge.toId);
-    if (!fromCard || !toCard || !fromShape || !toShape) continue;
+  type Conn = {
+    id: string;
+    from: Pt;
+    to: Pt;
+    edge: AvoidEdge;
+    conn: ReturnType<Router["addConnector"]>;
+  };
 
-    const classId = i + 1;
-    const fromPin = pinOnCard(fromCard, edge.from);
-    const toPin = pinOnCard(toCard, edge.to);
-    fromShape.addPin({
-      classId,
-      x: fromPin.x,
-      y: fromPin.y,
-      proportional: fromPin.proportional,
-      directions: dirFromNormal(edge.from.normal, Avoid),
-    });
-    toShape.addPin({
-      classId,
-      x: toPin.x,
-      y: toPin.y,
-      proportional: toPin.proportional,
-      directions: dirFromNormal(edge.to.normal, Avoid),
-    });
+  const pass = (
+    edges: readonly AvoidEdge[],
+    allDir: boolean,
+  ): { ok: Map<string, Pt[]>; failed: AvoidEdge[] } => {
+    const router = new Avoid.Router(Avoid.RouterFlag.OrthogonalRouting);
+    configureRouter(router, gap, nudge, quality);
 
-    const conn = router.addConnector(
-      { shape: fromShape, pin: classId },
-      { shape: toShape, pin: classId },
-    );
-    conn.setRoutingType(Avoid.ConnType.ConnType_Orthogonal);
-    if (edge.via && edge.via.length) {
-      conn.setRoutingCheckpoints(edge.via.map((p) => ({ x: p.x, y: p.y })));
+    const shapes = new Map<string, ReturnType<Router["addShape"]>>();
+    for (const card of input.cards) {
+      if (card.width < 1 || card.height < 1) continue;
+      shapes.set(
+        card.id,
+        router.addShape({ x: card.x, y: card.y, width: card.width, height: card.height }),
+      );
     }
-    connectors.push({
-      id: edge.id,
-      from: edge.from.point,
-      to: edge.to.point,
-      conn,
-    });
-  }
+    for (const obs of input.obstacles ?? []) {
+      if (obs.width < 1 || obs.height < 1) continue;
+      router.addShape({ x: obs.x, y: obs.y, width: obs.width, height: obs.height });
+    }
 
-  router.processTransaction();
+    const connectors: Conn[] = [];
+    for (let i = 0; i < edges.length; i += 1) {
+      const edge = edges[i];
+      const fromCard = byId.get(edge.fromId);
+      const toCard = byId.get(edge.toId);
+      const fromShape = shapes.get(edge.fromId);
+      const toShape = shapes.get(edge.toId);
+      if (!fromCard || !toCard || !fromShape || !toShape) continue;
 
-  const out = new Map<string, Pt[]>();
-  for (const item of connectors) {
-    const raw = item.conn.displayRoute().map((p) => ({ x: p.x, y: p.y }));
-    // Нет валидного маршрута — не подставляем «прямую сквозь», пусть сработает fallback.
-    if (!item.conn.hasValidRoute() || raw.length < 2) continue;
-    out.set(item.id, pinEnds(raw, item.from, item.to));
+      const classId = i + 1;
+      const fromPin = pinOnCard(fromCard, edge.from);
+      const toPin = pinOnCard(toCard, edge.to);
+      fromShape.addPin({
+        classId,
+        x: fromPin.x,
+        y: fromPin.y,
+        proportional: fromPin.proportional,
+        directions: allDir ? Avoid.ConnDirFlag.ConnDirAll : dirFor(fromCard, toCard, edge.from, Avoid),
+      });
+      toShape.addPin({
+        classId,
+        x: toPin.x,
+        y: toPin.y,
+        proportional: toPin.proportional,
+        directions: allDir ? Avoid.ConnDirFlag.ConnDirAll : dirFor(toCard, fromCard, edge.to, Avoid),
+      });
+
+      const conn = router.addConnector(
+        { shape: fromShape, pin: classId },
+        { shape: toShape, pin: classId },
+      );
+      conn.setRoutingType(Avoid.ConnType.ConnType_Orthogonal);
+      if (edge.via && edge.via.length) {
+        conn.setRoutingCheckpoints(edge.via.map((p) => ({ x: p.x, y: p.y })));
+      }
+      connectors.push({ id: edge.id, from: edge.from.point, to: edge.to.point, edge, conn });
+    }
+
+    router.processTransaction();
+
+    const ok = new Map<string, Pt[]>();
+    const failed: AvoidEdge[] = [];
+    for (const item of connectors) {
+      const raw = item.conn.displayRoute().map((p) => ({ x: p.x, y: p.y }));
+      // Нет валидного маршрута — не подставляем «прямую сквозь»: пусть решает fallback.
+      if (!item.conn.hasValidRoute() || raw.length < 2) {
+        failed.push(item.edge);
+        continue;
+      }
+      ok.set(item.id, pinEnds(raw, item.from, item.to));
+    }
+    router.delete();
+    return { ok, failed };
+  };
+
+  const first = pass(usable, false);
+  const out = new Map(first.ok);
+  if (first.failed.length) {
+    const second = pass(first.failed, true);
+    for (const [id, pts] of second.ok) out.set(id, pts);
   }
-  router.delete();
   return out;
 }

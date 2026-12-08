@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "id": "doc-mxap3njp-hx4e7f",
+    "title": "Карта влияния (47)",
+    "company": "Север",
+    "locale": "ru",
+    "theme": "light"
+  },
+  "people": [
+    { "id": "ceo", "name": "Иван Петров", "title": "Генеральный директор", "role": "D", "influence": "L", "action": "U", "attitude": "++", "gender": "m", "team": "front" },
+    { "id": "cfo", "name": "Ольга Орлова", "title": "Финансовый директор", "role": "A", "influence": "M", "action": "S", "attitude": "+", "gender": "f", "team": "front" },
+    { "id": "ops", "name": "Пётр Сидоров", "title": "Операционный директор", "role": "D", "influence": "M", "action": "S", "attitude": "0", "gender": "m", "team": "back" },
+    { "id": "dev", "name": "Мария Ким", "title": "Руководитель разработки", "role": "U", "influence": "S", "action": "M", "attitude": "+", "gender": "f", "team": "back" },
+    { "id": "hr", "name": "Анна Белова", "title": "HR-директор", "role": "A", "influence": "S", "action": "U", "attitude": "0", "gender": "f", "team": "back" }
+  ],
+  "relations": [
+    { "id": "rep:ceo->cfo", "from": "ceo", "to": "cfo", "kind": "reports", "style": "solid" },
+    { "id": "rep:ceo->ops", "from": "ceo", "to": "ops", "kind": "reports", "style": "solid" },
+    { "id": "rep:ceo->hr", "from": "ceo", "to": "hr", "kind": "reports", "style": "solid" },
+    { "id": "rep:ops->dev", "from": "ops", "to": "dev", "kind": "reports", "style": "solid" },
+    { "id": "inf:cfo->ceo:0", "from": "cfo", "to": "ceo", "kind": "influence", "linkType": "supporter", "label": "бюджет" },
+    { "id": "inf:dev->ops:1", "from": "dev", "to": "ops", "kind": "influence", "linkType": "blocker", "label": "релиз" },
+    { "id": "dev-influence-hr", "from": "dev", "to": "hr", "kind": "influence", "linkType": "supporter" }
+  ],
+  "teams": [
+    { "id": "front", "label": "Front Office", "fill": "#f6f8fa", "stroke": "#0969da", "radius": 10, "padding": 14 },
+    { "id": "back", "label": "Back Office", "fill": "#fef6e7", "stroke": "#bf8700", "radius": 10, "padding": 14 }
+  ],
+  "legend": { "on": true },
+  "comms": true,
+  "linkStyles": [
+    { "name": "supporter", "color": "#1a7f37", "style": "solid", "label": "сторонник", "width": 1.4 },
+    { "name": "blocker", "color": "#cf222e", "style": "dash", "label": "блокер", "width": 1.4 }
+  ],
+  "positions": {
+    "ops": { "x": 170, "y": -202, "pinned": true },
+    "hr": { "x": 411, "y": -202, "pinned": true },
+    "dev": { "x": 144, "y": 28, "pinned": true },
+    "ceo": { "x": 58, "y": -335, "pinned": true },
+    "cfo": { "x": -40, "y": -144, "pinned": true }
+  },
+  "assets": {}
+}
