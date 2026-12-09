@@ -1510,7 +1510,7 @@ function fixResidualOverlaps(
   }
   // Канальный разнос: полки, лёгшие на одну ось, раскладываются по уровням.
   // Принимается, только если счёт «плохости» строго улучшился (см. badness).
-  if (process.env.LANE_OFF !== '1') {
+  {
     for (let pass = 0; pass < 3; pass += 1) {
       const moved = spreadAxisLanes(paths, order, cards, sources);
       if (!moved) break;

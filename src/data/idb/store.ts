@@ -116,13 +116,17 @@ export async function saveDoc(
   options: { folderId?: string | null; keepFolder?: boolean } = {},
 ): Promise<DocRecord> {
   const db = await openDb();
+  // watch(doc) отдаёт реактивный Proxy — IndexedDB не может его структурно
+  // клонировать (DataCloneError). Глубоко снимаем прокси: документ
+  // JSON-сериализуем по контракту (импорт/экспорт .mmd / .powermap.json).
+  const plainDoc = JSON.parse(JSON.stringify(doc)) as PowerMapDoc;
   const existing = await req(
-    db.transaction(DOCS, "readonly").objectStore(DOCS).get(doc.meta.id) as IDBRequest<DocRecord | undefined>,
+    db.transaction(DOCS, "readonly").objectStore(DOCS).get(plainDoc.meta.id) as IDBRequest<DocRecord | undefined>,
   );
   const listed = await listDocs();
-  const title = uniqueTitle(doc.meta.title || "Карта", listed, doc.meta.id);
+  const title = uniqueTitle(plainDoc.meta.title || "Карта", listed, plainDoc.meta.id);
   const nextDoc =
-    title === doc.meta.title ? doc : { ...doc, meta: { ...doc.meta, title } };
+    title === plainDoc.meta.title ? plainDoc : { ...plainDoc, meta: { ...plainDoc.meta, title } };
 
   let folderId: string | null;
   if (options.folderId !== undefined) folderId = options.folderId;
