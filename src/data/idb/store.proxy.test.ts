@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 
 // Регресс: watch(doc) отдаёт Vue-Proxy, а IndexedDB требует структурно
 // клонируемое значение — DataCloneError ронял автосохранение после драга.

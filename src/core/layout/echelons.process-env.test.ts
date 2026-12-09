@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { fixLinkOverlaps } from "./echelons";
 
 // Регресс: в доводке разноса остался дебаг-выключатель process.env.LANE_OFF —
@@ -6,7 +7,7 @@ import { fixLinkOverlaps } from "./echelons";
 // при драге связи. Проверяем, что доводка вызывается и работает без process.
 describe("fixResidualOverlaps regression", () => {
   it("не обращается к process.env (браузер без process)", () => {
-    const src = require("node:fs").readFileSync(__filename.replace(/[^/]+$/, "") + "echelons.ts", "utf8");
+    const src = readFileSync(__filename.replace(/[^/]+$/, "") + "echelons.ts", "utf8");
     expect(src).not.toMatch(/process\.env/);
   });
 
