@@ -198,6 +198,9 @@ function distToSideLine(box: Box, side: Side, point: Pt): number {
 /** Не прыгать на соседнюю грань у угла от дрожания пальца. */
 const SIDE_HYSTERESIS = 14;
 
+/** Порог прилипания via к оси пятачка: 8 px — дрожание пальца, не осознанный изгиб. */
+const VIA_STUB_SNAP = 8;
+
 /**
  * Выбрать грань и along по указателю: периметр + правила видимости для прямой.
  */
@@ -302,6 +305,40 @@ function portPoint(box: Box, side: Side, along?: number): Pt {
   return portAt(box, side, clamp(at, range.lo, range.hi)).point;
 }
 
+/**
+ * Прилипание via к осям пятачков (линиям якорей вдоль их нормалей):
+ * дрожание пальца на 2–3 px вокруг прямой иначе даёт зубцы вокруг опоры
+ * на каждом кадре драга. Снапим в модели — тогда путь, точки и документ
+ * согласованы: via хранится уже прилипшей. Осознанный изгиб дальше
+ * 8 px от обеих осей остаётся как есть.
+ */
+function snapViaTremor(pointer: Pt, cards: EdgeDragCards, model: EdgeDragModel): Pt {
+  const from = portPoint(cards.from, model.fromSide, model.fromAlong);
+  const to = portPoint(cards.to, model.toSide, model.toAlong);
+  // Ось — вдоль пятачка каждого конца: горизонтальный пятачок даёт ось Y,
+  // вертикальный — ось X.
+  const xs: number[] = [];
+  const ys: number[] = [];
+  if (model.fromSide === "top" || model.fromSide === "bottom") xs.push(from.x);
+  else ys.push(from.y);
+  if (model.toSide === "top" || model.toSide === "bottom") xs.push(to.x);
+  else ys.push(to.y);
+  let { x, y } = pointer;
+  for (const axis of ys) {
+    if (Math.abs(y - axis) <= VIA_STUB_SNAP) {
+      y = axis;
+      break;
+    }
+  }
+  for (const axis of xs) {
+    if (Math.abs(x - axis) <= VIA_STUB_SNAP) {
+      x = axis;
+      break;
+    }
+  }
+  return { x, y };
+}
+
 function chordCross(a: Pt, b: Pt, p: Pt): { len: number; along: number; cross: number } {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -331,7 +368,7 @@ function tryInsertVia(
   if (!onBody || Math.abs(cross) < VIA_INSERT_GAP) return null;
   const via = model.via.map((p) => ({ ...p }));
   const slot = bestViaSlot([fromPort, ...via, toPort], pointer);
-  via.splice(slot, 0, { x: pointer.x, y: pointer.y });
+  via.splice(slot, 0, snapViaTremor(pointer, cards, model));
   return {
     ...model,
     phase: "via",
@@ -443,7 +480,7 @@ export function stepEdgeDrag(
   };
 
   if (next.phase === "via") {
-    next.via[next.viaIndex] = { x: pointer.x, y: pointer.y };
+    next.via[next.viaIndex] = snapViaTremor(pointer, cards, model);
     return next;
   }
 
