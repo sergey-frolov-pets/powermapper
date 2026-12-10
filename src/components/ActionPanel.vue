@@ -117,7 +117,7 @@ const ICONS: Record<PanelIcon, string[]> = {
 .action-panel {
   position: absolute;
   z-index: 6;
-  /* Ширину задают кнопки: грип её не расширяет. */
+  /* Узкая колонка: кнопки 24 px вместо 28, грип ширину не расширяет. */
   width: max-content;
   display: flex;
   flex-direction: column;
@@ -162,6 +162,14 @@ const ICONS: Record<PanelIcon, string[]> = {
     0 4px 0 rgba(255, 255, 255, 0.38),
     4px 4px 0 rgba(255, 255, 255, 0.38),
     8px 4px 0 rgba(255, 255, 255, 0.38);
+}
+
+@media (pointer: fine) {
+  /* Desktop: кнопки 24 px — панель уже. */
+  .action-panel :deep(.action) {
+    width: 24px;
+    height: 24px;
+  }
 }
 
 @media (pointer: coarse) {
