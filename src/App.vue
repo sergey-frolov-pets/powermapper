@@ -347,7 +347,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-new="startNew"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
       @download-svg="downloadSvg" @download-png="downloadPng"
-      @present="present.start(); drawerOpen = false" @present-stop="present.stop()"
+      @present="present.start(); drawerOpen = false" @present-edit="present.startEdit(); drawerOpen = false" @present-stop="present.stop()"
       @present-export-gif="present.session.onExportGif()" @present-export-html="present.session.onExportHtml()"
       @present-rebuild="present.regenerate()"
       @save-mmd="openMmdDialog(); drawerOpen = false" @save-json="savePowermapJson(); drawerOpen = false"

@@ -49,6 +49,7 @@ const emit = defineEmits<{
   downloadSvg: [];
   downloadPng: [];
   present: [];
+  presentEdit: [];
   presentStop: [];
   presentExportGif: [];
   presentExportHtml: [];
@@ -191,6 +192,15 @@ function formatSnap(ts: number): string {
         @click="presentOpen ? emit('presentStop') : emit('present')"
       >
         {{ presentOpen ? "Закрыть презентацию" : "Запустить" }}
+      </button>
+      <button
+        type="button"
+        class="btn"
+        :disabled="!doc"
+        data-testid="present-edit"
+        @click="emit('presentEdit')"
+      >
+        Редактировать презентацию
       </button>
       <div class="menu-row">
         <button type="button" class="btn btn-quiet btn-flex" data-testid="present-rebuild" @click="emit('presentRebuild')">

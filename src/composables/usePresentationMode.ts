@@ -179,6 +179,26 @@ export function usePresentationMode(deps: {
     deps.getTarget()?.setPresentationLock?.(false);
   }
 
+  /** Открыть презентацию в режиме редактирования сцен (без автозапуска). */
+  function startEdit(): void {
+    if (!deps.doc.value || !deps.layout.value) {
+      deps.say("Сначала откройте карту");
+      return;
+    }
+    const scenes = ensureScenes();
+    if (!scenes || !activeTrack(scenes)?.viewpoints.length) {
+      deps.say("Не удалось построить сцены");
+      return;
+    }
+    session.playback.pause();
+    session.open.value = true;
+    session.panelOpen.value = true;
+    session.barMode.value = "arrange";
+    session.mode.value = "edit";
+    session.playback.goToViewpoint(0);
+    deps.say("Редактор сцен открыт");
+  }
+
   function toggle(): void {
     if (session.open.value && session.playback.playing.value) {
       session.playback.pause();
@@ -239,6 +259,7 @@ export function usePresentationMode(deps: {
     track,
     playback: session.playback,
     start,
+    startEdit,
     stop,
     toggle,
     regenerate,
