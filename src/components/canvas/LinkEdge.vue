@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { LinkPath } from "@/core/layout";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     link: LinkPath;
     selected: boolean;
@@ -18,6 +18,13 @@ withDefaults(
 defineEmits<{
   labelGrab: [event: PointerEvent, id: string];
 }>();
+
+import { computed } from "vue";
+import { splitLabelLines } from "@/vendor/code2graph/common";
+
+
+const labelLines = computed(() => splitLabelLines(props.link.relation.label ?? ""));
+const lines = computed(() => labelLines.value.length);
 </script>
 
 <template>
@@ -35,25 +42,25 @@ defineEmits<{
       :marker-end="link.toArrow === 'arrow' ? 'url(#pm-arrow)' : undefined"
       :marker-start="link.fromArrow === 'arrow' ? 'url(#pm-arrow)' : undefined"
     />
+    <!-- Правая кнопка по тексту — ничего: не панель, не драг. -->
     <g
       v-if="showLabel && link.relation.label"
       class="edge-label"
-      :class="{ draggable: labelDraggable }"
+      :class="{ draggable: true }"
       :transform="`translate(${link.mid.x} ${link.mid.y})`"
-      @pointerdown.stop="labelDraggable && $emit('labelGrab', $event, link.id)"
+      @pointerdown.stop="$event.button === 2 ? null : $emit('labelGrab', $event, link.id)"
     >
-      <!-- Шире хит для пальца. -->
+      <!-- Шире хит для пальца; высота — под все строки. -->
       <rect
-        v-if="labelDraggable"
         class="label-hit"
-        x="-28"
-        y="-14"
-        width="56"
-        height="22"
+        :x="-28"
+        :y="-14"
+        :width="56"
+        :height="14 + lines * 13"
         rx="4"
       />
       <text text-anchor="middle" :fill="link.color">
-        {{ link.relation.label }}
+        <tspan v-for="(line, i) in labelLines" :key="i" :x="0" :y="i * 13">{{ line }}</tspan>
       </text>
     </g>
   </g>
