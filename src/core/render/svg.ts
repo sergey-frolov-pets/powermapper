@@ -174,10 +174,19 @@ export function renderEdges(
 export function renderEdgeLabels(layout: LayoutResult): string {
   const labels = layout.links
     .filter((link) => link.relation.label)
-    .map(
-      (link) =>
-        `<text class="edge-label" data-id="${escapeXml(link.id)}" x="${n(link.mid.x)}" y="${n(link.mid.y)}" text-anchor="middle" fill="${link.color}">${escapeXml(link.relation.label!)}</text>`,
-    );
+    .flatMap((link) => {
+      const raw = link.relation.label!;
+      const lines = raw
+        .split(/\n|\\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const lineHeight = 13;
+      const baseY = link.mid.y - ((lines.length - 1) * lineHeight) / 2;
+      return lines.map(
+        (line, i) =>
+          `<text class="edge-label" data-id="${escapeXml(link.id)}" x="${n(link.mid.x)}" y="${n(baseY + i * lineHeight)}" text-anchor="middle" fill="${link.color}">${escapeXml(line)}</text>`,
+      );
+    });
   return `<g class="edge-labels">${labels.join("")}</g>`;
 }
 

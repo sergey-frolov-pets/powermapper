@@ -1,6 +1,16 @@
 import { computed, ref, watch } from "vue";
 
 export const STORAGE_KEY_IMAGE_SIZE = "powermapper-image-size";
+export const STORAGE_KEY_TRANSPARENT = "powermapper-export-transparent";
+
+/** Фон экспорта прозрачный по умолчанию для PNG (как было), переключается в панели. */
+function readStoredTransparent(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY_TRANSPARENT) === "1";
+  } catch {
+    return false;
+  }
+}
 
 /** Границы ручного разрешения экспорта, px. */
 export const MIN_IMAGE_SIDE = 64;
@@ -40,9 +50,19 @@ function readStoredSize(): ImageSizeOverride {
 export function useImageSize(natural: { width: number; height: number }) {
   const override = ref<ImageSizeOverride>(readStoredSize());
   const lock = ref(true);
+  const transparent = ref(readStoredTransparent());
 
   const activeSize = computed<ImageSize>(() => override.value ?? natural);
   const isCustom = computed(() => override.value !== null);
+
+  function setTransparent(value: boolean): void {
+    transparent.value = value;
+    try {
+      localStorage.setItem(TRANSPARENT_KEY, value ? "1" : "0");
+    } catch {
+      /* приватный режим — просто держим в памяти */
+    }
+  }
 
   function setSize(width: number, height: number): void {
     override.value = { width: clampSide(width), height: clampSide(height) };
@@ -99,6 +119,7 @@ export function useImageSize(natural: { width: number; height: number }) {
   return {
     override,
     lock,
+    transparent,
     activeSize,
     isCustom,
     setSize,
@@ -106,5 +127,6 @@ export function useImageSize(natural: { width: number; height: number }) {
     setHeight,
     resetSize,
     setLock,
+    setTransparent,
   };
 }

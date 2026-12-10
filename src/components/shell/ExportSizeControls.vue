@@ -6,12 +6,14 @@ const props = defineProps<{
   activeSize: ImageSize;
   isCustom: boolean;
   lock: boolean;
+  transparent: boolean;
 }>();
 
 const emit = defineEmits<{
   setWidth: [value: number];
   setHeight: [value: number];
   setLock: [value: boolean];
+  setTransparent: [value: boolean];
   reset: [];
 }>();
 
@@ -44,6 +46,17 @@ function onInput(axis: "w" | "h", event: Event): void {
       >
 Вручную
 </button>
+    </div>
+    <div class="export-size__meta">
+      <label class="export-size__transparent">
+        <input
+          type="checkbox"
+          :checked="transparent"
+          data-testid="export-transparent"
+          @change="emit('setTransparent', ($event.target as HTMLInputElement).checked)"
+        >
+        <span>◻ Прозрачный фон</span>
+      </label>
       <span class="export-size__label">{{ label }}</span>
     </div>
     <template v-if="isCustom">
@@ -112,6 +125,21 @@ function onInput(axis: "w" | "h", event: Event): void {
   border-color: var(--accent, #4a6cf7);
   color: var(--accent, #4a6cf7);
   font-weight: 600;
+}
+
+.export-size__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.export-size__transparent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .export-size__label {

@@ -42,6 +42,7 @@ defineProps<{
   activeSize: ImageSize;
   sizeCustom: boolean;
   sizeLock: boolean;
+  sizeTransparent: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -56,6 +57,7 @@ const emit = defineEmits<{
   exportSizeWidth: [value: number];
   exportSizeHeight: [value: number];
   exportSizeLock: [value: boolean];
+  exportSizeTransparent: [value: boolean];
   exportSizeReset: [];
   present: [];
   presentEdit: [];
@@ -160,10 +162,12 @@ function formatSnap(ts: number): string {
               :active-size="activeSize"
               :is-custom="sizeCustom"
               :lock="sizeLock"
+              :transparent="sizeTransparent"
               data-testid="export-size"
               @set-width="emit('exportSizeWidth', $event)"
               @set-height="emit('exportSizeHeight', $event)"
               @set-lock="emit('exportSizeLock', $event)"
+              @set-transparent="emit('exportSizeTransparent', $event)"
               @reset="emit('exportSizeReset')"
             />
             <button type="button" role="menuitem" :disabled="!doc" @click="emit('downloadSvg'); close()">SVG</button>
