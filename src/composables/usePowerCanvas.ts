@@ -141,7 +141,7 @@ const TOUCH_DRAG_THRESHOLD = 12;
  * Тач (BL-122, правка UX): карточка тянется сразу, с первого касания — как в Figma/Miro.
  * Долгое нажатие без сдвига открывает контекстное меню, а не начинает драг.
  */
-const LONG_PRESS_MS = 480;
+const LONG_PRESS_MS = 300;
 const TOUCH_SLOP = 8;
 let pressTimer: ReturnType<typeof setTimeout> | null = null;
 let press: { x: number; y: number; id: string; pointerId: number } | null = null;
