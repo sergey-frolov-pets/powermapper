@@ -245,6 +245,7 @@ function formatSnap(ts: number): string {
       </div>
       <template v-if="doc">
         <button
+          v-if="cardView === 'full'"
           type="button"
           class="btn"
           :class="{ 'btn-active': doc.legend.on }"
