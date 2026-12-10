@@ -237,12 +237,10 @@ function onUp(): void {
   pointer-events: none;
 }
 @container (max-width: 520px) {
-  /* На телефоне панель прячем, но кнопку «Обзор» оставляем. */
-  .minimap-panel {
-    display: none;
-  }
-  .minimap-host:not(.collapsed) .minimap-open {
-    display: inline-flex;
+  /* На телефоне миникарту не прячем — вписываем в экран: SVG масштабируется по ширине. */
+  .minimap {
+    width: min(150px, calc(100vw - 40px));
+    height: auto;
   }
 }
 </style>
