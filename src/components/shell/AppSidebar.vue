@@ -263,9 +263,9 @@ function formatSnap(ts: number): string {
 
     <section v-if="doc" class="panel">
       <h2 class="panel-title">Инструменты</h2>
-      <button type="button" class="btn" title="L" @click="emit('relayout', true)">Авто-раскладка</button>
+      <button type="button" class="btn" title="L" @click="emit('relayout', true)">Выровнять неперемещённые</button>
       <p v-if="pinnedNow" class="hint">закреплено: {{ pinnedNow }}</p>
-      <button type="button" class="link" @click="emit('relayout', false)">Разложить всё заново</button>
+      <button type="button" class="btn" @click="emit('relayout', false)">Разложить всё заново</button>
       <button
         type="button"
         class="btn"
