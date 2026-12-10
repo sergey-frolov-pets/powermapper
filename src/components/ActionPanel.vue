@@ -133,8 +133,9 @@ const ICONS: Record<PanelIcon, string[]> = {
   animation: panel-in 120ms ease-out;
 }
 /* Грип: за него панель тащат; тач не должен уходить в панораму холста.
-   Плашка не задаёт ширину — она тянется по ширине панели, а панель держится
-   по кнопкам (28 px). Видимая часть — только шесть точек 3×2. */
+   Плашка не задаёт ширину — тянется по ширине панели, панель держится
+   по кнопкам (24 px на desktop, 28 на таче). Видимая часть — шесть точек 3×2,
+   отцентрированы по горизонтали (translateX компенсирует box-shadow вправо). */
 .grip {
   display: flex;
   align-self: stretch;
@@ -154,6 +155,9 @@ const ICONS: Record<PanelIcon, string[]> = {
   flex: none;
   width: 2px;
   height: 2px;
+  /* Точки 3×2 нарисованы box-shadow вправо (0/+5/+10 px): итог 12 px.
+     Центрируется сам элемент 2px — сдвиг влево на полширины блока. */
+  transform: translateX(-5px);
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.5);
   box-shadow:
