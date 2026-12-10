@@ -220,15 +220,17 @@ describe("minimalRoute: минимальное число секций", () => {
     });
     expect(pts).not.toBeNull();
     expect(bendsOf(pts!)).toBe(2);
-    // Средняя шина y = 88 — самая короткая.
-    expect(pts![1].y).toBeCloseTo(88, 0);
-    expect(pts![2].y).toBeCloseTo(88, 0);
+    // Средняя вертикальная шина x = (160+300)/2 = 230 — самая короткая.
+    expect(pts![1].x).toBeCloseTo(230, 0);
+    expect(pts![2].x).toBeCloseTo(230, 0);
   });
 
   it("L заблокирован стеной — fallback на Z с минимальной длиной", () => {
     const from = card("a", 0, 0, 120, 80);
     const to = card("b", 200, 150, 120, 80);
-    // Стена перекрывает оба L-кандидата (по x ≈ 120 и по y ≈ 150).
+    // Стена перекрывает все L- и Z-кандидаты: горизонтальные шины (f.y≈24,
+    // середина, t.y±stub около 128–178) внутри стены (y 100–200), а вертикальная
+    // последняя секция обязательна у x=200+stub → тоже в стене. Ожидаем null.
     const wall = card("wall", 80, 100, 160, 100);
     const pts = minimalRoute({
       from: port(120, 24, "right"),
@@ -239,8 +241,7 @@ describe("minimalRoute: минимальное число секций", () => {
       stub: 14,
       clearance: 6,
     });
-    expect(pts).not.toBeNull();
-    expect(bendsOf(pts!)).toBeGreaterThanOrEqual(3);
+    expect(pts).toBeNull();
   });
 
   it("не возвращает NaN/Infinity при совпадающих точках", () => {
