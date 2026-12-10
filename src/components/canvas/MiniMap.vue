@@ -237,8 +237,12 @@ function onUp(): void {
   pointer-events: none;
 }
 @container (max-width: 520px) {
-  .minimap-host {
+  /* На телефоне панель прячем, но кнопку «Обзор» оставляем. */
+  .minimap-panel {
     display: none;
+  }
+  .minimap-host:not(.collapsed) .minimap-open {
+    display: inline-flex;
   }
 }
 </style>

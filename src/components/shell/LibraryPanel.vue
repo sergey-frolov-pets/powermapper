@@ -433,8 +433,6 @@ function onConfirm(): void {
         </div>
       </div>
     </div>
-    <p class="hint">Чекбокс — выделить; 🔒 — пароль; тап — действия; ↗ открыть.</p>
-
     <FolderDialog
       :open="Boolean(folderDialog)"
       :mode="folderDialog?.mode ?? 'create'"

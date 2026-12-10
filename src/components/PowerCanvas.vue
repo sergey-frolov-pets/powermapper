@@ -286,7 +286,7 @@ function onZoomKeydown(event: KeyboardEvent): void {
         </g>
         <!-- Легенда и таблица поверх карточек, чтобы драг не прятал их под людьми. -->
         <CanvasLegend
-          v-if="scoreLegend && legendAt"
+          v-if="scoreLegend && legendAt && view !== 'compact'"
           :box="scoreLegend"
           :x="legendAt.x"
           :y="legendAt.y"
@@ -464,12 +464,6 @@ function onZoomKeydown(event: KeyboardEvent): void {
           </button>
         </div>
       </div>
-      <p v-if="multiSelect" class="hint hint-mouse">несколько: клик добавляет/снимает · протяжка — панорама · рамка — добавить</p>
-      <p v-else-if="locked" class="hint hint-mouse">замок включён: элементы зафиксированы · протяжка — панорама · Shift+протяжка — рамка выделения</p>
-      <p v-else class="hint hint-mouse">рамка — выделение · Shift — добавить · пробел или средняя кнопка — панорама</p>
-      <p v-if="multiSelect" class="hint hint-touch">несколько: тап — добавить/снять · тяните — панорама · два пальца — зум</p>
-      <p v-else-if="locked" class="hint hint-touch">замок включён: тап — выделить · тяните — панорама · два пальца — зум</p>
-      <p v-else class="hint hint-touch">тап — выделить · второй тап — свойства · тяните карточку · два пальца — зум</p>
     </template>
   </div>
 </template>
