@@ -120,10 +120,10 @@ const {
 const mapExport = useMapExport({ doc, layout, themeTokens, cardView, say });
 const imageSize = useImageSize({ width: 800, height: 600 });
 function downloadSvg(): void {
-  void mapExport.exportSvg({ scale: 2, transparent: false, size: imageSize.override.value });
+  void mapExport.exportSvg({ scale: 2, transparent: imageSize.transparent.value, size: imageSize.override.value });
 }
 function downloadPng(): void {
-  void mapExport.exportPng({ scale: 2, transparent: true, size: imageSize.override.value });
+  void mapExport.exportPng({ scale: 2, transparent: imageSize.transparent.value, size: imageSize.override.value });
 }
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 const hasPresentationTracks = computed(() =>
@@ -251,6 +251,7 @@ function resetPhoto(): void {
 function setExportSizeWidth(v: number): void { imageSize.setWidth(v); }
 function setExportSizeHeight(v: number): void { imageSize.setHeight(v); }
 function setExportSizeLock(v: boolean): void { imageSize.setLock(v); }
+function setExportSizeTransparent(v: boolean): void { imageSize.setTransparent(v); }
 function resetExportSize(): void { imageSize.resetSize(); }
 
 const shortcuts = new ShortcutRegistry();
@@ -353,9 +354,9 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-new="startNew"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
       @download-svg="downloadSvg" @download-png="downloadPng"
-      :active-size="imageSize.activeSize.value" :size-custom="imageSize.isCustom.value" :size-lock="imageSize.lock.value"
+      :active-size="imageSize.activeSize.value" :size-custom="imageSize.isCustom.value" :size-lock="imageSize.lock.value" :size-transparent="imageSize.transparent.value"
       @export-size-width="setExportSizeWidth" @export-size-height="setExportSizeHeight"
-      @export-size-lock="setExportSizeLock" @export-size-reset="resetExportSize"
+      @export-size-lock="setExportSizeLock" @export-size-transparent="setExportSizeTransparent" @export-size-reset="resetExportSize"
       @present="present.start(); drawerOpen = false" @present-edit="present.startEdit(); drawerOpen = false" @present-stop="present.stop()"
       @present-export-gif="present.session.onExportGif()" @present-export-html="present.session.onExportHtml()"
       @present-rebuild="present.regenerate()"
