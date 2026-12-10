@@ -253,7 +253,7 @@ shortcuts.register({ id: "redo", label: "Повторить", combo: "Ctrl+Shift
 shortcuts.register({ id: "redo-alt", label: "Повторить (альтернатива)", combo: "Ctrl+Y", run: () => redo() });
 shortcuts.register({ id: "delete", label: "Удалить выбранное", combo: "Delete", run: () => askDelete() });
 shortcuts.register({ id: "delete-backspace", label: "Удалить выбранное", combo: "Backspace", run: () => askDelete() });
-shortcuts.register({ id: "relayout", label: "Авто-раскладка", combo: "L", run: () => void relayoutAll(true) });
+shortcuts.register({ id: "relayout", label: "Выровнять неперемещённые", combo: "L", run: () => void relayoutAll(true) });
 shortcuts.register({ id: "copy", label: "Копировать в буфер", combo: "Ctrl+C", run: () => copySelected() });
 shortcuts.register({ id: "paste", label: "Вставить", combo: "Ctrl+V", run: () => pasteHere() });
 registerNudgeShortcuts(shortcuts, {
