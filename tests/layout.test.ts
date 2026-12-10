@@ -60,10 +60,10 @@ describe("measureCard", () => {
     expect(withAvatar.height - hidden.height).toBe(56);
   });
 
-  it("компактный вид держит прежние границы", () => {
+  it("компактный вид держит новые границы без аватара и полосы", () => {
     const m = measureCard({ id: "a", name: "Анна" }, "compact");
     expect(m.width).toBeGreaterThanOrEqual(184);
-    expect(m.height).toBe(34);
+    expect(m.height).toBe(29);
     const long = measureCard(
       { id: "a", name: "Очень длинное имя персонажа с несколькими словами и уточнением" },
       "compact",

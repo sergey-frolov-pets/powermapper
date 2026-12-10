@@ -30,7 +30,7 @@ describe("вид карточки", () => {
     expect(svg).toContain('class="counterpart"');
   });
 
-  it("компактный вид рисует прежнюю строку без чипов", () => {
+  it("компактный вид рисует строку без чипов", () => {
     const layout = computeLayout(doc, THEMES.light, "compact");
     const svg = renderSvg(doc, layout, { theme: THEMES.light, view: "compact" });
     expect(svg).toContain('data-view="compact"');
