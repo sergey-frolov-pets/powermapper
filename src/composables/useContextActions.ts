@@ -333,7 +333,8 @@ export function useContextActions(deps: ContextActionsDeps) {
     patchRelation(
       id,
       relation
-        ? routePatch(relation, via, sides)
+        ? // Форму связи поменяли вручную — подпись возвращается в автоположение.
+          { ...routePatch(relation, via, sides), labelAt: undefined }
         : {
             via: via.length ? via : undefined,
             ...(sides?.fromSide !== undefined ? { fromSide: sides.fromSide } : {}),
@@ -845,7 +846,6 @@ export function useContextActions(deps: ContextActionsDeps) {
       return true;
     },
     finishLabelMove: (id: string, at: { x: number; y: number }) => {
-      if (labelMoveEdge.value !== id) return;
       patchRelation(id, { labelAt: { x: Math.round(at.x), y: Math.round(at.y) } });
       labelMoveEdge.value = null;
       deps.say("подпись сдвинута");

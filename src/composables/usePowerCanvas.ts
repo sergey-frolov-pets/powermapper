@@ -906,13 +906,12 @@ function beginEdgeDrag(
   svg.value?.setPointerCapture(e.pointerId);
 }
 
-/** Захват подписи связи (режим «Передвинуть подпись»). */
+/** Захват подписи связи: левая кнопка тащит текст всегда, правая — ничего. */
 function onLabelGrab(e: PointerEvent, id: string): void {
   suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
   if (locked.value || multiSelect.value || spaceDown.value) return;
-  if (props.labelMoveEdge !== id) return;
   const link = linkEdges.value.find((p) => p.id === id);
   if (!link) return;
   const pointer = clientToWorld(e);

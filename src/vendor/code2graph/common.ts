@@ -320,7 +320,7 @@ export function measureText(text: string, fontSize: number): number {
  * Разделитель строк в подписи: экранированный `\\n` из исходника
  * или настоящий перевод строки.
  */
-const LABEL_LINE_BREAK = /\\n|\r?\n/;
+const LABEL_LINE_BREAK = /\\n|<br\s*\/?>|\r?\n/i;
 
 /** В подписи есть явный перенос `\n`. */
 export function hasLabelBreak(label: string): boolean {
