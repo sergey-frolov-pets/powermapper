@@ -2,21 +2,21 @@
   "people": 2,
   "relations": 1,
   "influences": 0,
-  "width": 132,
+  "width": 131,
   "height": 352,
   "cards": {
     "ceo": {
       "depth": 0,
       "x": 0,
       "y": 0,
-      "w": 132,
+      "w": 131,
       "h": 144
     },
     "cfo": {
       "depth": 1,
       "x": 3,
       "y": 208,
-      "w": 126,
+      "w": 125,
       "h": 144
     }
   }
