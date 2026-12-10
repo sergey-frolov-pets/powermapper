@@ -723,6 +723,19 @@ export function trySnapStraight(
     // Сдвинутый якорь не должен попадать в чужую карточку.
     const movedFrom = Math.abs(axis - fA) > 0.5;
     const anchorPt = movedFrom ? b : a;
+    // Сдвинутый якорь остаётся на своей грани — не ближе 16 px к её углам
+    // (инвариант lanes-тестов: якоря не липнут к углам карточек).
+    const ownId = movedFrom ? input.toId : input.fromId;
+    const ownCard = input.cards.find((c) => c.id === ownId);
+    if (ownCard) {
+      const corners: Pt[] = [
+        { x: ownCard.x, y: ownCard.y },
+        { x: ownCard.x + ownCard.width, y: ownCard.y },
+        { x: ownCard.x, y: ownCard.y + ownCard.height },
+        { x: ownCard.x + ownCard.width, y: ownCard.y + ownCard.height },
+      ];
+      if (corners.some((c) => Math.hypot(anchorPt.x - c.x, anchorPt.y - c.y) < 16)) continue;
+    }
     const anchorCard = blockers.find(
       (c) =>
         anchorPt.x > c.x - DIRECT_CLEARANCE &&
@@ -797,7 +810,6 @@ export function routeEchelon(input: EchelonRouteInput): Pt[] {
     // до minimalRoute; здесь — только точная коллинейность.
     if (collinear) {
       const fA = hNorm ? f.point.y : f.point.x;
-      const tA = hNorm ? t.point.y : t.point.x;
       const axis = fA;
       const a = hNorm ? { x: f.point.x, y: axis } : { x: axis, y: f.point.y };
       const b = hNorm ? { x: t.point.x, y: axis } : { x: axis, y: t.point.y };

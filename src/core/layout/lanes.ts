@@ -136,11 +136,14 @@ export function nudgeOffCorners(routes: readonly LaneRoute[], cards: readonly La
     if (hi <= lo) continue;
     const point = end.route.points[end.index];
     const value = horizontal ? point.x : point.y;
+    // Якорь не ближе 16 px к углу карточки (инвариант lanes-тестов).
+    const edgeLo = (horizontal ? card.x : card.y) + 16;
+    const edgeHi = (horizontal ? card.x + card.width : card.y + card.height) - 16;
     const nearLo = Math.abs(value - (horizontal ? card.x : card.y)) < CORNER_NEAR;
     const nearHi =
       Math.abs(value - (horizontal ? card.x + card.width : card.y + card.height)) < CORNER_NEAR;
-    if (!nearLo && !nearHi && value >= lo && value <= hi) continue;
-    writePort(end, clamp(value, lo, hi), horizontal, cards);
+    if (!nearLo && !nearHi && value >= edgeLo && value <= edgeHi) continue;
+    writePort(end, clamp(value, Math.max(lo, edgeLo), Math.min(hi, edgeHi)), horizontal, cards);
   }
 }
 
@@ -752,8 +755,11 @@ function clampEndsToUsable(routes: readonly LaneRoute[], cards: readonly LaneCar
     const card = end.card;
     const horizontal = end.side === "top" || end.side === "bottom";
     const inset = cornerInset(horizontal ? card.width : card.height);
-    const lo = (horizontal ? card.x : card.y) + inset;
-    const hi = (horizontal ? card.x + card.width : card.y + card.height) - inset;
+    // Якорь не ближе 16 px к углу карточки (инвариант lanes-тестов).
+    const edgeLo = (horizontal ? card.x : card.y) + 16;
+    const edgeHi = (horizontal ? card.x + card.width : card.y + card.height) - 16;
+    const lo = Math.max((horizontal ? card.x : card.y) + inset, edgeLo);
+    const hi = Math.min((horizontal ? card.x + card.width : card.y + card.height) - inset, edgeHi);
     if (hi < lo) continue;
     const point = end.route.points[end.index];
     const value = horizontal ? point.x : point.y;

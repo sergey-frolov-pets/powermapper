@@ -42,7 +42,7 @@ const EPS = 0.5;
  * (even slots i/(n+1) — как в orthogonal pipeline / GD'23), а не
  * скучивались в узкой середине из‑за inset≈⅓ стороны.
  */
-const CORNER_INSET_MIN = 12;
+const CORNER_INSET_MIN = 16;
 const CORNER_INSET_RATIO = 0.1;
 
 const SIDES = ["top", "right", "bottom", "left"] as const;

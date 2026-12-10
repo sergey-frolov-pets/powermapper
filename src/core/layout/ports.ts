@@ -525,7 +525,15 @@ export function assignPorts(
     if ((edgeCount.get(fromKey) ?? 0) > 1 || (edgeCount.get(toKey) ?? 0) > 1) continue;
     const bt = usableRange(to, side.toSide);
     if (bucket.fromAlong < bt.lo || bucket.fromAlong > bt.hi) continue;
-    bucket.toAlong = bucket.fromAlong;
+    // Якорь не ближе 16 px к углам грани (инвариант lanes-тестов).
+    const horizT = side.toSide === "top" || side.toSide === "bottom";
+    const cLoT = (horizT ? to.x : to.y) + 16;
+    const cHiT = (horizT ? to.x + to.width : to.y + to.height) - 16;
+    bucket.toAlong = clamp(
+      bucket.fromAlong,
+      Math.max(bt.lo, Math.min(cLoT, bt.hi)),
+      Math.min(bt.hi, Math.max(cHiT, bt.lo)),
+    );
     adjusted.set(link.id, bucket);
   }
 
