@@ -129,7 +129,7 @@ const ICONS: Record<PanelIcon, string[]> = {
   align-items: center;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 5px;
   padding: 3px;
   max-height: 70vh;
   overflow-y: auto;
@@ -146,6 +146,8 @@ const ICONS: Record<PanelIcon, string[]> = {
    по кнопкам. Видимая часть — шесть точек 3×2, честная grid-сетка,
    центрируется автоматически. */
 .grip {
+  /* Глобальный .grip::before (инспектор, «ручка шторки») создаёт grid-элемент
+     и сдвигает точки — отключаем (см. inspector.css:426). */
   align-self: stretch;
   display: grid;
   place-items: center;
@@ -156,6 +158,10 @@ const ICONS: Record<PanelIcon, string[]> = {
   border-radius: 6px 6px 2px 2px;
   cursor: grab;
   touch-action: none;
+}
+.grip::before,
+.grip::after {
+  content: none !important;
 }
 .grip:active {
   cursor: grabbing;
@@ -180,7 +186,7 @@ const ICONS: Record<PanelIcon, string[]> = {
 
 @media (pointer: coarse) {
   .action-panel {
-    gap: 3px;
+    gap: 6px;
     padding: 4px;
   }
   .grip {
