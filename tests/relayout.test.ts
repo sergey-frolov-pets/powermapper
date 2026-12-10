@@ -101,6 +101,37 @@ describe("autoRelayout", () => {
     expect(next.positions.cfo).not.toEqual({ x: 900, y: 700, pinned: true });
   });
 
+  it("keepPins=false стирает ручные via и labelAt связей", () => {
+    const src = {
+      ...doc(people),
+      relations: [
+        {
+          id: "r1",
+          from: "ceo",
+          to: "cfo",
+          via: [{ x: 500, y: 900 }],
+          labelAt: { x: 10, y: 20 },
+        },
+        { id: "r2", from: "cfo", to: "coo" },
+      ] as PowerMapDoc["relations"],
+    };
+    const next = autoRelayout(src, undefined, { keepPins: false });
+    expect(next.relations[0].via).toBeUndefined();
+    expect(next.relations[0].labelAt).toBeUndefined();
+    expect(next.relations[1].via).toBeUndefined();
+  });
+
+  it("keepPins=true сохраняет ручные via", () => {
+    const src = {
+      ...doc(people),
+      relations: [
+        { id: "r1", from: "ceo", to: "cfo", via: [{ x: 500, y: 900 }] } as PowerMapDoc["relations"][number],
+      ],
+    };
+    const next = autoRelayout(src, undefined, { keepPins: true });
+    expect(next.relations[0].via).toEqual([{ x: 500, y: 900 }]);
+  });
+
   it("без позиций раскладка всё равно даёт координаты всем", () => {
     const next = autoRelayout(doc(people));
     for (const p of people) expect(next.positions[p.id]).toBeTruthy();
