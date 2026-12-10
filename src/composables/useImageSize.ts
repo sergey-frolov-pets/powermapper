@@ -58,7 +58,7 @@ export function useImageSize(natural: { width: number; height: number }) {
   function setTransparent(value: boolean): void {
     transparent.value = value;
     try {
-      localStorage.setItem(TRANSPARENT_KEY, value ? "1" : "0");
+      localStorage.setItem(STORAGE_KEY_TRANSPARENT, value ? "1" : "0");
     } catch {
       /* приватный режим — просто держим в памяти */
     }

@@ -50,6 +50,7 @@ function mountSidebar() {
         appVersionTitle: "",
         showInstall: false,
         iosTipOpen: false,
+        sizeTransparent: false,
         "onUpdate:theme": () => {},
         "onPresentEdit": () => { (emitted.presentEdit ??= []).push(true); },
       });
