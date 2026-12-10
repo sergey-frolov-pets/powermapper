@@ -75,6 +75,11 @@ const ICONS: Record<PanelIcon, string[]> = {
     "M4.2 6.2 2.4 8l1.8 1.8",
     "M11.8 6.2 13.6 8l-1.8 1.8",
   ],
+  /* Круговая стрелка «перерисовать»: сбросить ручные изгибы связи. */
+  redraw: [
+    "M13.2 8a5.2 5.2 0 1 1-1.6-3.8",
+    "M13.4 1.8v2.6h-2.6",
+  ],
   import: ["M2.4 4.4h4l1 1.5h6.2v7H2.4z", "M8 7.4v4.2", "M6.2 9.6 8 11.4l1.8-1.8"],
   levels: ["M2.4 3.6h11.2", "M5 8h8.6", "M7.6 12.4h6"],
 };
@@ -98,7 +103,8 @@ const ICONS: Record<PanelIcon, string[]> = {
       @pointerup="onGripUp"
       @pointercancel="onGripUp"
     >
-      <span class="grip-dots" aria-hidden="true" />
+      <span class="grip-dot" aria-hidden="true" /><span class="grip-dot" aria-hidden="true" /><span class="grip-dot" aria-hidden="true" />
+      <span class="grip-dot" aria-hidden="true" /><span class="grip-dot" aria-hidden="true" /><span class="grip-dot" aria-hidden="true" />
     </div>
     <ActionPanelButton
       v-for="a in actions"
@@ -117,14 +123,17 @@ const ICONS: Record<PanelIcon, string[]> = {
 .action-panel {
   position: absolute;
   z-index: 6;
-  /* Узкая колонка: кнопки 24 px вместо 28, грип ширину не расширяет. */
+  /* Узкая колонка: панель держится по кнопкам; при скроллбаре кнопки
+     остаются по центру (align-items), грип тянется на всю ширину. */
   width: max-content;
+  align-items: center;
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding: 3px;
   max-height: 70vh;
   overflow-y: auto;
+  scrollbar-width: none;
   border-radius: 8px;
   background: rgba(22, 26, 34, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -134,15 +143,16 @@ const ICONS: Record<PanelIcon, string[]> = {
 }
 /* Грип: за него панель тащат; тач не должен уходить в панораму холста.
    Плашка не задаёт ширину — тянется по ширине панели, панель держится
-   по кнопкам (24 px на desktop, 28 на таче). Видимая часть — шесть точек 3×2,
-   отцентрированы по горизонтали (translateX компенсирует box-shadow вправо). */
+   по кнопкам. Видимая часть — шесть точек 3×2, честная grid-сетка,
+   центрируется автоматически. */
 .grip {
-  display: flex;
   align-self: stretch;
-  align-items: center;
-  justify-content: center;
-  height: 10px;
-  margin: -1px -1px 0;
+  display: grid;
+  place-items: center;
+  grid-template-columns: repeat(3, 3px);
+  column-gap: 3px;
+  row-gap: 3px;
+  height: 14px;
   border-radius: 6px 6px 2px 2px;
   cursor: grab;
   touch-action: none;
@@ -150,22 +160,14 @@ const ICONS: Record<PanelIcon, string[]> = {
 .grip:active {
   cursor: grabbing;
 }
-/* Шесть точек 2×2 в два ряда по три: базовая точка + пять теней. */
-.grip-dots {
-  flex: none;
-  width: 2px;
-  height: 2px;
-  /* Точки 3×2 нарисованы box-shadow вправо (0/+5/+10 px): итог 12 px.
-     Центрируется сам элемент 2px — сдвиг влево на полширины блока. */
-  transform: translateX(-5px);
+.grip-dot {
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.5);
-  box-shadow:
-    4px 0 0 rgba(255, 255, 255, 0.5),
-    8px 0 0 rgba(255, 255, 255, 0.5),
-    0 4px 0 rgba(255, 255, 255, 0.38),
-    4px 4px 0 rgba(255, 255, 255, 0.38),
-    8px 4px 0 rgba(255, 255, 255, 0.38);
+}
+.grip-dot:nth-child(n + 4) {
+  background: rgba(255, 255, 255, 0.38);
 }
 
 @media (pointer: fine) {
@@ -183,14 +185,8 @@ const ICONS: Record<PanelIcon, string[]> = {
   }
   .grip {
     height: 18px;
-  }
-  .grip-dots {
-    box-shadow:
-      5px 0 0 rgba(255, 255, 255, 0.5),
-      10px 0 0 rgba(255, 255, 255, 0.5),
-      0 5px 0 rgba(255, 255, 255, 0.38),
-      5px 5px 0 rgba(255, 255, 255, 0.38),
-      10px 5px 0 rgba(255, 255, 255, 0.38);
+    column-gap: 4px;
+    row-gap: 4px;
   }
 }
 

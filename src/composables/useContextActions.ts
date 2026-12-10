@@ -184,6 +184,7 @@ export function useContextActions(deps: ContextActionsDeps) {
         actions.push({ id: "edge-move-label", title: "Передвинуть подпись", icon: "text-move" });
       }
       actions.push(
+        { id: "edge-redraw", title: "Перерисовать (сбросить ручные изгибы и место подписи)", icon: "redraw" },
         { id: "props", title: "Свойства связи", icon: "props" },
         { id: "edge-delete", title: "Удалить связь", icon: "trash", danger: true },
       );
@@ -694,6 +695,17 @@ export function useContextActions(deps: ContextActionsDeps) {
     else if (id === "edge-delete") {
       const edges = [...deps.selection.value.edges];
       if (edges.length) deleteRelationsOnly(edges);
+    } else if (id === "edge-redraw") {
+      const edgeId = deps.selection.value.edges[0];
+      const d = deps.doc.value;
+      const rel = d?.relations.find((r) => r.id === edgeId);
+      if (d && rel && (rel.via !== undefined || rel.labelAt !== undefined)) {
+        deps.applyDoc(
+          updateRelation(d, rel.id, { via: undefined, labelAt: undefined }),
+          "перерисовка связи",
+        );
+        deps.say("связь перерисована автоматически");
+      }
     } else if (id === "edge-move-label") {
       const edgeId = deps.selection.value.edges[0];
       if (edgeId) {

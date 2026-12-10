@@ -20,6 +20,7 @@ export type PanelIcon =
   | "plus"
   | "minus"
   | "text-move"
+  | "redraw"
   | "import"
   | "levels";
 
