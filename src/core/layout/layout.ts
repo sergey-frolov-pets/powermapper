@@ -354,7 +354,10 @@ function beautifyLinks(
 }
 
 /** Сдвинуть длинные полки влияния с Y шин подчинения (не трогаем краевые пятачки). */
-function nudgeInfluenceOffReportBuses(links: LinkPath[]): void {
+function nudgeInfluenceOffReportBuses(
+  links: LinkPath[],
+  cards?: readonly { id: string; x: number; y: number; width: number; height: number }[],
+): void {
   const buses: { y: number; x0: number; x1: number }[] = [];
   for (const link of links) {
     if (link.relation.kind !== "reports") continue;
@@ -388,6 +391,7 @@ function nudgeInfluenceOffReportBuses(links: LinkPath[]): void {
             (bus) => Math.abs(bus.y - cand) < 8 && x1 > bus.x0 + 2 && x0 < bus.x1 - 2,
           );
           if (!free) continue;
+          if (cards && cards.some((c) => cand > c.y - 3 && cand < c.y + c.height + 3 && x1 > c.x + 2 && x0 < c.x + c.width - 2)) continue;
           place = cand;
           found = true;
           break;
@@ -916,8 +920,20 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   // Ломаные — эшелоны между карточками (мин. секций, без наложения).
   const avoidIds = new Set<string>();
   const echelonIds = applyEchelonElbows(links, placedCards, frames, ports, avoidIds);
+  if (process.env.PM_DBG) {
+    const l = links.find((x) => x.id === "rep:n1->n3");
+    console.log("DBG after echelons:", l && JSON.stringify({ from: l.from, to: l.to, pts: l.points }));
+  }
   beautifyLinks(links, placedCards, frames, echelonIds);
+  if (process.env.PM_DBG) {
+    const l = links.find((x) => x.id === "rep:n1->n3");
+    console.log("DBG after beautify:", l && JSON.stringify({ from: l.from, to: l.to }));
+  }
   nudgeInfluenceOffReportBuses(links);
+  if (process.env.PM_DBG) {
+    const l = links.find((x) => x.id === "rep:n1->n3");
+    console.log("DBG after nudge:", l && JSON.stringify({ from: l.from, to: l.to, pts: l.points }));
+  }
   // Последнее слово за геометрией: lanes/nudge могли снова свести полки.
   // Доводим остаточные наложения до нуля сдвигом на свободный эшелон.
   const routedLinks = links.filter((l) => l.shape !== "straight");
@@ -948,6 +964,11 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
     })),
     placedCards,
   );
+  if (process.env.PM_DBG) {
+    const a = links.find((x) => x.id === "inf:n3->n5:12");
+    const b = links.find((x) => x.id === "rep:n4->n14");
+    console.log("DBG after fixOverlaps:", JSON.stringify({ inf: a && a.points, rep: b && b.points }));
+  }
   if (fixedPaths.size) {
     for (const link of routedLinks) {
       const next = fixedPaths.get(link.id);
@@ -987,6 +1008,11 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   }));
   const runs = collapseRuns(straightRoutes);
   const geomChanged = straightenLinks(straightRoutes, straightCards);
+  if (process.env.PM_DBG) {
+    const a = links.find((x) => x.id === "inf:n3->n5:12");
+    const b = links.find((x) => x.id === "rep:n4->n14");
+    console.log("DBG after balance:", JSON.stringify({ inf: a && a.points, rep: b && b.points }));
+  }
   const balanced = balanceDoglegs(straightRoutes, straightCards);
   if (geomChanged + balanced + runs > 0) {
     const foreign = routedLinks.map((l) => l.points);
@@ -1002,7 +1028,12 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
     }
   }
 
-  // Таблица коммуникаций и старые потребители смотрят на связи влияния.
+  // После post-фиксов (balanceDoglegs может двинуть шину reports) — повторный
+  // nudge: влияние могло снова лечь на шину.
+  nudgeInfluenceOffReportBuses(
+    links,
+    placedCards.map((c) => ({ id: c.id, x: c.x, y: c.y, width: c.width, height: c.height })),
+  );
   const influences = links.filter((l) => l.relation.kind === "influence");
 
   const maxX = placedCards.concat(frames as never).reduce((m, c) => Math.max(m, c.x + c.width), 0);
