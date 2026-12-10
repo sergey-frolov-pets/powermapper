@@ -253,7 +253,9 @@ export function useContextActions(deps: ContextActionsDeps) {
       };
     }
     if (!spec) return null;
-    if (deps.coarsePointer.value && !pressPanel.value) return null;
+    // Панель — только по жесту (ПКМ / долгий тап): левая кнопка оставлена
+    // под драг карточки и панораму, на selection панель не показываем.
+    if (!pressPanel.value) return null;
     return { ...spec, key: selectionKey.value };
   });
 
