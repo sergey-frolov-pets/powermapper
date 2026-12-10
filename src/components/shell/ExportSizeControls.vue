@@ -33,13 +33,17 @@ function onInput(axis: "w" | "h", event: Event): void {
         role="menuitem"
         :class="{ 'is-active': !isCustom }"
         @click="emit('reset')"
-      >Авто</button>
+      >
+Авто
+</button>
       <button
         type="button"
         role="menuitem"
         :class="{ 'is-active': isCustom }"
         @click="isCustom || emit('setWidth', activeSize.width)"
-      >Вручную</button>
+      >
+Вручную
+</button>
       <span class="export-size__label">{{ label }}</span>
     </div>
     <template v-if="isCustom">
