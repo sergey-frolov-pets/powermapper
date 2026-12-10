@@ -270,8 +270,8 @@ export function measureCard(
     const title = person.title ?? "";
     const lines = title ? [name, title] : [name];
     const textW = Math.max(textWidth(name, NAME_FONT), textWidth(title, TITLE_FONT));
-    const width = Math.min(CARD_MAX_W, Math.max(CARD_MIN_W, textW + AVATAR + CARD_PAD_X * 3));
-    const height = CARD_PAD_Y * 2 + (title ? NAME_FONT + 4 + TITLE_FONT : NAME_FONT);
+    const width = Math.min(CARD_MAX_W, Math.max(CARD_MIN_W, textW + CARD_PAD_X * 2));
+    const height = CARD_PAD_Y + (title ? NAME_FONT + 2 + TITLE_FONT : NAME_FONT) + CARD_PAD_Y / 2;
     return { width, height, lines, titleLines: title ? [title] : [], band: 0, slot: 0 };
   }
   const base = fullBase(person, avatarSize(person), strip);

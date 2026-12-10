@@ -27,7 +27,6 @@ import {
   contrastInk,
   counterpartLines,
   fullBaseHeight,
-  initials,
   chipBoxes,
   counterpartOn,
   measureCard,
@@ -88,7 +87,6 @@ function n(value: number): string {
 }
 
 export { escapeXml } from "./escape";
-export { initials } from "@/core/layout/card";
 
 function renderDefs(): string {
   return [
@@ -106,7 +104,6 @@ function renderStyle(theme: Theme): string {
     `text{font-family:${FONT_STACK};fill:${theme.ink}}`,
     ".name{font-size:14px;font-weight:600}",
     ".title{font-size:12px;fill:" + theme.inkMuted + "}",
-    ".initials{font-size:11px;font-weight:600;fill:" + theme.ink + "}",
     ".frame-label{font-size:11px;font-weight:600;fill:" + theme.frameLabel + ";paint-order:stroke;stroke:" + theme.halo + ";stroke-width:3px;stroke-linejoin:round;text-transform:uppercase}",
     ".edge-label{font-size:11px;paint-order:stroke;stroke:" + theme.halo + ";stroke-width:3px;stroke-linejoin:round}",
     ".edge-hit{fill:none;stroke:transparent;stroke-width:14px}",
@@ -277,7 +274,7 @@ function renderFullCard(
   return parts.join("");
 }
 
-/** Компактный вид — прежняя строка: кружок с инициалами, имя и должность справа. */
+/** Компактный вид — строка без кружка с инициалами: имя и должность. */
 function renderCompactCard(
   card: PlacedCard,
   theme: Theme,
@@ -292,33 +289,17 @@ function renderCompactCard(
     `<g class="card card-compact${selected ? " selected" : ""}" data-id="${escapeXml(card.id)}" data-view="compact" transform="translate(${n(card.x)} ${n(card.y)})">`,
     `<rect class="body" width="${n(card.width)}" height="${n(card.height)}" rx="10" fill="${theme.cardFill}" stroke="${stroke}" stroke-width="${n(strokeWidth)}"/>`,
   ];
-  if (accent) {
-    parts.push(
-      `<rect x="0" y="6" width="3" height="${n(card.height - 12)}" rx="1.5" fill="${accent}"/>`,
-    );
-  }
-  parts.push(
-    `<rect class="avatar" x="12" y="${n((card.height - 28) / 2)}" width="28" height="28" rx="14" fill="${theme.avatarFill}"/>`,
-  );
+  const nameX = 14;
   if (photo) {
     const href = escapeXml(photo);
     parts.push(
-      `<defs><clipPath id="${escapeXml(clip)}"><circle cx="26" cy="${n(card.height / 2)}" r="14"/></clipPath></defs>`,
-      `<image href="${href}" xlink:href="${href}" x="12" y="${n((card.height - 28) / 2)}" width="28" height="28" preserveAspectRatio="xMidYMid slice" clip-path="url(#${escapeXml(clip)})"/>`,
-    );
-  } else {
-    parts.push(
-      `<text class="initials" x="26" y="${n(card.height / 2 + 4)}" text-anchor="middle">${escapeXml(initials(card.person.name))}</text>`,
+      `<defs><clipPath id="${escapeXml(clip)}"><circle cx="24" cy="${n(card.height / 2)}" r="11"/></clipPath></defs>`,
+      `<image href="${href}" xlink:href="${href}" x="13" y="${n((card.height - 22) / 2)}" width="22" height="22" preserveAspectRatio="xMidYMid slice" clip-path="url(#${escapeXml(clip)})"/>`,
     );
   }
-  parts.push(`<text class="name" x="50" y="23">${escapeXml(card.person.name)}</text>`);
+  parts.push(`<text class="name" x="${photo ? 42 : nameX}" y="15">${escapeXml(card.person.name)}</text>`);
   if (card.person.title) {
-    parts.push(`<text class="title" x="50" y="40">${escapeXml(card.person.title)}</text>`);
-  }
-  if (card.pinned) {
-    parts.push(
-      `<circle class="pin" cx="${n(card.width - 10)}" cy="10" r="3" fill="${theme.selection}"/>`,
-    );
+    parts.push(`<text class="title" x="${photo ? 42 : nameX}" y="30">${escapeXml(card.person.title)}</text>`);
   }
   parts.push("</g>");
   return parts.join("");

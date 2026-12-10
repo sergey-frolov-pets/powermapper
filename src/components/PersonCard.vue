@@ -23,7 +23,6 @@ import {
   chipBoxes,
   counterpartOn,
   fullBaseHeight,
-  initials,
   measureCard,
   type CardView,
 } from "@/core/layout";
@@ -133,7 +132,6 @@ const compactStyle = computed(() => {
   if (compactAccent.value) style.stroke = compactAccent.value;
   return Object.keys(style).length ? style : undefined;
 });
-const compactInitials = computed(() => initials(props.card.person.name));
 const ariaLabel = computed(() => {
   const p = props.card.person;
   const base = p.title ? `${p.name}, ${p.title}` : p.name;
@@ -272,40 +270,28 @@ const ariaLabel = computed(() => {
 
     <template v-else>
       <rect :width="card.width" :height="card.height" rx="10" class="body" :style="compactStyle" />
-      <rect
-        v-if="compactAccent"
-        x="0"
-        y="6"
-        width="3"
-        :height="card.height - 12"
-        rx="1.5"
-        :fill="compactAccent"
-      />
-      <rect x="12" :y="(card.height - 28) / 2" width="28" height="28" rx="14" class="avatar" />
       <template v-if="photo">
         <defs>
           <clipPath :id="clip">
-            <circle cx="26" :cy="card.height / 2" r="14" />
+            <circle cx="24" :cy="card.height / 2" r="11" />
           </clipPath>
         </defs>
         <image
           :href="photo"
-          x="12"
-          :y="(card.height - 28) / 2"
-          width="28"
-          height="28"
+          x="13"
+          :y="(card.height - 22) / 2"
+          width="22"
+          height="22"
           preserveAspectRatio="xMidYMid slice"
           :clip-path="`url(#${clip})`"
         />
       </template>
-      <text v-else x="26" :y="card.height / 2 + 4" text-anchor="middle" class="initials">
-        {{ compactInitials }}
+      <text :x="photo ? 42 : 14" y="15" class="name">{{ card.person.name }}</text>
+      <text v-if="card.person.title" :x="photo ? 42 : 14" y="30" class="title">
+        {{ card.person.title }}
       </text>
-      <text x="50" y="23" class="name">{{ card.person.name }}</text>
-      <text v-if="card.person.title" x="50" y="40" class="title">{{ card.person.title }}</text>
     </template>
 
-    <circle v-if="card.pinned" :cx="card.width - 10" cy="10" r="3" class="pin" />
     <circle
       class="link-handle"
       :cx="card.width"
@@ -342,10 +328,6 @@ const ariaLabel = computed(() => {
 .avatar {
   fill: var(--pm-avatar-fill, #eaeef2);
 }
-.initials {
-  font: 600 11px system-ui, sans-serif;
-  fill: var(--pm-ink-muted, #57606a);
-}
 .name {
   font: 600 13px system-ui, sans-serif;
   fill: var(--pm-ink, #1f2328);
@@ -365,10 +347,6 @@ const ariaLabel = computed(() => {
 .counterpart-text,
 .chip-code {
   font-family: system-ui, sans-serif;
-}
-.pin {
-  fill: var(--pm-selection, #0969da);
-  opacity: 0.6;
 }
 .link-handle {
   fill: #fff;
