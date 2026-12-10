@@ -132,6 +132,8 @@ function onInput(axis: "w" | "h", event: Event): void {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  /* Узкий экран: «Прозрачный фон» и размер не толкают друг друга за край. */
+  flex-wrap: wrap;
 }
 
 .export-size__transparent {
@@ -139,7 +141,8 @@ function onInput(axis: "w" | "h", event: Event): void {
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
+  min-width: 0;
 }
 
 .export-size__label {
@@ -151,7 +154,7 @@ function onInput(axis: "w" | "h", event: Event): void {
 
 .export-size__row {
   display: grid;
-  grid-template-columns: 1fr 90px;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, 90px);
   align-items: center;
   gap: 8px;
 }
@@ -168,5 +171,6 @@ function onInput(axis: "w" | "h", event: Event): void {
   align-items: center;
   gap: 6px;
   cursor: pointer;
+  flex-wrap: wrap;
 }
 </style>
