@@ -76,7 +76,16 @@ export function autoRelayout(
 
   if (!keepPins) {
     // Полный сброс: раскладка без ручных позиций возвращает и разнос команд.
-    const clean: PowerMapDoc = { ...doc, positions: {} };
+    // Ручные изгибы связей (via) и сдвиги подписей (labelAt) тоже строятся с нуля.
+    const clean: PowerMapDoc = {
+      ...doc,
+      positions: {},
+      relations: doc.relations.map((r) => {
+        if (r.via === undefined && r.labelAt === undefined) return r;
+        const { via: _via, labelAt: _labelAt, ...rest } = r;
+        return rest as typeof r;
+      }),
+    };
     const base = computeLayout(clean, theme, view);
     return { ...clean, positions: softPositions(base) };
   }
