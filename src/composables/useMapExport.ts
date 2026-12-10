@@ -3,7 +3,7 @@ import type { CardView, LayoutResult } from "@/core/layout";
 import type { PowerMapDoc } from "@/core/model/doc";
 import type { Theme } from "@/core/theme";
 import { renderSvg } from "@/core/render/svg";
-import { rasterizeSvgToPng, scaleSvgExport } from "@/core/export/raster";
+import { rasterizeSvgToPng, resizeSvgExport, scaleSvgExport } from "@/core/export/raster";
 import { downloadText, safeFileBase, saveTextFile } from "@/core/files";
 
 function downloadBlob(blob: Blob, fileName: string): void {
@@ -36,14 +36,16 @@ export function useMapExport(deps: {
     });
   }
 
-  async function exportSvg(opts: { scale?: number; transparent?: boolean } = {}): Promise<void> {
+  async function exportSvg(opts: { scale?: number; transparent?: boolean; size?: { width: number; height: number } | null } = {}): Promise<void> {
     const raw = buildSvg({ background: !opts.transparent });
     if (!raw || !deps.doc.value) {
       deps.say("Нет карты для SVG");
       return;
     }
-    const svg = scaleSvgExport(raw, opts.scale ?? 1);
-    const name = `${safeFileBase(deps.doc.value.meta.title, "powermap")}${opts.scale === 2 ? "@2x" : ""}.svg`;
+    const custom = opts.size ?? null;
+    const svg = custom ? resizeSvgExport(raw, custom) : scaleSvgExport(raw, opts.scale ?? 1);
+    const suffix = custom ? `@${custom.width}x${custom.height}` : opts.scale === 2 ? "@2x" : "";
+    const name = `${safeFileBase(deps.doc.value.meta.title, "powermap")}${suffix}.svg`;
     try {
       const mode = await saveTextFile(svg, {
         suggestedName: name,
@@ -59,17 +61,19 @@ export function useMapExport(deps: {
     }
   }
 
-  async function exportPng(opts: { scale?: number; transparent?: boolean } = {}): Promise<void> {
+  async function exportPng(opts: { scale?: number; transparent?: boolean; size?: { width: number; height: number } | null } = {}): Promise<void> {
     const svg = buildSvg({ background: !opts.transparent, padding: 12 });
     if (!svg || !deps.doc.value) {
       deps.say("Нет карты для PNG");
       return;
     }
     const scale = opts.scale ?? 2;
+    const custom = opts.size ?? null;
     try {
       deps.say("Собираю PNG…");
-      const blob = await rasterizeSvgToPng(svg, { scale });
-      const name = `${safeFileBase(deps.doc.value.meta.title, "powermap")}${scale === 2 ? "@2x" : ""}.png`;
+      const blob = await rasterizeSvgToPng(svg, custom ? { target: custom } : { scale });
+      const suffix = custom ? `@${custom.width}x${custom.height}` : scale === 2 ? "@2x" : "";
+      const name = `${safeFileBase(deps.doc.value.meta.title, "powermap")}${suffix}.png`;
       downloadBlob(blob, name);
       deps.say(`PNG ${(blob.size / 1024).toFixed(0)} КБ`);
     } catch (err) {

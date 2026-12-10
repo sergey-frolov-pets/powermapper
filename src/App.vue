@@ -13,6 +13,7 @@ import { usePresentationMode } from "@/composables/usePresentationMode";
 import { useFileIo } from "@/composables/useFileIo";
 import { useLibraryBackup } from "@/composables/useLibraryBackup";
 import { useLibraryTree } from "@/composables/useLibraryTree";
+import { useImageSize } from "@/composables/useImageSize";
 import { useMapExport } from "@/composables/useMapExport";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
@@ -117,6 +118,13 @@ const {
   refresh: refreshLibrary,
 } = libraryTreeApi;
 const mapExport = useMapExport({ doc, layout, themeTokens, cardView, say });
+const imageSize = useImageSize({ width: 800, height: 600 });
+function downloadSvg(): void {
+  void mapExport.exportSvg({ scale: 2, transparent: false, size: imageSize.override.value });
+}
+function downloadPng(): void {
+  void mapExport.exportPng({ scale: 2, transparent: true, size: imageSize.override.value });
+}
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 const hasPresentationTracks = computed(() =>
   doc.value ? docHasPresentationTracks(doc.value) : false,
@@ -240,12 +248,10 @@ function resetPhoto(): void {
   photoError.value = null;
   applyDoc(updatePerson({ ...doc.value, assets }, id, { photo: undefined, photoUrl: undefined }), "сброс фото");
 }
-function downloadSvg(): void {
-  void mapExport.exportSvg({ scale: 2, transparent: false });
-}
-function downloadPng(): void {
-  void mapExport.exportPng({ scale: 2, transparent: true });
-}
+function setExportSizeWidth(v: number): void { imageSize.setWidth(v); }
+function setExportSizeHeight(v: number): void { imageSize.setHeight(v); }
+function setExportSizeLock(v: boolean): void { imageSize.setLock(v); }
+function resetExportSize(): void { imageSize.resetSize(); }
 
 const shortcuts = new ShortcutRegistry();
 shortcuts.register({ id: "undo", label: "Отменить", combo: "Ctrl+Z", run: () => undo() });
@@ -347,6 +353,9 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-new="startNew"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
       @download-svg="downloadSvg" @download-png="downloadPng"
+      :active-size="imageSize.activeSize.value" :size-custom="imageSize.isCustom.value" :size-lock="imageSize.lock.value"
+      @export-size-width="setExportSizeWidth" @export-size-height="setExportSizeHeight"
+      @export-size-lock="setExportSizeLock" @export-size-reset="resetExportSize"
       @present="present.start(); drawerOpen = false" @present-edit="present.startEdit(); drawerOpen = false" @present-stop="present.stop()"
       @present-export-gif="present.session.onExportGif()" @present-export-html="present.session.onExportHtml()"
       @present-rebuild="present.regenerate()"
