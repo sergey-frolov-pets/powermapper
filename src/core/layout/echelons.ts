@@ -268,6 +268,38 @@ export class OccupiedSegments {
     return true;
   }
 
+  /** Минимальная дистанция оси y до занятых H-секций в диапазоне [xA,xB]. */
+  distH(y: number, xA: number, xB: number): number {
+    const x0 = Math.min(xA, xB);
+    const x1 = Math.max(xA, xB);
+    let best = Number.POSITIVE_INFINITY;
+    for (const key of this.bucketRange(y)) {
+      const bucket = this.hIndex.get(key);
+      if (!bucket) continue;
+      for (const s of bucket) {
+        if (x1 <= s.x0 + 1 || x0 >= s.x1 - 1) continue;
+        best = Math.min(best, Math.abs(s.y - y));
+      }
+    }
+    return best;
+  }
+
+  /** Минимальная дистанция оси x до занятых V-секций в диапазоне [yA,yB]. */
+  distV(x: number, yA: number, yB: number): number {
+    const y0 = Math.min(yA, yB);
+    const y1 = Math.max(yA, yB);
+    let best = Number.POSITIVE_INFINITY;
+    for (const key of this.bucketRange(x)) {
+      const bucket = this.vIndex.get(key);
+      if (!bucket) continue;
+      for (const s of bucket) {
+        if (y1 <= s.y0 + 1 || y0 >= s.y1 - 1) continue;
+        best = Math.min(best, Math.abs(s.x - x));
+      }
+    }
+    return best;
+  }
+
   /** Вертикальный шаг на x между yA и yB свободен? */
   freeV(x: number, yA: number, yB: number): boolean {
     const y0 = Math.min(yA, yB);
@@ -648,6 +680,72 @@ export interface EchelonRouteInput {
  * Маршрут якорь→якорь (и через via) по эшелонам.
  * Краевые секции: 90° к грани, длина ≥ stubLen.
  */
+/**
+ * Снап якорей (10.12): якоря разошлись незначительно (≤ SNAP_TOL) — попробовать
+ * притянуть первый или второй якорь к общей оси. Из двух опций берём максимально
+ * удалённую от соседних связей (occupied). Коллинеарный случай (delta ≈ 0)
+ * тоже покрывается: обе оси совпадают.
+ */
+const SNAP_TOL = 14;
+
+export function trySnapStraight(
+  input: EchelonRouteInput,
+  blockers: readonly EchCard[],
+): Pt[] | null {
+  if (input.via && input.via.length > 0) return null;
+  const f = input.from;
+  const t = input.to;
+  const hNorm = Math.abs(f.normal.x) > 0.5 && Math.abs(t.normal.x) > 0.5;
+  const vNorm = Math.abs(f.normal.y) > 0.5 && Math.abs(t.normal.y) > 0.5;
+  if (!hNorm && !vNorm) return null;
+  const delta = hNorm ? t.point.y - f.point.y : t.point.x - f.point.x;
+  if (Math.abs(delta) > SNAP_TOL) return null;
+  const occupied = input.occupied ?? null;
+  const fA = hNorm ? f.point.y : f.point.x;
+  const tA = hNorm ? t.point.y : t.point.x;
+  let bestPts: Pt[] | null = null;
+  let bestDist = -1;
+  for (const axis of [fA, tA]) {
+    const a = hNorm ? { x: f.point.x, y: axis } : { x: axis, y: f.point.y };
+    const b = hNorm ? { x: t.point.x, y: axis } : { x: axis, y: t.point.y };
+    // Связь должна уходить от граней навстречу друг другу, а не «сквозь» них.
+    const forwardX = Math.sign(b.x - a.x) === Math.sign(f.normal.x) &&
+      Math.sign(a.x - b.x) === Math.sign(t.normal.x);
+    const forwardY = Math.sign(b.y - a.y) === Math.sign(f.normal.y) &&
+      Math.sign(a.y - b.y) === Math.sign(t.normal.y);
+    const forward = hNorm ? forwardX : forwardY;
+    const freeOccupied =
+      !occupied ||
+      (hNorm
+        ? occupied.freeH(axis, Math.min(a.x, b.x), Math.max(a.x, b.x))
+        : occupied.freeV(axis, Math.min(a.y, b.y), Math.max(a.y, b.y)));
+    if (!forward || !freeOccupied) continue;
+    // Сдвинутый якорь не должен попадать в чужую карточку.
+    const movedFrom = Math.abs(axis - fA) > 0.5;
+    const anchorPt = movedFrom ? b : a;
+    const anchorCard = blockers.find(
+      (c) =>
+        anchorPt.x > c.x - DIRECT_CLEARANCE &&
+        anchorPt.x < c.x + c.width + DIRECT_CLEARANCE &&
+        anchorPt.y > c.y - DIRECT_CLEARANCE &&
+        anchorPt.y < c.y + c.height + DIRECT_CLEARANCE,
+    );
+    if (anchorCard) continue;
+    if (!clearCorridor(a, b, blockers, DIRECT_CLEARANCE)) continue;
+    // Оценка: максимально удалённая от соседних связей.
+    const dist = !occupied
+      ? Math.abs(axis - fA) + Math.abs(axis - tA)
+      : hNorm
+        ? occupied.distH(axis, Math.min(a.x, b.x), Math.max(a.x, b.x))
+        : occupied.distV(axis, Math.min(a.y, b.y), Math.max(a.y, b.y));
+    if (dist > bestDist) {
+      bestDist = dist;
+      bestPts = [a, b];
+    }
+  }
+  return bestPts;
+}
+
 export function routeEchelon(input: EchelonRouteInput): Pt[] {
   const gap = input.gap ?? 12;
   const stubLen = Math.max(input.stubLen ?? MIN_EDGE_STUB, MIN_EDGE_STUB);
@@ -657,7 +755,12 @@ export function routeEchelon(input: EchelonRouteInput): Pt[] {
   // Минимальная трасса первой (требование 08.12): прямая / L / Z / U между
   // выбранными гранями. Эшелонный A* — только когда она упирается в карточку
   // или ложится на уже нарисованную линию.
+  const blockersEarly = input.cards.filter(
+    (c) => c.id !== input.fromId && c.id !== input.toId,
+  );
   if (via.length === 0) {
+    const snapped = trySnapStraight(input, blockersEarly);
+    if (snapped) return snapped;
     const mini = minimalRoute({
       from: { point: input.from.point, normal: input.from.normal },
       to: { point: input.to.point, normal: input.to.normal },
@@ -690,28 +793,27 @@ export function routeEchelon(input: EchelonRouteInput): Pt[] {
     const collinear =
       (hNorm && Math.abs(f.point.y - t.point.y) < 0.5) ||
       (vNorm && Math.abs(f.point.x - t.point.x) < 0.5);
-    if (collinear && (f.point.x !== t.point.x || f.point.y !== t.point.y)) {
+    // Снап-случаи (малое расхождение якорей) уже разобраны в trySnapStraight
+    // до minimalRoute; здесь — только точная коллинейность.
+    if (collinear) {
+      const fA = hNorm ? f.point.y : f.point.x;
+      const tA = hNorm ? t.point.y : t.point.x;
+      const axis = fA;
+      const a = hNorm ? { x: f.point.x, y: axis } : { x: axis, y: f.point.y };
+      const b = hNorm ? { x: t.point.x, y: axis } : { x: axis, y: t.point.y };
       // Связь должна уходить от граней навстречу друг другу, а не «сквозь» них.
-      const forwardX = Math.sign(t.point.x - f.point.x) === Math.sign(f.normal.x) &&
-        Math.sign(f.point.x - t.point.x) === Math.sign(t.normal.x);
-      const forwardY = Math.sign(t.point.y - f.point.y) === Math.sign(f.normal.y) &&
-        Math.sign(f.point.y - t.point.y) === Math.sign(t.normal.y);
+      const forwardX = Math.sign(b.x - a.x) === Math.sign(f.normal.x) &&
+        Math.sign(a.x - b.x) === Math.sign(t.normal.x);
+      const forwardY = Math.sign(b.y - a.y) === Math.sign(f.normal.y) &&
+        Math.sign(a.y - b.y) === Math.sign(t.normal.y);
       const forward = hNorm ? forwardX : forwardY;
       const freeOccupied =
         !occupied ||
         (hNorm
-          ? occupied.freeH(
-              f.point.y,
-              Math.min(f.point.x, t.point.x),
-              Math.max(f.point.x, t.point.x),
-            )
-          : occupied.freeV(
-              f.point.x,
-              Math.min(f.point.y, t.point.y),
-              Math.max(f.point.y, t.point.y),
-            ));
-      if (forward && freeOccupied && clearCorridor(f.point, t.point, blockers, DIRECT_CLEARANCE)) {
-        return [{ x: f.point.x, y: f.point.y }, { x: t.point.x, y: t.point.y }];
+          ? occupied.freeH(axis, Math.min(a.x, b.x), Math.max(a.x, b.x))
+          : occupied.freeV(axis, Math.min(a.y, b.y), Math.max(a.y, b.y)));
+      if (forward && freeOccupied && clearCorridor(a, b, blockers, DIRECT_CLEARANCE)) {
+        return [a, b];
       }
     }
   }
