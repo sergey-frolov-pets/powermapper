@@ -2,12 +2,14 @@
 import LinkStylesEditor from "@/components/LinkStylesEditor.vue";
 import LibraryPanel from "@/components/shell/LibraryPanel.vue";
 import SidebarMenu from "@/components/shell/SidebarMenu.vue";
+import ExportSizeControls from "@/components/shell/ExportSizeControls.vue";
 import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout";
 import type { FolderSavePayload } from "@/composables/useLibraryTree";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
 import { THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
 import type { SaveState } from "@/composables/useDocumentSession";
+import type { ImageSize } from "@/composables/useImageSize";
 import type { SnapshotListItem } from "@/composables/useLibraryBackup";
 import type { DocListItem } from "@/data/idb/store";
 
@@ -37,6 +39,9 @@ defineProps<{
   appVersionTitle: string;
   showInstall: boolean;
   iosTipOpen: boolean;
+  activeSize: ImageSize;
+  sizeCustom: boolean;
+  sizeLock: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -48,6 +53,10 @@ const emit = defineEmits<{
   openPhotos: [];
   downloadSvg: [];
   downloadPng: [];
+  exportSizeWidth: [value: number];
+  exportSizeHeight: [value: number];
+  exportSizeLock: [value: boolean];
+  exportSizeReset: [];
   present: [];
   presentEdit: [];
   presentStop: [];
@@ -147,8 +156,18 @@ function formatSnap(ts: number): string {
         <SidebarMenu label="Экспорт" title="Экспорт" :disabled="!doc" test-id="menu-export">
           <template #icon>↑ Экспорт</template>
           <template #default="{ close }">
-            <button type="button" role="menuitem" :disabled="!doc" @click="emit('downloadSvg'); close()">SVG@2x</button>
-            <button type="button" role="menuitem" data-testid="download-png" :disabled="!doc" @click="emit('downloadPng'); close()">PNG@2x</button>
+            <ExportSizeControls
+              :active-size="activeSize"
+              :is-custom="sizeCustom"
+              :lock="sizeLock"
+              data-testid="export-size"
+              @set-width="emit('exportSizeWidth', $event)"
+              @set-height="emit('exportSizeHeight', $event)"
+              @set-lock="emit('exportSizeLock', $event)"
+              @reset="emit('exportSizeReset')"
+            />
+            <button type="button" role="menuitem" :disabled="!doc" @click="emit('downloadSvg'); close()">SVG</button>
+            <button type="button" role="menuitem" data-testid="download-png" :disabled="!doc" @click="emit('downloadPng'); close()">PNG</button>
             <button type="button" role="menuitem" data-testid="save-mmd" :disabled="!doc" @click="emit('saveMmd'); close()">.mmd</button>
             <button type="button" role="menuitem" data-testid="save-json" :disabled="!doc" @click="emit('saveJson'); close()">JSON</button>
             <button type="button" role="menuitem" data-testid="backup-zip" @click="emit('backupZip'); close()">Бэкап ZIP</button>

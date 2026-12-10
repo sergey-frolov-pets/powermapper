@@ -186,4 +186,100 @@ describe("minimalRoute: минимальное число секций", () => {
       }
     }
   });
+
+  it("смешанные грани: L кратчайший, если не заблокирован", () => {
+    // a справа сверху, b снизу слева — L (f.x, t.y) и L (t.x, f.y) оба 1 изгиб.
+    const from = card("a", 0, 0, 120, 80);
+    const to = card("b", 200, 150, 120, 80);
+    const pts = minimalRoute({
+      from: port(120, 24, "right"),
+      to: port(200, 150, "top"),
+      cards: [from, to],
+      fromId: "a",
+      toId: "b",
+      stub: 14,
+      clearance: 6,
+    });
+    expect(pts).not.toBeNull();
+    expect(bendsOf(pts!)).toBe(1);
+    expect(pts!.length).toBe(3);
+  });
+
+  it("при равных изгибах выбирает кратчайший путь", () => {
+    // a справа, b слева со смещением по Y — несколько Z-кандидатов.
+    const from = card("a", 0, 0, 160, 64);
+    const to = card("b", 300, 80, 160, 64);
+    const pts = minimalRoute({
+      from: port(160, 32, "right"),
+      to: port(300, 144, "left"),
+      cards: [from, to],
+      fromId: "a",
+      toId: "b",
+      stub: 14,
+      clearance: 6,
+    });
+    expect(pts).not.toBeNull();
+    expect(bendsOf(pts!)).toBe(2);
+    // Средняя шина y = 88 — самая короткая.
+    expect(pts![1].y).toBeCloseTo(88, 0);
+    expect(pts![2].y).toBeCloseTo(88, 0);
+  });
+
+  it("L заблокирован стеной — fallback на Z с минимальной длиной", () => {
+    const from = card("a", 0, 0, 120, 80);
+    const to = card("b", 200, 150, 120, 80);
+    // Стена перекрывает оба L-кандидата (по x ≈ 120 и по y ≈ 150).
+    const wall = card("wall", 80, 100, 160, 100);
+    const pts = minimalRoute({
+      from: port(120, 24, "right"),
+      to: port(200, 150, "top"),
+      cards: [from, to, wall],
+      fromId: "a",
+      toId: "b",
+      stub: 14,
+      clearance: 6,
+    });
+    expect(pts).not.toBeNull();
+    expect(bendsOf(pts!)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("не возвращает NaN/Infinity при совпадающих точках", () => {
+    const from = card("a", 0, 0, 160, 64);
+    const to = card("b", 0, 0, 160, 64); // та же позиция
+    const pts = minimalRoute({
+      from: port(160, 32, "right"),
+      to: port(0, 32, "left"),
+      cards: [from, to],
+      fromId: "a",
+      toId: "b",
+      stub: 14,
+      clearance: 6,
+    });
+    // Либо null, либо валидный путь без NaN.
+    if (pts) {
+      for (const p of pts) {
+        expect(Number.isFinite(p.x)).toBe(true);
+        expect(Number.isFinite(p.y)).toBe(true);
+      }
+    }
+  });
+
+  it("односторонние грани: не допускает разворот 180°", () => {
+    // a и b на одной вертикали, обе смотрят вправо. Любой валидный путь должен
+    // уходить от грани вправо, а не влево через карточки.
+    const from = card("a", 0, 0, 120, 80);
+    const to = card("b", 0, 200, 120, 80);
+    const pts = minimalRoute({
+      from: port(120, 40, "right"),
+      to: port(120, 240, "right"),
+      cards: [from, to],
+      fromId: "a",
+      toId: "b",
+      stub: 14,
+      clearance: 6,
+    });
+    expect(pts).not.toBeNull();
+    expect(pts![1].x).toBeGreaterThan(120);
+    expect(pts![pts!.length - 2].x).toBeGreaterThan(120);
+  });
 });

@@ -3,6 +3,8 @@ import { loadSvgDocumentImage, parseSvgCssSize } from "@/core/present/svg-export
 export interface RasterizeOptions {
   /** Множитель пикселей (2 = печать A3). */
   scale?: number;
+  /** Точное разрешение PNG — приоритетнее `scale`. */
+  target?: { width: number; height: number };
 }
 
 /**
@@ -14,8 +16,12 @@ export async function rasterizeSvgToPng(
 ): Promise<Blob> {
   const scale = Math.max(1, options.scale ?? 2);
   const size = parseSvgCssSize(svg, { width: 800, height: 600 });
-  const width = Math.max(1, Math.round(size.width * scale));
-  const height = Math.max(1, Math.round(size.height * scale));
+  const width = options.target
+    ? Math.max(1, Math.round(options.target.width))
+    : Math.max(1, Math.round(size.width * scale));
+  const height = options.target
+    ? Math.max(1, Math.round(options.target.height))
+    : Math.max(1, Math.round(size.height * scale));
   const image = await loadSvgDocumentImage(svg);
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -43,6 +49,26 @@ export function scaleSvgExport(svg: string, scale = 2): string {
       if (!width || !height) return full;
       const nextW = Math.round(Number(width) * factor * 10) / 10;
       const nextH = Math.round(Number(height) * factor * 10) / 10;
+      if (!Number.isFinite(nextW) || !Number.isFinite(nextH)) return full;
+      const nextAttrs = attrs
+        .replace(/\bwidth="[0-9.]+"/i, `width="${nextW}"`)
+        .replace(/\bheight="[0-9.]+"/i, `height="${nextH}"`);
+      return `<svg${nextAttrs}>`;
+    },
+  );
+}
+
+/** SVG с точными width/height при том же viewBox — ручное разрешение экспорта. */
+export function resizeSvgExport(
+  svg: string,
+  target: { width: number; height: number },
+): string {
+  return svg.replace(
+    /<svg\b([^>]*)>/i,
+    (full, attrs: string) => {
+      if (!/\bwidth="[0-9.]+"/i.test(attrs) || !/\bheight="[0-9.]+"/i.test(attrs)) return full;
+      const nextW = Math.round(target.width * 10) / 10;
+      const nextH = Math.round(target.height * 10) / 10;
       if (!Number.isFinite(nextW) || !Number.isFinite(nextH)) return full;
       const nextAttrs = attrs
         .replace(/\bwidth="[0-9.]+"/i, `width="${nextW}"`)
