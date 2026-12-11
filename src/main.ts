@@ -9,7 +9,9 @@ import { ensureLibavoid } from "@/core/layout/libavoid-route";
 
 registerSW({ immediate: true });
 
-// WASM роутера связей до монтирования: иначе первый кадр без обхода карточек.
-void ensureLibavoid().finally(() => {
-  createApp(App).mount("#app");
-});
+// Монтируем приложение сразу: UI не должен зависеть от загрузки WASM
+// (в проде CSP может заблокировать libavoid — см. BL-134). Роутер связей
+// доезжает параллельно; до этого computeLayout использует fallback-путь.
+void ensureLibavoid();
+
+createApp(App).mount("#app");
