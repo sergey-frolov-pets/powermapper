@@ -117,7 +117,7 @@ export const docSchema = z
       })
       .default({ on: true }),
     /** Полоса свойств карточки: состав секций и полоса визави (BL-167). */
-    strip: stripSchema.default({}),
+    strip: stripSchema.default({ counterpart: true, sections: defaultStripSections() }),
     comms: z.boolean().default(false),
     /** Стиль стрелок подчинения: на карте, не на связи (со схемы 2). */
     reportsStyle: strokeSchema.default("solid"),

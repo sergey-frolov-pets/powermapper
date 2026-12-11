@@ -1,4 +1,4 @@
-import type { PowerMapDoc } from "@/core/model/doc";
+import { migrateDoc, type PowerMapDoc } from "@/core/model/doc";
 import { docHasPresentationTracks } from "@/core/library/presentation-flag";
 import {
   newFolderId,
@@ -151,7 +151,11 @@ export async function loadDoc(id: string): Promise<DocRecord | undefined> {
   const db = await openDb();
   const tx = db.transaction(DOCS, "readonly");
   const record = await req(tx.objectStore(DOCS).get(id) as IDBRequest<DocRecord | undefined>);
-  return record ? normalizeDocRecord(record) : undefined;
+  if (!record) return undefined;
+  const normalized = normalizeDocRecord(record);
+  // Старые/урезанные записи нормализуем через миграцию + zod (заполняются дефолты, напр. strip.sections).
+  const migrated = migrateDoc(normalized.doc);
+  return { ...normalized, doc: migrated.doc };
 }
 
 export async function listDocs(): Promise<DocListItem[]> {
