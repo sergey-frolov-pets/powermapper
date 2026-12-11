@@ -2,6 +2,8 @@
  * CRUD, панели действий и команды раскладки (R1d / BL-170 / BL-227).
  */
 import { computed, nextTick, onScopeDispose, ref, watch, type ComputedRef, type Ref } from "vue";
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
 import {
   addLinkStyle,
   addPerson,
@@ -81,6 +83,7 @@ export interface ContextActionsDeps {
 }
 
 export function useContextActions(deps: ContextActionsDeps) {
+  const { locale } = useAppLocale();
   const pendingDelete = ref<{ cards: string[]; edges: string[] } | null>(null);
   let deleteTimer: ReturnType<typeof setTimeout> | undefined;
   const clipboard = ref<ClipboardPayload | null>(null);
@@ -156,7 +159,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     if (spotAt.value && !s.cards.length && !s.edges.length && !s.teams.length) {
       return {
         at: spotAt.value,
-        actions: emptySpotActions(clipboardReady.value),
+        actions: emptySpotActions(clipboardReady.value, locale.value),
       };
     }
 
@@ -164,10 +167,10 @@ export function useContextActions(deps: ContextActionsDeps) {
       const frame = l.frames.find((f) => f.id === s.teams[0]);
       if (!frame) return null;
       const actions: PanelAction[] = [
-        { id: "team-props", title: "Свойства группы", icon: "props" },
-        { id: "team-subgroup", title: "Вложенная группа", icon: "subgroup" },
-        { id: "team-copy", title: "Копировать в буфер", icon: "copy" },
-        { id: "team-delete", title: "Удалить группу", icon: "trash", danger: true },
+        { id: "team-props", title: tt("act.teamProps", locale.value), icon: "props" },
+        { id: "team-subgroup", title: tt("act.teamSubgroup", locale.value), icon: "subgroup" },
+        { id: "team-copy", title: tt("act.teamCopy", locale.value), icon: "copy" },
+        { id: "team-delete", title: tt("act.teamDelete", locale.value), icon: "trash", danger: true },
       ];
       return { at: { x: frame.x + frame.width, y: frame.y + frame.height / 2 }, actions };
     }
@@ -181,12 +184,12 @@ export function useContextActions(deps: ContextActionsDeps) {
       const hasLabel = Boolean(relation.label?.trim());
       const actions: PanelAction[] = [];
       if (hasLabel) {
-        actions.push({ id: "edge-move-label", title: "Передвинуть подпись", icon: "text-move" });
+        actions.push({ id: "edge-move-label", title: tt("act.edgeMoveLabel", locale.value), icon: "text-move" });
       }
       actions.push(
-        { id: "edge-redraw", title: "Перерисовать (сбросить ручные изгибы и место подписи)", icon: "redraw" },
-        { id: "props", title: "Свойства связи", icon: "props" },
-        { id: "edge-delete", title: "Удалить связь", icon: "trash", danger: true },
+        { id: "edge-redraw", title: tt("act.edgeRedraw", locale.value), icon: "redraw" },
+        { id: "props", title: tt("act.edgeProps", locale.value), icon: "props" },
+        { id: "edge-delete", title: tt("act.edgeDelete", locale.value), icon: "trash", danger: true },
       );
       const otherPaths = l.links
         .filter((other) => other.id !== link.id)
@@ -205,18 +208,18 @@ export function useContextActions(deps: ContextActionsDeps) {
     const actions: PanelAction[] = [];
     if (single) {
       actions.push(
-        { id: "boss", title: "Добавить начальника (над карточкой)", icon: "boss" },
-        { id: "colleague", title: "Добавить коллегу (справа)", icon: "colleague" },
-        { id: "subordinate", title: "Добавить подчинённого (под карточкой)", icon: "subordinate" },
-        { id: "add-link", title: "Добавить связь", icon: "link" },
+        { id: "boss", title: tt("act.boss", locale.value), icon: "boss" },
+        { id: "colleague", title: tt("act.colleague", locale.value), icon: "colleague" },
+        { id: "subordinate", title: tt("act.subordinate", locale.value), icon: "subordinate" },
+        { id: "add-link", title: tt("act.addLink", locale.value), icon: "link" },
       );
     }
     actions.push(
-      { id: "copy", title: "Копировать в буфер", icon: "copy" },
-      { id: "group", title: "Создать группу из выделенных", icon: "group" },
-      { id: "delete", title: "Удалить", icon: "trash", danger: true },
+      { id: "copy", title: tt("act.copy", locale.value), icon: "copy" },
+      { id: "group", title: tt("act.group", locale.value), icon: "group" },
+      { id: "delete", title: tt("act.delete", locale.value), icon: "trash", danger: true },
     );
-    if (single) actions.push({ id: "props", title: "Свойства", icon: "props" });
+    if (single) actions.push({ id: "props", title: tt("act.props", locale.value), icon: "props" });
     return {
       at: single
         ? { x: first.x + first.width, y: first.y + first.height / 2 }

@@ -19,6 +19,14 @@ import { photoHref } from "@/core/render/avatar";
 import { COMMS_DRAG_ID, LEGEND_DRAG_ID } from "@/core/render/legend";
 import type { Selection } from "@/core/selection";
 import { computed, nextTick, ref, watch } from "vue";
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
+
+const { locale } = useAppLocale();
+/** tt с текущей реактивной локалью — для шаблона. */
+function ttT(key: string): string {
+  return tt(key, locale.value);
+}
 import { usePowerCanvas } from "@/composables/usePowerCanvas";
 import { canvasAriaLabel } from "@/core/a11y/announce";
 import { parseZoomPercent } from "@/composables/usePanZoom";
@@ -348,12 +356,8 @@ function onZoomKeydown(event: KeyboardEvent): void {
             class="tool-toggle"
             :class="{ on: locked }"
             :aria-pressed="locked"
-            :aria-label="locked ? 'Снять замок: элементы снова двигаются' : 'Замок: зафиксировать элементы'"
-            :title="
-              locked
-                ? 'Элементы зафиксированы: протяжка переносит холст, два пальца — зум'
-                : 'Зафиксировать элементы, чтобы случайно не сдвинуть'
-            "
+            :aria-label="ttT(locked ? 'canvas.unlock' : 'canvas.lock')"
+            :title="ttT(locked ? 'canvas.lockedHint' : 'canvas.lock')"
             @click="toggleLock"
           >
             <!-- Heroicons outline lock-closed / lock-open, MIT © Tailwind Labs -->
@@ -393,16 +397,8 @@ function onZoomKeydown(event: KeyboardEvent): void {
             class="tool-toggle"
             :class="{ on: multiSelect }"
             :aria-pressed="multiSelect"
-            :aria-label="
-              multiSelect
-                ? 'Выключить выбор нескольких: тап снова выделяет одну карточку'
-                : 'Несколько: тапом добавлять и снимать карточки из выделения'
-            "
-            :title="
-              multiSelect
-                ? 'Режим «несколько»: тап добавляет или снимает карточку, протяжка — панорама'
-                : 'Выбирать несколько карточек тапом (как Shift)'
-            "
+            :aria-label="ttT(multiSelect ? 'canvas.multiOn' : 'canvas.multiOff')"
+            :title="ttT(multiSelect ? 'canvas.multiOn' : 'canvas.multiOff')"
             @click="toggleMultiSelect"
           >
             <!-- Heroicons outline squares-plus, MIT © Tailwind Labs -->
@@ -424,8 +420,8 @@ function onZoomKeydown(event: KeyboardEvent): void {
           <button
             type="button"
             class="fit"
-            aria-label="Вписать в окно"
-            title="Вписать в окно"
+            :aria-label="ttT('canvas.fit')"
+            :title="ttT('canvas.fit')"
             @click="fit"
           >
             <ActionIcon name="fit" />
@@ -433,8 +429,8 @@ function onZoomKeydown(event: KeyboardEvent): void {
           <button
             type="button"
             class="zoom-step"
-            aria-label="Уменьшить масштаб"
-            title="Уменьшить масштаб"
+            :aria-label="ttT('canvas.zoomOut')"
+            :title="ttT('canvas.zoomOut')"
             @click="zoomStep(-1)"
           >
             <ActionIcon name="zoom-out" />
@@ -445,8 +441,8 @@ function onZoomKeydown(event: KeyboardEvent): void {
             inputmode="decimal"
             autocomplete="off"
             spellcheck="false"
-            aria-label="Масштаб в процентах"
-            title="Масштаб, Enter — применить"
+            :aria-label="ttT('canvas.zoomInput')"
+            :title="ttT('canvas.zoomInput')"
             :value="zoomDisplay"
             @focus="beginZoomEdit"
             @input="zoomDraft = ($event.target as HTMLInputElement).value"
@@ -456,8 +452,8 @@ function onZoomKeydown(event: KeyboardEvent): void {
           <button
             type="button"
             class="zoom-step"
-            aria-label="Увеличить масштаб"
-            title="Увеличить масштаб"
+            :aria-label="ttT('canvas.zoomIn')"
+            :title="ttT('canvas.zoomIn')"
             @click="zoomStep(1)"
           >
             <ActionIcon name="zoom-in" />

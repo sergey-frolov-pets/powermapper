@@ -5,10 +5,15 @@
  * Держится за грип-шапку: панель можно оттащить от объекта, позиция живёт до
  * смены объекта (panelKey), в документ и в память не пишется.
  */
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 import ActionPanelButton from "./ActionPanelButton.vue";
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
 import type { PanelAction, PanelIcon } from "@/core/edit/panel";
+
+const { locale } = useAppLocale();
+const tDrag = computed(() => tt("panel.drag", locale.value));
 
 const props = defineProps<{
   left: number;
@@ -96,8 +101,8 @@ const ICONS: Record<PanelIcon, string[]> = {
       class="grip"
       role="button"
       tabindex="-1"
-      aria-label="Перетащить панель"
-      title="Перетащить панель"
+      :aria-label="tDrag"
+      :title="tDrag"
       @pointerdown="onGripDown"
       @pointermove="onGripMove"
       @pointerup="onGripUp"
