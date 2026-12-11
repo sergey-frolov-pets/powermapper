@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ref } from "vue";
+import { downloadTextFile } from "@/core/files";
 import TeamDialog from "@/components/TeamDialog.vue";
 import GroupImportDialog from "@/components/GroupImportDialog.vue";
 import ImportDialog from "@/components/ImportDialog.vue";
@@ -14,6 +16,21 @@ import type { ImportDiff, ImportIssue } from "@/core/import";
 import type { PhotoIndex } from "@/core/photo/index-files";
 import type { PhotoMatchPlan } from "@/core/photo/match";
 import type { MmdProfile } from "@/core/files";
+
+const sourceCopied = ref(false);
+
+async function copySource(text: string | undefined): Promise<void> {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    return;
+  }
+  sourceCopied.value = true;
+  window.setTimeout(() => {
+    sourceCopied.value = false;
+  }, 1500);
+}
 
 defineProps<{
   teamDialog: { mode: "create" | "edit"; teamId?: string; parent?: string } | null;
@@ -148,6 +165,14 @@ const emit = defineEmits<{
 
   <details v-if="doc" class="source">
     <summary>Mermaid-представление</summary>
+    <div class="source-actions">
+      <button type="button" @click="copySource(sourceText)">
+        {{ sourceCopied ? "Скопировано" : "Копировать" }}
+      </button>
+      <button type="button" @click="downloadTextFile(sourceText, 'powermap.mmd', 'text/plain')">
+        Скачать .mmd
+      </button>
+    </div>
     <pre>{{ sourceText }}</pre>
   </details>
 </template>
