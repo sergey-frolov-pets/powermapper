@@ -756,6 +756,16 @@ body.pm-library-modal .library-tree {
   color: var(--ui-ink-2);
   font-size: var(--ui-text-sm);
 }
+.source-actions {
+  display: flex;
+  gap: var(--ui-s2);
+  margin-bottom: var(--ui-s2);
+}
+.source-actions button {
+  min-height: 36px;
+  padding: 0 var(--ui-s3);
+  font-size: var(--ui-text-sm);
+}
 .source pre {
   max-height: 220px;
   overflow: auto;
@@ -964,9 +974,7 @@ body.pm-library-modal .library-tree {
     flex: 1 1 140px;
   }
 
-  .source {
-    display: none;
-  }
+  /* Панель исходника Mermaid: на телефоне не прячем — есть кнопки копировать/скачать. */
 
   /* iOS: без подсветки и «увеличения» по долгому тапу на обвязке. */
   .mobile-bar,
