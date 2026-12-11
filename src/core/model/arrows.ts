@@ -1,9 +1,9 @@
 /**
- * Наконечники связи: отдельно в начале (from) и в конце (to).
- * Пустые поля — значения по умолчанию (начало без, конец — стрелка).
- * Старый `both: true` читается как стрелки с обеих сторон.
+ * Наконечники связи. Со схемы 2.1 стрелки задаются на типе связи
+ * (`linkStyle.arrows`: end | both | none), per-link fromArrow/toArrow —
+ * устаревшие поля, читаются и приоритетны для совместимости.
  */
-import type { Relation } from "./doc";
+import type { PowerMapDoc, Relation } from "./doc";
 
 export const ARROW_TIPS = ["none", "arrow"] as const;
 export type ArrowTip = (typeof ARROW_TIPS)[number];
@@ -16,22 +16,24 @@ export interface RelationArrows {
 /** Значения по умолчанию: стрелка только в конце. */
 export const DEFAULT_ARROWS: RelationArrows = { fromArrow: "none", toArrow: "arrow" };
 
-export function relationArrows(relation: Relation): RelationArrows {
-  const from = relation.fromArrow;
-  const to = relation.toArrow;
-  if (from !== undefined || to !== undefined) {
+export function relationArrows(relation: Relation, doc?: PowerMapDoc): RelationArrows {
+  if (relation.fromArrow !== undefined || relation.toArrow !== undefined) {
     return {
-      fromArrow: from ?? DEFAULT_ARROWS.fromArrow,
-      toArrow: to ?? DEFAULT_ARROWS.toArrow,
+      fromArrow: relation.fromArrow ?? DEFAULT_ARROWS.fromArrow,
+      toArrow: relation.toArrow ?? DEFAULT_ARROWS.toArrow,
     };
   }
   if (relation.both === true) return { fromArrow: "arrow", toArrow: "arrow" };
-  return { ...DEFAULT_ARROWS };
+  if (relation.kind === "reports") return { ...DEFAULT_ARROWS };
+  const style = doc?.linkStyles.find((l) => l.name === relation.linkType);
+  if (!style || style.arrows === undefined || style.arrows === "end") return { ...DEFAULT_ARROWS };
+  if (style.arrows === "both") return { fromArrow: "arrow", toArrow: "arrow" };
+  return { fromArrow: "none", toArrow: "none" };
 }
 
 /** Оба конца — стрелки (для mermaid `<-name->` и таблицы коммуникаций). */
-export function relationBothWays(relation: Relation): boolean {
-  const tips = relationArrows(relation);
+export function relationBothWays(relation: Relation, doc?: PowerMapDoc): boolean {
+  const tips = relationArrows(relation, doc);
   return tips.fromArrow === "arrow" && tips.toArrow === "arrow";
 }
 

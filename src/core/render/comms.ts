@@ -92,7 +92,7 @@ export function commsRows(doc: PowerMapDoc, layout: LayoutResult): CommsRow[] {
         .filter((p) => p.from && p.to && (p.relation.from === id || p.relation.to === id))
         .map((p) => {
           const otherId = p.relation.from === id ? p.relation.to : p.relation.from;
-          const arrow = relationBothWays(p.relation) ? "↔" : p.relation.from === id ? "→" : "←";
+          const arrow = relationBothWays(p.relation, doc) ? "↔" : p.relation.from === id ? "→" : "←";
           const otherTeam = teamOf(otherId);
           const suffix =
             teamLabel.size && otherTeam && otherTeam !== own

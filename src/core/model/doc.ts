@@ -85,6 +85,8 @@ export const linkStyleSchema = z.object({
   style: strokeSchema,
   label: z.string(),
   width: z.number().positive(),
+  /** Наконечники по типу связи: end — только в конце (по умолчанию), both — с обеих сторон, none — без стрелок. */
+  arrows: z.enum(["end", "both", "none"]).optional(),
 });
 
 export const metaSchema = z.object({

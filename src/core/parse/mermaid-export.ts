@@ -66,14 +66,14 @@ function routeAttrs(r: Relation): string[] {
   return tail;
 }
 
-function relationLine(r: Relation): string {
+function relationLine(doc: PowerMapDoc, r: Relation): string {
   if (r.kind === "reports") {
     // Стиль подчинения — общий на карте (reports style=…), не на связи (схема 2).
     const tail = routeAttrs(r);
     return `${r.from} -> ${r.to}${tail.length ? " " + tail.join(" ") : ""}`;
   }
   const name = r.linkType ?? "supporter";
-  const arrow = relationBothWays(r) ? `<-${name}->` : `-${name}->`;
+  const arrow = relationBothWays(r, doc) ? `<-${name}->` : `-${name}->`;
   const tail: string[] = [];
   if (r.label) tail.push(`label=${quoteLabel(r.label)}`);
   tail.push(...routeAttrs(r));
@@ -123,6 +123,6 @@ export function exportMermaid(doc: PowerMapDoc, options: ExportOptions = {}): st
     lines.push(`link ${l.name} color=${l.color} style=${l.style} label=${l.label} width=${l.width}`);
   }
   for (const p of doc.people) lines.push(personLine(doc, p, doc.positions[p.id], coords));
-  for (const r of doc.relations) lines.push(relationLine(r));
+  for (const r of doc.relations) lines.push(relationLine(doc, r));
   return lines.join("\n") + "\n";
 }

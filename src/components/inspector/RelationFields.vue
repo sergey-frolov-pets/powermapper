@@ -1,8 +1,12 @@
 <script setup lang="ts">
+/**
+ * Панель свойств связи. Со схемы 2.1 стрелки задаются на типе связи
+ * (LinkStylesEditor), per-link наконечники из панели убраны.
+ * Направление (откуда → куда) меняется драгом концов на канвасе.
+ */
 import type { PowerMapDoc, Relation } from "@/core/model/doc";
-import { ARROW_TIPS, type ArrowTip } from "@/core/model/arrows";
 
-const props = defineProps<{
+defineProps<{
   doc: PowerMapDoc;
   relation: Relation;
   waypoint?: number | null;
@@ -14,57 +18,11 @@ const emit = defineEmits<{
   waypointRemove: [index: number];
   deleteRelation: [id: string];
 }>();
-
-/** Значение селекта: пусто = по умолчанию; при старом both — оба конца стрелка. */
-function tipValue(end: "from" | "to"): string {
-  const explicit = end === "from" ? props.relation.fromArrow : props.relation.toArrow;
-  if (explicit !== undefined) return explicit;
-  if (props.relation.both === true) return "arrow";
-  return "";
-}
-
-function patchTip(end: "from" | "to", raw: string): void {
-  const tip = (raw || undefined) as ArrowTip | undefined;
-  const patch: Partial<Relation> = { both: undefined };
-  if (props.relation.both === true) {
-    // Переносим «обе стороны» в явные поля, чтобы второй конец не сбросился.
-    if (end === "from") {
-      patch.fromArrow = tip;
-      patch.toArrow = props.relation.toArrow ?? "arrow";
-    } else {
-      patch.toArrow = tip;
-      patch.fromArrow = props.relation.fromArrow ?? "arrow";
-    }
-  } else if (end === "from") {
-    patch.fromArrow = tip;
-  } else {
-    patch.toArrow = tip;
-  }
-  emit("patch", props.relation.id, patch);
-}
 </script>
 
 <template>
   <section>
     <h3>Связь</h3>
-    <label class="f">
-      <span>Откуда → Куда</span>
-      <div class="ends">
-        <select
-          :value="relation.from"
-          @change="emit('patch', relation.id, { from: ($event.target as HTMLSelectElement).value })"
-        >
-          <option v-for="p in doc.people" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
-        <span>→</span>
-        <select
-          :value="relation.to"
-          @change="emit('patch', relation.id, { to: ($event.target as HTMLSelectElement).value })"
-        >
-          <option v-for="p in doc.people" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
-      </div>
-    </label>
     <div class="grid2">
       <label class="f">
         <span>Тип</span>
@@ -102,26 +60,6 @@ function patchTip(end: "from" | "to", raw: string): void {
           :value="relation.label ?? ''"
           @input="emit('patch', relation.id, { label: ($event.target as HTMLInputElement).value || undefined })"
         />
-      </label>
-    </div>
-    <div class="grid2">
-      <label class="f">
-        <span>Стрелка в начале</span>
-        <select :value="tipValue('from')" @change="patchTip('from', ($event.target as HTMLSelectElement).value)">
-          <option value="">по умолчанию (нет)</option>
-          <option v-for="t in ARROW_TIPS" :key="t" :value="t">
-            {{ t === "arrow" ? "стрелка" : "нет" }}
-          </option>
-        </select>
-      </label>
-      <label class="f">
-        <span>Стрелка в конце</span>
-        <select :value="tipValue('to')" @change="patchTip('to', ($event.target as HTMLSelectElement).value)">
-          <option value="">по умолчанию (стрелка)</option>
-          <option v-for="t in ARROW_TIPS" :key="t" :value="t">
-            {{ t === "arrow" ? "стрелка" : "нет" }}
-          </option>
-        </select>
       </label>
     </div>
     <button type="button" class="danger" @click="emit('deleteRelation', relation.id)">Удалить связь</button>

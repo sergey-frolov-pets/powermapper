@@ -303,7 +303,7 @@ export function buildLinkPath(
     color,
     dashed,
     width,
-    ...relationArrows(relation),
+    ...relationArrows(relation, doc),
     points,
   };
 }

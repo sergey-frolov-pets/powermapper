@@ -97,7 +97,7 @@ export function fingerprintDoc(doc: PowerMapDoc): DocFingerprint {
         kind: r.kind,
         ...(r.linkType ? { linkType: r.linkType } : {}),
         ...(r.label ? { label: r.label } : {}),
-        ...(relationBothWays(r) ? { both: true } : {}),
+        ...(relationBothWays(r, doc) ? { both: true } : {}),
       })),
     ),
     teams: sortById(

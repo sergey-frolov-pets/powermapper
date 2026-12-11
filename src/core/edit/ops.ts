@@ -229,6 +229,7 @@ export function addLinkStyle(
     style: input.style ?? DEFAULT_LINK_STYLE.style,
     label: input.label ?? wanted,
     width: input.width ?? DEFAULT_LINK_STYLE.width,
+    arrows: input.arrows,
   };
   return { doc: { ...doc, linkStyles: [...doc.linkStyles, style] }, name: wanted };
 }
@@ -259,6 +260,7 @@ export function updateLinkStyle(
     style: patch.style ?? current.style,
     label: patch.label ?? current.label,
     width: patch.width ?? current.width,
+    arrows: patch.arrows ?? current.arrows,
   };
   const linkStyles = doc.linkStyles.slice();
   linkStyles[index] = next;

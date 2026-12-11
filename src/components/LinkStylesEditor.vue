@@ -52,6 +52,7 @@ function patchField(name: string, patch: Partial<LinkStyleDef>): void {
       style: next.style,
       label: next.label,
       width: next.width,
+      arrows: next.arrows,
     }),
   );
 }
@@ -131,6 +132,17 @@ function onRemove(name: string): void {
             @input="patchField(link.name, { width: Number(($event.target as HTMLInputElement).value) || 1.4 })"
           />
         </label>
+        <label class="f">
+          <span>Стрелки</span>
+          <select
+            :value="link.arrows ?? 'end'"
+            @change="patchField(link.name, { arrows: ($event.target as HTMLSelectElement).value as LinkStyleDef['arrows'] })"
+          >
+            <option value="end">в конце</option>
+            <option value="both">с обеих сторон</option>
+            <option value="none">без стрелок</option>
+          </select>
+        </label>
       </div>
     </article>
 
@@ -186,7 +198,7 @@ summary {
 }
 .grid3 {
   display: grid;
-  grid-template-columns: 36px 1fr 1fr;
+  grid-template-columns: 36px 1fr 1fr 1fr;
   gap: 6px;
 }
 .f {
