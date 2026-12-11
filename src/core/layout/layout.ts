@@ -93,6 +93,8 @@ export interface InfluencePath {
 /** Связь с готовой геометрией: надмножество InfluencePath плюс стиль линии. */
 export interface LinkPath extends InfluencePath {
   shape: LinkShape;
+  /** Толщина линии: с типа связи; подчинение — фиксированная. */
+  width: number;
 }
 
 export interface TeamFrame {
@@ -112,6 +114,7 @@ export interface RenderedEdge {
   d: string;
   points: Point[];
   dashed: boolean;
+  width?: number;
   /** Концы ребра на кромках карточек — нужны для вставки изгиба и предпросмотра. */
   from?: Point;
   to?: Point;
@@ -282,10 +285,10 @@ export function buildLinkPath(
     relation.kind === "reports"
       ? theme?.edge ?? "#6e7781"
       : linkColor(doc, relation.linkType, theme);
-  const dashed =
-    relation.kind === "reports"
-      ? relation.style !== undefined && relation.style !== "solid"
-      : linkDashed(doc, relation.linkType);
+  const reports = relation.kind === "reports";
+  const dashed = reports ? doc.reportsStyle !== "solid" : linkDashed(doc, relation.linkType);
+  const style = reports ? undefined : doc.linkStyles.find((l) => l.name === relation.linkType);
+  const width = reports ? 1.4 : style?.width ?? 1.4;
   const mid = relation.labelAt
     ? { x: round(relation.labelAt.x), y: round(relation.labelAt.y) }
     : labelAnchor(points, geometry.from, geometry.to);
@@ -299,6 +302,7 @@ export function buildLinkPath(
     mid,
     color,
     dashed,
+    width,
     ...relationArrows(relation),
     points,
   };
@@ -731,6 +735,7 @@ export function reportEdges(doc: PowerMapDoc, layout: LayoutResult): RenderedEdg
       d: link.d,
       points: link.points,
       dashed: link.dashed,
+      width: link.width,
       from: link.from,
       to: link.to,
       ...(relation.via?.length ? { via: relation.via } : {}),
@@ -820,7 +825,7 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   const people = doc.people;
   const reportEdges = doc.relations
     .filter((r) => r.kind === "reports" && r.from !== r.to)
-    .map((r) => ({ from: r.from, to: r.to, style: (r.style === "solid" ? "solid" : "dotted") as
+    .map((r) => ({ from: r.from, to: r.to, style: (doc.reportsStyle === "solid" ? "solid" : "dotted") as
       | "solid"
       | "dotted" }));
 

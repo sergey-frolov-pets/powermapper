@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { defaultStripSections, stripSchema } from "./strip";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
-const strokeSchema = z.enum(["solid", "dash", "dot", "dashdot"]);
+export const strokeSchema = z.enum(["solid", "dash", "dot", "dashdot"]);
 
 export const personSchema = z
   .object({
@@ -35,9 +35,11 @@ export const relationSchema = z
     from: z.string().min(1),
     to: z.string().min(1),
     kind: z.enum(["reports", "influence"]),
+    /** Устарело со схемы 2: стиль линии переехал на тип связи / doc.reportsStyle. */
     style: strokeSchema.optional(),
     linkType: z.string().optional(),
     label: z.string().optional(),
+    /** Устарело со схемы 2: толщина переехала на тип связи. */
     width: z.number().positive().optional(),
     /** Устарело: двусторонняя стрелка. Читается как fromArrow/toArrow = arrow. */
     both: z.boolean().optional(),
@@ -91,6 +93,12 @@ export const metaSchema = z.object({
   company: z.string().optional(),
   locale: z.string().default("ru"),
   theme: z.enum(["light", "dark", "mono"]).default("light"),
+  /** Автор карты — карточка «Карта влияния». */
+  author: z.string().optional(),
+  /** Версия карты — свободная строка («1.2», «черновик»). */
+  version: z.string().optional(),
+  /** Короткое описание карты. */
+  description: z.string().optional(),
 });
 
 export const docSchema = z
@@ -111,6 +119,8 @@ export const docSchema = z
     /** Полоса свойств карточки: состав секций и полоса визави (BL-167). */
     strip: stripSchema.default({}),
     comms: z.boolean().default(false),
+    /** Стиль стрелок подчинения: на карте, не на связи (со схемы 2). */
+    reportsStyle: strokeSchema.default("solid"),
     /** Мировая позиция таблицы коммуникаций; пусто — под картой/легендой. */
     commsAt: z.object({ x: z.number(), y: z.number() }).optional(),
     linkStyles: z.array(linkStyleSchema).default([]),
@@ -185,6 +195,27 @@ const migrations: Record<number, (raw: Record<string, unknown>) => Record<string
     relations: raw.relations ?? [],
     people: raw.people ?? [],
   }),
+  1: (raw) => {
+    // Схема 2: стиль/толщина связи переехали на тип связи и doc.reportsStyle.
+    const relations = Array.isArray(raw.relations) ? raw.relations : [];
+    let reportsStyle = raw.reportsStyle;
+    const cleaned = relations.map((r) => {
+      if (typeof r !== "object" || r === null) return r;
+      const { style: _s, width: _w, ...rest } = r as Record<string, unknown>;
+      return rest;
+    });
+    // Старый стиль подчинения (`style=dash` на полках и `-.->`) → общий reportsStyle.
+    for (const r of relations) {
+      if (
+        typeof r === "object" && r !== null &&
+        r.kind === "reports" && r.style !== undefined && r.style !== "solid"
+      ) {
+        reportsStyle = r.style;
+        break;
+      }
+    }
+    return { ...raw, relations: cleaned, reportsStyle: reportsStyle ?? "solid" };
+  },
 };
 
 export interface MigrateResult {

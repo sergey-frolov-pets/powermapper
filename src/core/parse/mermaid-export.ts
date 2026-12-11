@@ -68,9 +68,9 @@ function routeAttrs(r: Relation): string[] {
 
 function relationLine(r: Relation): string {
   if (r.kind === "reports") {
-    const arrow = r.style === "dash" || r.style === "dot" || r.style === "dashdot" ? "-.->" : "->";
+    // Стиль подчинения — общий на карте (reports style=…), не на связи (схема 2).
     const tail = routeAttrs(r);
-    return `${r.from} ${arrow} ${r.to}${tail.length ? " " + tail.join(" ") : ""}`;
+    return `${r.from} -> ${r.to}${tail.length ? " " + tail.join(" ") : ""}`;
   }
   const name = r.linkType ?? "supporter";
   const arrow = relationBothWays(r) ? `<-${name}->` : `-${name}->`;
@@ -99,6 +99,10 @@ export function exportMermaid(doc: PowerMapDoc, options: ExportOptions = {}): st
   if (doc.meta.company) lines.push(`company ${doc.meta.company}`);
   lines.push(`legend ${doc.legend.on ? "on" : "off"}`);
   if (doc.comms) lines.push("comms on");
+  if (doc.reportsStyle && doc.reportsStyle !== "solid") lines.push(`reports style=${doc.reportsStyle}`);
+  if (doc.meta.author) lines.push(`author ${doc.meta.author}`);
+  if (doc.meta.version) lines.push(`version ${doc.meta.version}`);
+  if (doc.meta.description) lines.push(`description ${doc.meta.description}`);
   // Полоса свойств пишется только когда отличается от code2graph: чистый файл
   // остаётся совместимым с движками, которые директиву `strip` ещё не знают.
   if (!stripIsDefault(doc.strip)) {

@@ -94,19 +94,6 @@ function patchTip(end: "from" | "to", raw: string): void {
           </option>
         </select>
       </label>
-      <label class="f">
-        <span>Стиль</span>
-        <select
-          :value="relation.style ?? ''"
-          @change="emit('patch', relation.id, { style: (($event.target as HTMLSelectElement).value || undefined) as Relation['style'] })"
-        >
-          <option value="">по умолчанию</option>
-          <option value="solid">сплошная</option>
-          <option value="dash">пунктир</option>
-          <option value="dot">точки</option>
-          <option value="dashdot">штрих-пунктир</option>
-        </select>
-      </label>
     </div>
     <div class="grid2">
       <label class="f">
@@ -114,15 +101,6 @@ function patchTip(end: "from" | "to", raw: string): void {
         <input
           :value="relation.label ?? ''"
           @input="emit('patch', relation.id, { label: ($event.target as HTMLInputElement).value || undefined })"
-        />
-      </label>
-      <label class="f">
-        <span>Толщина</span>
-        <input
-          :value="relation.width ?? ''"
-          inputmode="decimal"
-          placeholder="1"
-          @input="emit('patch', relation.id, { width: Number(($event.target as HTMLInputElement).value) || undefined })"
         />
       </label>
     </div>

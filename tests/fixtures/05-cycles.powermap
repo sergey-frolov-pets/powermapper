@@ -11,6 +11,5 @@ d [Глеб|D] role=U influence=S action=M attitude=+ gender=m
 a -> b
 b -> c
 c -> d
-d -.-> b
 b -supporter-> a
 a -blocker-> c

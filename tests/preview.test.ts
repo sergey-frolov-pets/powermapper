@@ -60,6 +60,7 @@ describe("previewLink", () => {
       mid: { x: 0, y: 0 },
       color: "#000",
       dashed: false,
+      width: 1.4,
       fromArrow: "none",
       toArrow: "arrow",
       points: [],

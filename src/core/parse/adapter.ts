@@ -10,6 +10,7 @@ import {
   type PowerMapDoc,
   type Relation,
 } from "@/core/model/doc";
+import { strokeSchema } from "@/core/model/doc";
 
 export interface ParseOutcome {
   ok: boolean;
@@ -44,6 +45,56 @@ const TRAILING_LABEL_RE = /\slabel=("[^"]*"|'[^']*'|\S+)\s*$/i;
 const MAX_VIA_POINTS = 32;
 /** Строка полосы свойств: `strip counterpart on` или `strip section {json}`. */
 const STRIP_LINE_RE = /^\s*strip\s+(.*)$/;
+/** Директивы карты, которые движок не знает: reports style / author / version / description. */
+const REPORTS_LINE_RE = /^\s*reports\s+style=(\w+)\s*$/i;
+const AUTHOR_LINE_RE = /^\s*author\s+(.+)$/;
+const VERSION_LINE_RE = /^\s*version\s+(.+)$/;
+const DESCRIPTION_LINE_RE = /^\s*description\s+(.+)$/;
+
+/** Снимает директивы карты до разбора движком; возвращает то, что нашёл. */
+function extractMapDirectives(source: string): {
+  text: string;
+  reportsStyle?: string;
+  author?: string;
+  version?: string;
+  description?: string;
+} {
+  let reportsStyle: string | undefined;
+  let author: string | undefined;
+  let version: string | undefined;
+  let description: string | undefined;
+  const kept: string[] = [];
+  for (const line of source.split("\n")) {
+    const m1 = REPORTS_LINE_RE.exec(line);
+    if (m1) {
+      reportsStyle = m1[1]!.toLowerCase();
+      continue;
+    }
+    const m2 = AUTHOR_LINE_RE.exec(line);
+    if (m2) {
+      author = unquoteToken(m2[1]!);
+      continue;
+    }
+    const m3 = VERSION_LINE_RE.exec(line);
+    if (m3) {
+      version = unquoteToken(m3[1]!);
+      continue;
+    }
+    const m4 = DESCRIPTION_LINE_RE.exec(line);
+    if (m4) {
+      description = unquoteToken(m4[1]!);
+      continue;
+    }
+    kept.push(line);
+  }
+  return {
+    text: kept.join("\n"),
+    reportsStyle,
+    author,
+    version,
+    description,
+  };
+}
 
 /**
  * Снимает директивы `strip` до разбора движком: code2graph их не знает и упал бы
@@ -291,7 +342,8 @@ export function fromPowerModel(model: PowerModel, sourceTitle?: string): PowerMa
 }
 
 export function parseMermaid(source: string): ParseOutcome {
-  const { text: withoutStrip, strip } = extractStrip(source);
+  const dir = extractMapDirectives(source);
+  const { text: withoutStrip, strip } = extractStrip(dir.text);
   const { text, extras } = extractEdgeExtras(withoutStrip);
   const res = parsePowermap(text);
   if (!res.ok || !res.value) return { ok: false, errors: res.errors };
@@ -299,6 +351,25 @@ export function parseMermaid(source: string): ParseOutcome {
     const doc = fromPowerModel(res.value);
     if (strip) doc.strip = strip;
     applyEdgeExtras(doc, extras);
+    if (dir.author) doc.meta.author = dir.author;
+    if (dir.version) doc.meta.version = dir.version;
+    if (dir.description) doc.meta.description = dir.description;
+    if (dir.reportsStyle) {
+      const stroke = strokeSchema.safeParse(dir.reportsStyle);
+      if (stroke.success) doc.reportsStyle = stroke.data;
+    } else {
+      // Старые файлы: пунктирное подчинение `-.->` движок кладёт как style=dotted.
+      const oldDash = doc.relations.some(
+        (r) => r.kind === "reports" && r.style !== undefined && r.style !== "solid",
+      );
+      if (oldDash) doc.reportsStyle = doc.relations.find(
+        (r) => r.kind === "reports" && r.style !== undefined && r.style !== "solid",
+      )!.style!;
+      doc.relations = doc.relations.map((r) => {
+        const { style: _s, width: _w, ...rest } = r;
+        return rest as typeof r;
+      });
+    }
     return { ok: true, doc, errors: [] };
   } catch (e) {
     return {

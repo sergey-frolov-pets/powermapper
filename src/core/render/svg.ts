@@ -157,7 +157,7 @@ export function renderEdges(
   const edges = layout.links.map((link) => {
     const selected = chosen.edges.includes(link.id);
     const stroke = selected ? theme.selection : link.color;
-    const width = selected ? 2.4 : 1.4;
+    const width = selected ? Math.max(link.width, 2.4) : link.width;
     const dash = link.dashed ? ' stroke-dasharray="6 4"' : "";
     const start = link.fromArrow === "arrow" ? ' marker-start="url(#pm-arrow)"' : "";
     const end = link.toArrow === "arrow" ? ' marker-end="url(#pm-arrow)"' : "";

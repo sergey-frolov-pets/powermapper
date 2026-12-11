@@ -36,7 +36,7 @@ describe("метрика «каши»: близкие параллельные �
 
   it("две встречные связи между одной парой карточек не слипаются", () => {
     const doc: PowerMapDoc = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       meta: { id: "t", title: "t", company: "c", locale: "ru", theme: "light" },
       people: [
         { id: "a", name: "A", team: "t1" },

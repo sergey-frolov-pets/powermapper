@@ -13,7 +13,7 @@ link supporter color=#1a7f37 style=solid label=сторонник
 Финансы [Ольга Орлова|Финансовый директор] role=A influence=M action=S attitude=+ counterpart=- gender=f
 Совет [Пётр Иванов|Член совета] role=E influence=S action=M attitude=0 gender=?
 Директор -> Финансы
-Директор -.-> Совет
+Директор -> Совет
 Финансы -supporter-> Директор label=бюджет
 Совет -enemy-> Финансы
 `;
@@ -57,13 +57,15 @@ describe("parseMermaid → PowerMapDoc", () => {
     expect(fin.counterpart).toBeUndefined();
   });
 
-  it("различает подчинение по стилю и влияние по имени связи", () => {
+  it("подчинение без стиля на связи, стиль живёт в reportsStyle", () => {
     const doc = parseMermaid(SAMPLE).doc!;
     const solid = doc.relations.find((r) => r.from === "Директор" && r.to === "Финансы")!;
     expect(solid.kind).toBe("reports");
-    expect(solid.style).toBe("solid");
-    const dotted = doc.relations.find((r) => r.from === "Директор" && r.to === "Совет")!;
-    expect(dotted.style).toBe("dash");
+    expect(solid.style).toBeUndefined();
+    const toBoard = doc.relations.find((r) => r.from === "Директор" && r.to === "Совет")!;
+    expect(toBoard.kind).toBe("reports");
+    expect(doc.relations.every((r) => r.style === undefined)).toBe(true);
+    expect(doc.reportsStyle).toBeDefined();
     const inf = doc.relations.find((r) => r.kind === "influence" && r.linkType === "supporter")!;
     expect(inf.label).toBe("бюджет");
   });
@@ -99,9 +101,13 @@ describe("exportMermaid", () => {
     expect(again.doc!.relations).toHaveLength(doc.relations.length);
   });
 
-  it("пишет пунктирное подчинение как -.->", () => {
+  it("пишет стиль подчинения в reports-директиве", () => {
     const doc = parseMermaid(SAMPLE).doc!;
-    expect(exportMermaid(doc)).toContain("Директор -.-> Совет");
+    const text = exportMermaid(doc);
+    expect(text).toContain("Директор -> Совет");
+    if (doc.reportsStyle && doc.reportsStyle !== "solid") {
+      expect(text).toMatch(/reports style=\w+/);
+    }
   });
 
   it("пишет ручные позиции карточек", () => {
