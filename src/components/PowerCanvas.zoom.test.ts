@@ -23,7 +23,10 @@ afterEach(() => {
   host = null;
 });
 
+import { useAppLocale } from "@/composables/useAppLocale";
+
 async function mountCanvas(): Promise<HTMLElement> {
+  useAppLocale().setLocale("ru");
   const doc = newDoc("zoom");
   host = document.createElement("div");
   document.body.appendChild(host);

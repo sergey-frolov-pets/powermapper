@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
 import { ChevronDown, Map } from "@lucide/vue";
 import type { LayoutResult } from "@/core/layout";
 import {
@@ -29,6 +31,11 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ navigate: [tx: number, ty: number] }>();
+
+const { locale } = useAppLocale();
+function ttT(key: string): string {
+  return tt(key, locale.value);
+}
 
 const collapsed = ref(loadMinimapCollapsed());
 watch(collapsed, (next) => saveMinimapCollapsed(next));
@@ -90,8 +97,8 @@ function onUp(): void {
       v-if="collapsed"
       type="button"
       class="minimap-open"
-      aria-label="Показать обзор карты"
-      title="Показать обзор карты"
+      :aria-label="ttT('minimap.show')"
+      :title="ttT('minimap.show')"
       @click="toggleCollapsed"
     >
       <Map class="minimap-open-icon" :size="14" aria-hidden="true" />
@@ -102,8 +109,8 @@ function onUp(): void {
       <button
         type="button"
         class="minimap-collapse"
-        aria-label="Свернуть обзор карты"
-        title="Свернуть обзор"
+        :aria-label="ttT('minimap.collapse')"
+        :title="ttT('minimap.collapse')"
         @click="toggleCollapsed"
       >
         <ChevronDown :size="14" aria-hidden="true" />

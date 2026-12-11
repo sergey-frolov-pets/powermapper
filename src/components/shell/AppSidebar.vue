@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
 import LinkStylesEditor from "@/components/LinkStylesEditor.vue";
 import LibraryPanel from "@/components/shell/LibraryPanel.vue";
 import SidebarMenu from "@/components/shell/SidebarMenu.vue";
@@ -96,6 +98,11 @@ const emit = defineEmits<{
   dismissIosTip: [];
 }>();
 
+const { locale } = useAppLocale();
+function ttT(key: string): string {
+  return tt(key, locale.value);
+}
+
 function formatSnap(ts: number): string {
   try {
     return new Date(ts).toLocaleString("ru-RU", {
@@ -125,17 +132,17 @@ function formatSnap(ts: number): string {
           <span
             v-if="hasPresentationTracks"
             class="pres-dot"
-            title="Есть треки презентации"
+            :title="ttT('sidebar.hasTracks')"
             aria-label="Презентация"
           >▶</span>
           <span
             class="save-dot"
             :data-state="saveState"
-            :title="saveState === 'saved' ? 'Сохранено' : saveState === 'saving' ? 'Сохраняю…' : 'Автосохранение'"
+            :title="saveState === 'saved' ? ttT('sidebar.saveState.saved') : saveState === 'saving' ? ttT('sidebar.saveState.saving') : ttT('sidebar.saveState.auto')"
           />
         </p>
       </div>
-      <button type="button" class="drawer-close" aria-label="Закрыть меню" @click="emit('closeDrawer')">×</button>
+      <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">×</button>
     </header>
 
     <!-- Primary: карта и обмен файлами -->
@@ -145,7 +152,7 @@ function formatSnap(ts: number): string {
         Новая карта
       </button>
       <div class="menu-row" role="group" aria-label="Обмен файлами">
-        <SidebarMenu label="Импорт" title="Импорт" test-id="menu-import">
+        <SidebarMenu :label="ttT('sidebar.import')" :title="ttT('sidebar.import')" test-id="menu-import">
           <template #icon>↓ Импорт</template>
           <template #default="{ close }">
             <button type="button" role="menuitem" @click="emit('toggleImport'); close()">Mermaid</button>
@@ -155,7 +162,7 @@ function formatSnap(ts: number): string {
             <button type="button" role="menuitem" data-testid="restore-zip" @click="emit('restoreZip'); close()">Из ZIP</button>
           </template>
         </SidebarMenu>
-        <SidebarMenu label="Экспорт" title="Экспорт" :disabled="!doc" test-id="menu-export">
+        <SidebarMenu :label="ttT('sidebar.export')" :title="ttT('sidebar.export')" :disabled="!doc" test-id="menu-export">
           <template #icon>↑ Экспорт</template>
           <template #default="{ close }">
             <ExportSizeControls
@@ -268,7 +275,7 @@ function formatSnap(ts: number): string {
             class="seg-btn"
             :class="{ on: cardView === v }"
             :aria-pressed="cardView === v"
-            :title="v === 'full' ? 'Фото, чипы, визави' : 'Компактная строка'"
+            :title="v === 'full' ? ttT('sidebar.viewFull') : ttT('sidebar.viewCompact')"
             @click="emit('update:cardView', v)"
           >
             {{ CARD_VIEW_LABELS[v] }}
@@ -296,7 +303,7 @@ function formatSnap(ts: number): string {
 
     <section v-if="doc" class="panel">
       <h2 class="panel-title">Инструменты</h2>
-      <button type="button" class="btn" title="L" @click="emit('relayout', true)">Выровнять неперемещённые</button>
+      <button type="button" class="btn" title="L" @click="emit('relayout', true)">{{ ttT('sidebar.align') }}</button>
       <button type="button" class="btn" @click="emit('relayout', false)">Разложить всё заново</button>
       <button
         type="button"
@@ -305,7 +312,7 @@ function formatSnap(ts: number): string {
         title="Состав чипов на карточках и легенда"
         @click="emit('openStripBuilder')"
       >
-        Полоса свойств…
+        {{ ttT('sidebar.chips') }}
       </button>
       <LinkStylesEditor
         :doc="doc"

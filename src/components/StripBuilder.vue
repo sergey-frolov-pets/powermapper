@@ -8,6 +8,8 @@
  * спокойное редактирование, а не на каждую букву.
  */
 import { computed, ref, watch } from "vue";
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { parseMermaid } from "@/core/parse/adapter";
 import {
@@ -31,6 +33,10 @@ const emit = defineEmits<{
 }>();
 
 const clone = (strip: Strip): Strip => JSON.parse(JSON.stringify(strip)) as Strip;
+const { locale } = useAppLocale();
+function ttT(key: string): string {
+  return tt(key, locale.value);
+}
 const model = ref<Strip>(clone(props.doc.strip));
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -220,7 +226,7 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
     <div class="dialog">
       <header class="head">
         <h2 id="strip-builder-title">Полоса свойств карточек</h2>
-        <button type="button" class="icon" aria-label="Закрыть" @click="close">×</button>
+        <button type="button" class="icon" :aria-label="ttT('strip.close')" @click="close">×</button>
       </header>
 
       <div class="body">
@@ -237,7 +243,7 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
           <select v-model="presetId" aria-label="Шаблон полосы">
             <option v-for="p in STRIP_PRESETS" :key="p.id" :value="p.id">{{ p.label }}</option>
           </select>
-          <button type="button" class="mini" title="Заменить состав полосы" @click="applyPreset">
+          <button type="button" class="mini" :title="ttT('strip.preset')" @click="applyPreset">
             Применить
           </button>
         </div>
@@ -265,17 +271,17 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
             <strong>{{ section.label || section.field || "секция" }}</strong>
             <span class="badge">{{ section.kind === "codes" ? "коды" : "число" }}</span>
             <div class="spacer" />
-            <button type="button" class="mini" title="Выше" :disabled="index === 0" @click="moveSection(index, -1)">↑</button>
+            <button type="button" class="mini" :title="ttT('strip.up')" :disabled="index === 0" @click="moveSection(index, -1)">↑</button>
             <button
               type="button"
               class="mini"
-              title="Ниже"
+              :title="ttT('strip.down')"
               :disabled="index === model.sections.length - 1"
               @click="moveSection(index, 1)"
             >
               ↓
             </button>
-            <button type="button" class="mini danger" title="Удалить секцию" @click="removeSection(index)">×</button>
+            <button type="button" class="mini danger" :title="ttT('strip.removeSection')" @click="removeSection(index)">×</button>
           </header>
 
           <div class="grid2">
@@ -335,7 +341,7 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
                   :value="code.color"
                   @input="rename(section, { codes: section.codes.map((c, i) => (i === ci ? { ...c, color: ($event.target as HTMLInputElement).value } : c)) })"
                 />
-                <button type="button" class="mini danger" title="Удалить код" @click="removeCode(section, ci)">×</button>
+                <button type="button" class="mini danger" :title="ttT('strip.removeCode')" @click="removeCode(section, ci)">×</button>
               </div>
             </div>
             <button type="button" class="mini" @click="addCode(section)">+ код</button>
@@ -390,7 +396,7 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
                   :value="stop.color"
                   @input="rename(section, { stops: section.stops.map((s, i) => (i === si ? { ...s, color: ($event.target as HTMLInputElement).value } : s)) })"
                 />
-                <button type="button" class="mini danger" title="Удалить стоп" @click="removeStop(section, si)">×</button>
+                <button type="button" class="mini danger" :title="ttT('strip.removeStop')" @click="removeStop(section, si)">×</button>
               </div>
             </div>
             <button type="button" class="mini" @click="addStop(section)">+ стоп</button>

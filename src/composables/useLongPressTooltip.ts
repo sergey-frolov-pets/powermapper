@@ -57,7 +57,7 @@ export function useLongPressTooltip(
     const el = rootRef.value;
     if (!el || activePointerId === null) return;
 
-    if (el.hasPointerCapture(activePointerId)) {
+    if (typeof el.hasPointerCapture === 'function' && el.hasPointerCapture(activePointerId)) {
       try {
         el.releasePointerCapture(activePointerId);
       } catch {

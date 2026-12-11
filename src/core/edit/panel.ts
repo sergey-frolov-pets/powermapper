@@ -5,6 +5,8 @@
  * панель живёт в экранных координатах и не уезжает при панораме.
  */
 import type { Point } from "@/core/layout/layout";
+import type { AppLocale } from "@/constants/i18n";
+import { tt } from "@/constants/tooltipMessages";
 
 export type PanelIcon =
   | "boss"
@@ -56,13 +58,13 @@ export interface PanelSpec {
  * Кнопки всплывающей панели по тапу на пустое место (BL-214):
  * создать карточку / группу / импорт .mmd; «Вставить» — если буфер не пуст.
  */
-export function emptySpotActions(clipboardReady: boolean): PanelAction[] {
+export function emptySpotActions(clipboardReady: boolean, locale: AppLocale = "ru"): PanelAction[] {
   const actions: PanelAction[] = [];
-  if (clipboardReady) actions.push({ id: "paste", title: "Вставить", icon: "paste" });
+  if (clipboardReady) actions.push({ id: "paste", title: tt("act.paste", locale), icon: "paste" });
   actions.push(
-    { id: "new", title: "Новая карточка", icon: "plus" },
-    { id: "new-group", title: "Новая группа", icon: "group" },
-    { id: "group-import", title: "Группа из .mmd…", icon: "import" },
+    { id: "new", title: tt("act.new", locale), icon: "plus" },
+    { id: "new-group", title: tt("act.newGroup", locale), icon: "group" },
+    { id: "group-import", title: tt("act.groupImport", locale), icon: "import" },
   );
   return actions;
 }

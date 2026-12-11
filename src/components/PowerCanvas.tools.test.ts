@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import PowerCanvas from "@/components/PowerCanvas.vue";
 import { computeLayout } from "@/core/layout/layout";
 import { newDoc } from "@/core/model/doc";
+import { useAppLocale } from "@/composables/useAppLocale";
 
 class NoopResizeObserver {
   observe(): void {}
@@ -24,6 +25,7 @@ afterEach(() => {
 });
 
 async function mountCanvas(): Promise<HTMLElement> {
+  useAppLocale().setLocale("ru");
   const doc = newDoc("tools");
   host = document.createElement("div");
   document.body.appendChild(host);
