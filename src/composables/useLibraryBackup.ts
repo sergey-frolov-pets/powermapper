@@ -1,54 +1,19 @@
-import { ref, watch, type Ref } from "vue";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
   openBinaryFile,
   packLibraryZip,
-  safeFileBase,
   saveBlobFile,
   unpackLibraryZip,
 } from "@/core/files";
-import {
-  exportLibrary,
-  importLibrary,
-  listSnapshots,
-  loadSnapshot,
-  saveSnapshot,
-  type SnapshotRecord,
-} from "@/data/idb/store";
+import { exportLibrary, importLibrary } from "@/data/idb/store";
 
-export type SnapshotListItem = Omit<SnapshotRecord, "doc">;
-
-/** ZIP-бэкап библиотеки и снапшоты версий карты (BL-114). */
+/** ZIP-бэкап библиотеки (BL-114). История шагов — undo/redo, не снапшоты. */
 export function useLibraryBackup(deps: {
-  doc: Ref<PowerMapDoc | null>;
   replaceDoc: (doc: PowerMapDoc) => void;
   clearSelection: () => void;
   refreshDocs: () => Promise<void>;
   say: (msg: string) => void;
 }) {
-  const snapshots = ref<SnapshotListItem[]>([]);
-
-  async function refreshSnapshots(): Promise<void> {
-    const id = deps.doc.value?.meta.id;
-    if (!id) {
-      snapshots.value = [];
-      return;
-    }
-    try {
-      snapshots.value = await listSnapshots(id);
-    } catch {
-      snapshots.value = [];
-    }
-  }
-
-  watch(
-    () => deps.doc.value?.meta.id,
-    () => {
-      void refreshSnapshots();
-    },
-    { immediate: true },
-  );
-
   async function backupLibraryZip(): Promise<void> {
     try {
       deps.say("Собираю бэкап…");
@@ -95,49 +60,13 @@ export function useLibraryBackup(deps: {
         deps.clearSelection();
       }
       deps.say(`Восстановлено: ${lib.docs.length} карт из ${file.name}`);
-      await refreshSnapshots();
     } catch (err) {
       deps.say(err instanceof Error ? err.message : "Не удалось открыть бэкап");
     }
   }
 
-  async function createSnapshot(label = "ручной"): Promise<void> {
-    const doc = deps.doc.value;
-    if (!doc) {
-      deps.say("Сначала откройте карту");
-      return;
-    }
-    try {
-      await saveSnapshot(doc, label);
-      await refreshSnapshots();
-      deps.say(`Снапшот: ${safeFileBase(doc.meta.title, "карта")}`);
-    } catch (err) {
-      deps.say(err instanceof Error ? err.message : "Не удалось сохранить снапшот");
-    }
-  }
-
-  async function restoreSnapshot(id: string): Promise<void> {
-    try {
-      const record = await loadSnapshot(id);
-      if (!record) {
-        deps.say("Снапшот не найден");
-        return;
-      }
-      deps.replaceDoc(record.doc);
-      deps.clearSelection();
-      deps.say(`Восстановлен снапшот «${record.label}»`);
-      await refreshSnapshots();
-    } catch (err) {
-      deps.say(err instanceof Error ? err.message : "Не удалось открыть снапшот");
-    }
-  }
-
   return {
-    snapshots,
-    refreshSnapshots,
     backupLibraryZip,
     restoreLibraryZip,
-    createSnapshot,
-    restoreSnapshot,
   };
 }

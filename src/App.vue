@@ -93,10 +93,8 @@ const files = useFileIo({ doc, replaceDoc, clearSelection, say });
 const {
   mmdDialogOpen, mmdProfile, openMmdDialog, saveMmd, savePowermapJson, openPowermapJson,
 } = files;
-const library = useLibraryBackup({ doc, replaceDoc, clearSelection, refreshDocs: session.refreshDocs, say });
-const {
-  snapshots, backupLibraryZip, restoreLibraryZip, createSnapshot, restoreSnapshot,
-} = library;
+const library = useLibraryBackup({ replaceDoc, clearSelection, refreshDocs: session.refreshDocs, say });
+const { backupLibraryZip, restoreLibraryZip } = library;
 const libraryTreeApi = useLibraryTree(docs, {
   refreshDocs: session.refreshDocs,
   say,
@@ -372,7 +370,7 @@ function onMapPropsExport(): void {
     <AppSidebar
       :doc="doc" :docs="docs" :library-tree="libraryTree" :library-root-maps="libraryRootMaps"
       :library-folders="libraryFolders" :unlocked-folder-ids="unlockedFolderIds" :unlock-folder="unlockFolder"
-      :snapshots="snapshots" :theme="theme" :card-view="cardView"
+      :theme="theme" :card-view="cardView"
       :save-state="saveState" :can-undo="canUndo" :can-redo="canRedo" :undo-label="undoLabel" :redo-label="redoLabel"
       :undo-title="undoTitle" :redo-title="redoTitle" :pinned-now="pinnedNow"
       :present-open="present.open.value || present.panelOpen.value" :has-presentation-tracks="hasPresentationTracks"
@@ -391,7 +389,6 @@ function onMapPropsExport(): void {
       @save-mmd="openMmdDialog(); drawerOpen = false" @save-json="savePowermapJson(); drawerOpen = false"
       @open-json="openPowermapJson(); drawerOpen = false"
       @backup-zip="backupLibraryZip()" @restore-zip="restoreLibraryZip().then(() => refreshLibrary())"
-      @snapshot="createSnapshot()" @restore-snapshot="restoreSnapshot"
       @undo="undo" @redo="redo"
       @update:theme="theme = $event" @update:card-view="cardView = $event"
       @toggle-comms="toggleComms" @toggle-legend="toggleLegend"

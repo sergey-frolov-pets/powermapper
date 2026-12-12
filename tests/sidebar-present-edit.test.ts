@@ -30,7 +30,6 @@ function mountSidebar() {
         libraryFolders: [],
         unlockedFolderIds: [],
         unlockFolder: async () => false,
-        snapshots: [],
         theme: "light",
         cardView: "full",
         activeSize: { width: 800, height: 600 },

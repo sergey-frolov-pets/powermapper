@@ -14,7 +14,6 @@ import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
 import { THEME_NAMES, type ThemeName } from "@/core/theme";
 import type { SaveState } from "@/composables/useDocumentSession";
 import type { ImageSize } from "@/composables/useImageSize";
-import type { SnapshotListItem } from "@/composables/useLibraryBackup";
 import type { DocListItem } from "@/data/idb/store";
 
 defineProps<{
@@ -25,7 +24,6 @@ defineProps<{
   libraryFolders: LibraryFolder[];
   unlockedFolderIds: readonly string[];
   unlockFolder: (id: string, password: string) => Promise<boolean>;
-  snapshots: SnapshotListItem[];
   theme: ThemeName;
   cardView: CardView;
   saveState: SaveState;
@@ -74,8 +72,6 @@ const emit = defineEmits<{
   openJson: [];
   backupZip: [];
   restoreZip: [];
-  snapshot: [];
-  restoreSnapshot: [id: string];
   undo: [];
   redo: [];
   "update:theme": [name: ThemeName];
@@ -106,18 +102,6 @@ function ttT(key: string): string {
   return tt(key, locale.value);
 }
 
-function formatSnap(ts: number): string {
-  try {
-    return new Date(ts).toLocaleString("ru-RU", {
-      day: "2-digit",
-      month: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return String(ts);
-  }
-}
 </script>
 
 <template>
@@ -192,7 +176,6 @@ function formatSnap(ts: number): string {
               <SidebarIconButton name="file-text" :label="ttT('sidebar.export.mmd')" test-id="save-mmd" :disabled="!doc" @click="emit('saveMmd'); close()" />
               <SidebarIconButton name="code" :label="ttT('sidebar.export.json')" test-id="save-json" :disabled="!doc" @click="emit('saveJson'); close()" />
               <SidebarIconButton name="archive" :label="ttT('sidebar.export.zip')" test-id="backup-zip" @click="emit('backupZip'); close()" />
-              <SidebarIconButton name="camera" :label="ttT('sidebar.export.snapshot')" test-id="save-snapshot" :disabled="!doc" @click="emit('snapshot'); close()" />
             </div>
           </template>
         </SidebarMenu>
@@ -354,24 +337,6 @@ function formatSnap(ts: number): string {
         @update="(name, patch) => emit('patchLinkType', name, patch)"
         @remove="emit('deleteLinkType', $event)"
       />
-    </section>
-
-    <section v-if="doc && snapshots.length" class="panel">
-      <h2 class="panel-title">Снапшоты</h2>
-      <div class="doc-list">
-        <button
-          v-for="s in snapshots"
-          :key="s.id"
-          type="button"
-          class="doc snap-btn"
-          :title="ttT('sidebar.snap.restore')"
-          :aria-label="`${ttT('sidebar.snap.restore')}: ${formatSnap(s.createdAt)} ${s.label}`"
-          @click="emit('restoreSnapshot', s.id)"
-        >
-          <ActionIcon name="history" size="sm" />
-          <span>{{ formatSnap(s.createdAt) }} · {{ s.label }}</span>
-        </button>
-      </div>
     </section>
 
     <div class="sidebar-foot">

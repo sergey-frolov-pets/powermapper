@@ -359,11 +359,6 @@ body.pm-library-modal .library-tree {
   background: transparent;
   box-shadow: none;
 }
-.doc.snap-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 .fold {
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-r-sm);
