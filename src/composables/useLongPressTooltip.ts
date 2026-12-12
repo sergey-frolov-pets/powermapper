@@ -19,6 +19,8 @@ const TOOLTIP_HIDE_MS = 2200;
 const TOOLTIP_OFFSET_PX = 8;
 const VIEWPORT_MARGIN_PX = 8;
 const TOOLTIP_ESTIMATED_HEIGHT_PX = 40;
+const HOVER_FINE_QUERY = '(hover: hover) and (pointer: fine)';
+const COARSE_POINTER_QUERY = '(pointer: coarse)';
 
 export type TooltipPlacement = 'top' | 'bottom';
 type TooltipMode = 'none' | 'hover' | 'press';
@@ -38,6 +40,9 @@ export function useLongPressTooltip(
   let activePointerId: number | null = null;
   let touchActive = false;
   let tooltipMode: TooltipMode = 'none';
+  /** Тач не умеет hover: синтетический mouseenter после тапа оставлял тултип навсегда. */
+  let suppressHover = false;
+  let outsideDismissBound = false;
 
   function clearPressTimer(): void {
     if (pressTimer !== null) {
@@ -50,6 +55,62 @@ export function useLongPressTooltip(
     if (hideTimer !== null) {
       clearTimeout(hideTimer);
       hideTimer = null;
+    }
+  }
+
+  function mediaMatches(query: string): boolean {
+    return typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
+  }
+
+  function primaryCanHover(): boolean {
+    if (typeof window.matchMedia !== 'function') return true;
+    return window.matchMedia(HOVER_FINE_QUERY).matches;
+  }
+
+  function coarsePrimary(): boolean {
+    return mediaMatches(COARSE_POINTER_QUERY);
+  }
+
+  function scheduleHide(): void {
+    clearHideTimer();
+    hideTimer = setTimeout(() => {
+      hideTooltip();
+    }, TOOLTIP_HIDE_MS);
+  }
+
+  function armAutoHideIfPress(): void {
+    if (tooltipVisible.value && tooltipMode === 'press') {
+      scheduleHide();
+    }
+  }
+
+  function bindOutsideDismiss(): void {
+    if (outsideDismissBound) return;
+    outsideDismissBound = true;
+    window.addEventListener('pointerdown', onDocumentPointerDown, true);
+  }
+
+  function unbindOutsideDismiss(): void {
+    if (!outsideDismissBound) return;
+    outsideDismissBound = false;
+    window.removeEventListener('pointerdown', onDocumentPointerDown, true);
+  }
+
+  function onDocumentPointerDown(event: Event): void {
+    if (!tooltipVisible.value) return;
+    const anchor = rootRef.value;
+    const target = event.target;
+    if (anchor && target instanceof Node && anchor.contains(target)) return;
+    hideTooltip();
+  }
+
+  function notePointerKind(event: PointerEvent): void {
+    if (event.pointerType === 'touch' || event.pointerType === 'pen' || coarsePrimary()) {
+      suppressHover = true;
+      return;
+    }
+    if (event.pointerType === 'mouse') {
+      suppressHover = false;
     }
   }
 
@@ -120,6 +181,7 @@ export function useLongPressTooltip(
     activePointerId = null;
     touchActive = false;
     suppressNextClick.value = false;
+    unbindOutsideDismiss();
   }
 
   function showTooltip(mode: 'hover' | 'press'): void {
@@ -139,12 +201,12 @@ export function useLongPressTooltip(
         navigator.vibrate(12);
       }
 
-      hideTimer = setTimeout(() => {
-        hideTooltip();
-      }, TOOLTIP_HIDE_MS);
+      scheduleHide();
     } else {
       suppressNextClick.value = false;
     }
+
+    bindOutsideDismiss();
 
     showTooltipEntry({
       id: tooltipId,
@@ -168,8 +230,17 @@ export function useLongPressTooltip(
     }, LONG_PRESS_MS);
   }
 
-  function onMouseEnter(): void {
-    if (activePointerId !== null || touchActive) return;
+  function fromTouchHover(event: MouseEvent | undefined): boolean {
+    if (!event) return false;
+    const withCaps = event as MouseEvent & { sourceCapabilities?: { firesTouchEvents?: boolean } };
+    return Boolean(withCaps.sourceCapabilities?.firesTouchEvents);
+  }
+
+  function onMouseEnter(event?: MouseEvent): void {
+    if (fromTouchHover(event)) return;
+    if (suppressHover || activePointerId !== null || touchActive) return;
+    if (!primaryCanHover()) return;
+    if (tooltipMode === 'press') return;
     showTooltip('hover');
   }
 
@@ -180,10 +251,11 @@ export function useLongPressTooltip(
 
   function wantsLongPress(event: PointerEvent): boolean {
     if (event.pointerType === 'touch' || event.pointerType === 'pen') return true;
-    return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    return coarsePrimary();
   }
 
   function onPointerDown(event: PointerEvent): void {
+    notePointerKind(event);
     if (event.button !== 0) return;
     // Мышь на десктопе — только hover. На телефоне долгое нажатие, даже если событие пришло как mouse.
     if (!wantsLongPress(event)) return;
@@ -212,6 +284,7 @@ export function useLongPressTooltip(
     releasePointerCapture();
     activePointerId = null;
     touchActive = false;
+    armAutoHideIfPress();
   }
 
   function onPointerCancel(event: PointerEvent): void {
@@ -225,6 +298,7 @@ export function useLongPressTooltip(
   }
 
   function onTouchStart(event: TouchEvent): void {
+    suppressHover = true;
     if (event.touches.length !== 1) return;
     if (touchActive || activePointerId !== null) return;
 
@@ -238,6 +312,14 @@ export function useLongPressTooltip(
 
     clearPressTimer();
     touchActive = false;
+    armAutoHideIfPress();
+  }
+
+  function hideTooltipOnActivate(): void {
+    if (!tooltipVisible.value) return;
+    if (tooltipMode === 'press' || suppressHover || !primaryCanHover()) {
+      hideTooltip();
+    }
   }
 
   function onTouchCancel(): void {
@@ -285,6 +367,7 @@ export function useLongPressTooltip(
     onTouchEnd,
     onTouchCancel,
     hideTooltip,
+    hideTooltipOnActivate,
     consumeSuppressClick,
   };
 }

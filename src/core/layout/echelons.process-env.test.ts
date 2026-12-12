@@ -11,7 +11,7 @@ describe("fixResidualOverlaps regression", () => {
     expect(src).not.toMatch(/process\.env/);
   });
 
-  it("раскладка не читает process.env — иначе белый холст и экспорт 800×600", () => {
+  it("layout.ts не читает process.env — иначе белый холст и экспорт 800×600", () => {
     const src = readFileSync(__filename.replace(/[^/]+$/, "") + "layout.ts", "utf8");
     expect(src).not.toMatch(/process\.env/);
   });

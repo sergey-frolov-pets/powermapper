@@ -55,6 +55,7 @@ import {
   RotateCcw,
   Rows3,
   Save,
+  Scaling,
   Settings,
   Share2,
   Shield,
@@ -157,7 +158,8 @@ export type ActionIconName =
   | "sheet"
   | "presentation"
   | "wand"
-  | "rotate";
+  | "rotate"
+  | "resize";
 
 const props = withDefaults(
   defineProps<{
@@ -249,6 +251,7 @@ const ICON_MAP: Record<ActionIconName, Component> = {
   presentation: Presentation,
   wand: WandSparkles,
   rotate: RotateCcw,
+  resize: Scaling,
 };
 
 const iconComponent = computed(() => ICON_MAP[props.name]);

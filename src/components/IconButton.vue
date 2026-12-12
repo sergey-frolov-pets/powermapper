@@ -48,6 +48,7 @@ const {
   onMouseEnter,
   onMouseLeave,
   hideTooltip,
+  hideTooltipOnActivate,
   consumeSuppressClick,
 } = useLongPressTooltip(rootRef, toRef(props, 'label'));
 
@@ -63,11 +64,11 @@ function tooltipsBlocked(): boolean {
   return tooltipsSuspended.value && !props.keepTooltip;
 }
 
-function onMouseEnterGuarded(): void {
+function onMouseEnterGuarded(event: MouseEvent): void {
   if (tooltipsBlocked()) {
     return;
   }
-  onMouseEnter();
+  onMouseEnter(event);
 }
 
 function onPointerDownGuarded(event: PointerEvent): void {
@@ -97,6 +98,7 @@ function onClick(event: MouseEvent): void {
     return;
   }
 
+  hideTooltipOnActivate();
   emit('click', event);
 }
 </script>

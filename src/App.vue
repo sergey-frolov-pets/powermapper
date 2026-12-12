@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from "vue";
 import AppSidebar from "@/components/shell/AppSidebar.vue";
+import ExportSizeDialog from "@/components/shell/ExportSizeDialog.vue";
+import MapExportShortcuts from "@/components/shell/MapExportShortcuts.vue";
 import TooltipHost from "@/components/TooltipHost.vue";
 import { useAppLocale } from "@/composables/useAppLocale";
 import { tt } from "@/constants/tooltipMessages";
@@ -148,6 +150,18 @@ function downloadPng(): void {
     transparent: imageSize.transparent.value,
     size: imageSize.override.value,
   });
+}
+function copyPng(): void {
+  void mapExport.copyPng({
+    scale: EXPORT_PIXEL_SCALE,
+    transparent: imageSize.transparent.value,
+    size: imageSize.override.value,
+  });
+}
+const exportSizeOpen = ref(false);
+function openExportSize(): void {
+  if (!doc.value) return;
+  exportSizeOpen.value = true;
 }
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 const hasPresentationTracks = computed(() =>
@@ -318,6 +332,7 @@ shortcuts.register({
     if (cancelLabelMove()) return;
     if (dismissSpot()) return;
     if (dismissPanel()) return;
+    if (exportSizeOpen.value) { exportSizeOpen.value = false; return; }
     if (sourceOpen.value) { sourceOpen.value = false; return; }
     if (mapPropsOpen.value) { mapPropsOpen.value = false; return; }
     if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
@@ -381,8 +396,18 @@ function onMapPropsExport(): void {
         {{ doc ? doc.meta.title || "Карта" : "PowerMap Studio" }}
         <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
       </span>
-      <button type="button" class="mb-btn" aria-label="Отменить" :disabled="!canUndo" @click="undo">↶</button>
-      <button type="button" class="mb-btn" aria-label="Повторить" :disabled="!canRedo" @click="redo">↷</button>
+      <div class="mb-actions">
+        <button type="button" class="mb-btn" aria-label="Отменить" :disabled="!canUndo" @click="undo">↶</button>
+        <button type="button" class="mb-btn" aria-label="Повторить" :disabled="!canRedo" @click="redo">↷</button>
+        <span class="icon-split" aria-hidden="true" />
+        <MapExportShortcuts
+          :disabled="!doc"
+          @download-svg="downloadSvg"
+          @download-png="downloadPng"
+          @copy-png="copyPng"
+          @open-size="openExportSize"
+        />
+      </div>
     </header>
     <!-- pointerdown, не click: иначе после модалки библиотеки ghost-click закрывает drawer -->
     <div v-if="drawerOpen" class="scrim" @pointerdown="drawerOpen = false" />
@@ -400,6 +425,7 @@ function onMapPropsExport(): void {
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-new="startNew"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
       @download-svg="downloadSvg" @download-png="downloadPng"
+      @copy-png="copyPng" @open-export-size="openExportSize"
       :active-size="imageSize.activeSize.value" :size-custom="imageSize.isCustom.value" :size-transparent="imageSize.transparent.value"
       @export-size-width="setExportSizeWidth" @export-size-height="setExportSizeHeight"
       @export-size-transparent="setExportSizeTransparent" @export-size-reset="resetExportSize"
@@ -447,6 +473,18 @@ function onMapPropsExport(): void {
       @unpin="unpin" @add-relation="addLink" @photo-upload="uploadPhoto" @photo-reset="resetPhoto"
       @close-inspector="closeInspector"
       @present-stop="present.stop()" @present-regenerate="present.regenerate()"
+    />
+
+    <ExportSizeDialog
+      :open="exportSizeOpen"
+      :active-size="imageSize.activeSize.value"
+      :is-custom="imageSize.isCustom.value"
+      :transparent="imageSize.transparent.value"
+      @close="exportSizeOpen = false"
+      @set-width="setExportSizeWidth"
+      @set-height="setExportSizeHeight"
+      @set-transparent="setExportSizeTransparent"
+      @reset="resetExportSize"
     />
 
     <TooltipHost />
