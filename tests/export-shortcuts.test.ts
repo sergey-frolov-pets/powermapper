@@ -32,7 +32,6 @@ function mountSidebar(on: Record<string, () => void>) {
         cardView: "full",
         activeSize: { width: 800, height: 600 },
         sizeCustom: false,
-        sizeLock: true,
         sizeTransparent: true,
         saveState: "saved",
         canUndo: true,

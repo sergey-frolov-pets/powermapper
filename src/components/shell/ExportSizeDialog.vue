@@ -11,7 +11,6 @@ defineProps<{
   open: boolean;
   activeSize: ImageSize;
   isCustom: boolean;
-  lock: boolean;
   transparent: boolean;
 }>();
 
@@ -19,7 +18,6 @@ const emit = defineEmits<{
   close: [];
   setWidth: [value: number];
   setHeight: [value: number];
-  setLock: [value: boolean];
   setTransparent: [value: boolean];
   reset: [];
 }>();
@@ -52,11 +50,9 @@ function tip(key: string): string {
           plain
           :active-size="activeSize"
           :is-custom="isCustom"
-          :lock="lock"
           :transparent="transparent"
           @set-width="emit('setWidth', $event)"
           @set-height="emit('setHeight', $event)"
-          @set-lock="emit('setLock', $event)"
           @set-transparent="emit('setTransparent', $event)"
           @reset="emit('reset')"
         />

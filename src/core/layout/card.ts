@@ -235,7 +235,7 @@ function fullBase(
     COUNTER_PAD * 2;
   const chipW = chipMinWidths(person, strip).reduce((sum, w) => sum + w, 0);
   const textW = Math.max(
-    textWidth(person.name || person.id, FULL_NAME_FONT),
+    textWidth(person.name || person.id, FULL_NAME_FONT, "bold"),
     ...titleLines.map((line) => textWidth(line, FULL_TITLE_FONT)),
     chipW,
     ...(counterpartOn(strip) ? [counterW] : []),
@@ -269,7 +269,7 @@ export function measureCard(
     const name = person.name || person.id;
     const title = person.title ?? "";
     const lines = title ? [name, title] : [name];
-    const textW = Math.max(textWidth(name, NAME_FONT), textWidth(title, TITLE_FONT));
+    const textW = Math.max(textWidth(name, NAME_FONT, "bold"), textWidth(title, TITLE_FONT));
     const width = Math.min(CARD_MAX_W, Math.max(CARD_MIN_W, textW + CARD_PAD_X * 2));
     const height = CARD_PAD_Y + (title ? NAME_FONT + 2 + TITLE_FONT : NAME_FONT) + CARD_PAD_Y / 2;
     return { width, height, lines, titleLines: title ? [title] : [], band: 0, slot: 0 };

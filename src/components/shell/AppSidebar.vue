@@ -44,7 +44,6 @@ defineProps<{
   iosTipOpen: boolean;
   activeSize: ImageSize;
   sizeCustom: boolean;
-  sizeLock: boolean;
   sizeTransparent: boolean;
 }>();
 
@@ -61,7 +60,6 @@ const emit = defineEmits<{
   openExportSize: [];
   exportSizeWidth: [value: number];
   exportSizeHeight: [value: number];
-  exportSizeLock: [value: boolean];
   exportSizeTransparent: [value: boolean];
   exportSizeReset: [];
   present: [];
@@ -165,12 +163,10 @@ function ttT(key: string): string {
             <ExportSizeControls
               :active-size="activeSize"
               :is-custom="sizeCustom"
-              :lock="sizeLock"
               :transparent="sizeTransparent"
               data-testid="export-size"
               @set-width="emit('exportSizeWidth', $event)"
               @set-height="emit('exportSizeHeight', $event)"
-              @set-lock="emit('exportSizeLock', $event)"
               @set-transparent="emit('exportSizeTransparent', $event)"
               @reset="emit('exportSizeReset')"
             />

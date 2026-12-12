@@ -1,4 +1,5 @@
 import { loadSvgDocumentImage, parseSvgCssSize } from "@/core/present/svg-export-shim";
+import { EXPORT_PIXEL_SCALE } from "@/core/export/size";
 
 export interface RasterizeOptions {
   /** Множитель пикселей (2 = печать A3). */
@@ -8,13 +9,14 @@ export interface RasterizeOptions {
 }
 
 /**
- * SVG → PNG Blob. Прозрачный фон сохраняется, если в SVG нет заливки холста.
+ * SVG с width/height целевого PNG. Иначе браузер растеризует viewBox в 1×
+ * и drawImage растягивает эту картинку до 2×.
  */
-export async function rasterizeSvgToPng(
+export function prepareSvgForRaster(
   svg: string,
   options: RasterizeOptions = {},
-): Promise<Blob> {
-  const scale = Math.max(1, options.scale ?? 2);
+): { svg: string; width: number; height: number } {
+  const scale = Math.max(1, options.scale ?? EXPORT_PIXEL_SCALE);
   const size = parseSvgCssSize(svg, { width: 800, height: 600 });
   const width = options.target
     ? Math.max(1, Math.round(options.target.width))
@@ -22,7 +24,19 @@ export async function rasterizeSvgToPng(
   const height = options.target
     ? Math.max(1, Math.round(options.target.height))
     : Math.max(1, Math.round(size.height * scale));
-  const image = await loadSvgDocumentImage(svg);
+  return { svg: resizeSvgExport(svg, { width, height }), width, height };
+}
+
+/**
+ * SVG → PNG Blob. Прозрачный фон сохраняется, если в SVG нет заливки холста.
+ */
+export async function rasterizeSvgToPng(
+  svg: string,
+  options: RasterizeOptions = {},
+): Promise<Blob> {
+  const prepared = prepareSvgForRaster(svg, options);
+  const { width, height } = prepared;
+  const image = await loadSvgDocumentImage(prepared.svg);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
