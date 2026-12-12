@@ -25,6 +25,7 @@ const {
   onTouchCancel,
   onMouseEnter,
   onMouseLeave,
+  hideTooltipOnActivate,
   consumeSuppressClick,
 } = useLongPressTooltip(rootRef, toRef(props, "title"));
 
@@ -34,6 +35,7 @@ function onClick(event: MouseEvent): void {
     event.stopPropagation();
     return;
   }
+  hideTooltipOnActivate();
   emit("action", props.id);
 }
 </script>
