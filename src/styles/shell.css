@@ -212,14 +212,7 @@ body.pm-library-modal .library-tree {
   flex: none;
   width: 40px;
   height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  background: var(--ui-accent);
-  color: var(--ui-accent-ink);
-  font-size: var(--ui-text-md);
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  display: block;
   margin-top: 2px;
 }
 .brand-text {
