@@ -527,6 +527,11 @@ body.pm-library-modal .library-tree {
 .link:hover {
   color: var(--ui-accent);
 }
+/* Подпись связи на холсте — тот же класс, но без подчёркивания текста. */
+svg .link {
+  text-decoration: none;
+  text-underline-offset: 0;
+}
 
 /* --- Сегментный переключатель темы --- */
 .seg {
