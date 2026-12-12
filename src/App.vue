@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from "vue";
 import AppSidebar from "@/components/shell/AppSidebar.vue";
+import TooltipHost from "@/components/TooltipHost.vue";
 import { useAppLocale } from "@/composables/useAppLocale";
 import { tt } from "@/constants/tooltipMessages";
 import AppStage from "@/components/shell/AppStage.vue";
@@ -429,6 +430,8 @@ function onMapPropsExport(): void {
       @close-inspector="closeInspector"
       @present-stop="present.stop()" @present-regenerate="present.regenerate()"
     />
+
+    <TooltipHost />
 
     <AppDialogs
       :team-dialog="teamDialog" :team-delete="teamDelete"

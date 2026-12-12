@@ -325,6 +325,9 @@ function formatSnap(ts: number): string {
 
     <section v-if="doc" class="panel">
       <h2 class="panel-title">Инструменты</h2>
+      <button type="button" class="btn map-props-open" data-testid="open-map-props" @click="emit('openMapProps')">
+        Свойства карты
+      </button>
       <div class="icon-row" role="toolbar" aria-label="Инструменты">
         <SidebarIconButton
           name="center-line"
@@ -337,12 +340,6 @@ function formatSnap(ts: number): string {
           :label="ttT('sidebar.relayout')"
           test-id="sidebar-relayout"
           @click="emit('relayout', false)"
-        />
-        <SidebarIconButton
-          name="settings"
-          :label="ttT('sidebar.mapProps')"
-          test-id="open-map-props"
-          @click="emit('openMapProps')"
         />
         <SidebarIconButton
           name="builder"

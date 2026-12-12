@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { downloadTextFile } from "@/core/files";
+import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
 import TeamDialog from "@/components/TeamDialog.vue";
 import GroupImportDialog from "@/components/GroupImportDialog.vue";
 import ImportDialog from "@/components/ImportDialog.vue";
@@ -20,6 +23,10 @@ import type { PhotoMatchPlan } from "@/core/photo/match";
 import type { MmdProfile } from "@/core/files";
 
 const sourceCopied = ref(false);
+const { locale } = useAppLocale();
+function tip(key: string): string {
+  return tt(key, locale.value);
+}
 
 async function copySource(text: string | undefined): Promise<void> {
   if (!text) return;
@@ -182,12 +189,16 @@ const emit = defineEmits<{
   <details v-if="doc" class="source">
     <summary>Mermaid-представление</summary>
     <div class="source-actions">
-      <button type="button" @click="copySource(sourceText)">
-        {{ sourceCopied ? "Скопировано" : "Копировать" }}
-      </button>
-      <button type="button" @click="downloadTextFile(sourceText, 'powermap.mmd', 'text/plain')">
-        Скачать .mmd
-      </button>
+      <SidebarIconButton
+        :name="sourceCopied ? 'check' : 'clipboard-copy'"
+        :label="tip(sourceCopied ? 'source.copied' : 'source.copy')"
+        @click="copySource(sourceText)"
+      />
+      <SidebarIconButton
+        name="file-text"
+        :label="tip('source.download')"
+        @click="downloadTextFile(sourceText, 'powermap.mmd', 'text/plain')"
+      />
     </div>
     <pre>{{ sourceText }}</pre>
   </details>

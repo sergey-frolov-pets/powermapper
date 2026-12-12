@@ -391,6 +391,66 @@ footer > * {
   display: none;
 }
 
+.code-select {
+  position: relative;
+}
+.code-select-btn,
+.code-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.code-option {
+  border-color: transparent;
+  background: transparent;
+}
+.code-option:hover,
+.code-option[aria-selected="true"] {
+  background: var(--ui-surface-2);
+}
+.code-menu {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 2px);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  box-shadow: var(--ui-shadow-2);
+  max-height: 240px;
+  overflow: auto;
+}
+.strip-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  font-weight: 700;
+  line-height: 1;
+  flex: none;
+}
+.code-label {
+  min-width: 0;
+  font-size: var(--ui-text-sm);
+}
+
 /* --- Телефон (≤900 px): панель свойств — нижний лист поверх холста --- */
 @media (max-width: 900px) {
   .inspector {
@@ -451,7 +511,9 @@ footer > * {
      Только инспектор — иначе чекбоксы библиотеки раздуваются до 44px (BL-222). */
   .inspector input,
   .inspector select,
-  .inspector textarea {
+  .inspector textarea,
+  .inspector .code-select-btn,
+  .inspector .code-option {
     min-height: 44px;
     font-size: 16px;
     padding: 8px 10px;

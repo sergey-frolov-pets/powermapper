@@ -326,6 +326,20 @@ export function blankSection(sections: StripSection[]): StripSection {
   };
 }
 
+const BUILTIN_FIELD_CODES: Record<string, StripCode[]> = {
+  role: ROLE_CODES,
+  influence: INFLUENCE_CODES,
+  action: ACTION_CODES,
+  attitude: ATTITUDE_CODES,
+};
+
+/** Коды поля так, как они стоят в полосе документа. Нет секции — палитра code2graph. */
+export function codesForField(strip: Strip | undefined, field: string): StripCode[] {
+  const section = strip?.sections.find((item) => item.kind === "codes" && item.field === field && item.codes.length > 0);
+  if (section) return section.codes;
+  return BUILTIN_FIELD_CODES[field] ?? [];
+}
+
 /** Импорт полосы из другого документа: принимает полный документ или сам Strip. */
 export function stripFromUnknown(input: unknown): Strip | null {
   if (!input || typeof input !== "object") return null;

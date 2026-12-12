@@ -13,6 +13,7 @@ import {
   blankSection,
   defaultStripSections,
   scaleColor,
+  codesForField,
   stripChip,
   stripLegend,
   type Strip,
@@ -188,6 +189,28 @@ describe("полоса свойств", () => {
     const doc: PowerMapDoc = { ...base, legend: { on: false } };
     const layout = computeLayout(doc, THEMES.light, "full");
     expect(renderSvg(doc, layout, { theme: THEMES.light, legend: true })).not.toContain('class="legend"');
+  });
+
+  it("коды поля берутся из полосы, иначе из палитры code2graph", () => {
+    expect(codesForField(DEFAULT_STRIP, "role").map((code) => code.code)).toEqual(["E", "D", "A", "U", "C"]);
+    expect(codesForField(DEFAULT_STRIP, "role").find((code) => code.code === "E")?.label).toBe("Endorser");
+    const custom: Strip = {
+      counterpart: true,
+      sections: [
+        {
+          id: "role",
+          kind: "codes",
+          label: "Роль",
+          field: "role",
+          codes: [{ code: "E", label: "Заказчик", color: "#e5534b" }],
+          min: 0,
+          max: 100,
+          stops: [],
+        },
+      ],
+    };
+    expect(codesForField(custom, "role")[0]?.label).toBe("Заказчик");
+    expect(codesForField(custom, "role")[0]?.color).toBe("#e5534b");
   });
 
   it("битая строка strip не роняет разбор", () => {

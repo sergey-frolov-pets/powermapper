@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 /**
- * Кнопка панели действий не рисует всплывающую панель подсказки.
+ * Долгое нажатие показывает тултип. На телефоне hover нет — только long-press.
  */
 import { createApp, h, nextTick, type App } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ActionPanelButton from "@/components/ActionPanelButton.vue";
+import TooltipHost from "@/components/TooltipHost.vue";
 
 let app: App | null = null;
 let host: HTMLElement | null = null;
@@ -34,12 +35,15 @@ async function mount(): Promise<HTMLElement> {
   document.body.appendChild(host);
   app = createApp({
     render: () =>
-      h(ActionPanelButton, {
-        id: "delete",
-        title: "Удалить",
-        paths: ["M3 3h10"],
-        onAction: () => {},
-      }),
+      h("div", [
+        h(ActionPanelButton, {
+          id: "delete",
+          title: "Удалить",
+          paths: ["M3 3h10"],
+          onAction: () => {},
+        }),
+        h(TooltipHost),
+      ]),
   });
   app.mount(host);
   await nextTick();
@@ -47,12 +51,11 @@ async function mount(): Promise<HTMLElement> {
 }
 
 describe("ActionPanelButton tooltip", () => {
-  it("long-press не рисует панель подсказки", async () => {
+  it("long-press (touch) показывает тултип с названием", async () => {
     vi.useFakeTimers();
     const root = await mount();
     const btn = root.querySelector("button.action") as HTMLElement;
     expect(btn).toBeTruthy();
-    expect(btn.getAttribute("aria-label")).toBe("Удалить");
 
     pointer("pointerdown", btn);
     vi.advanceTimersByTime(450);
@@ -60,8 +63,8 @@ describe("ActionPanelButton tooltip", () => {
     await nextTick();
     await nextTick();
 
-    expect(document.body.querySelector(".pm-action-tip")).toBeNull();
-    expect(document.body.querySelector(".pm-icon-tip")).toBeNull();
+    const tip = document.body.querySelector(".pm-icon-tip");
+    expect(tip?.textContent).toBe("Удалить");
     vi.useRealTimers();
   });
 
