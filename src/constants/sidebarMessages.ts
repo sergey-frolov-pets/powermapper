@@ -84,6 +84,17 @@ export const SIDEBAR_MESSAGES: Record<string, Record<AppLocale, string>> = {
     "Unverschobene ausrichten (L)",
     "محاذاة غير المُزاحة (L)",
   ),
+  "sidebar.mapProps": m(
+    "Map properties",
+    "Свойства карты",
+    "Propiedades del mapa",
+    "地图属性",
+    "マップのプロパティ",
+    "मानचित्र गुण",
+    "Propriedades do mapa",
+    "Karteneigenschaften",
+    "خصائص الخريطة",
+  ),
   "sidebar.chips": m(
     "Chips on cards and legend",
     "Состав чипов на карточках и легенда",

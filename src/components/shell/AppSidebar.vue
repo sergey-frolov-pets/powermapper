@@ -83,6 +83,7 @@ const emit = defineEmits<{
   toggleComms: [];
   toggleLegend: [];
   openStripBuilder: [];
+  openMapProps: [];
   addLinkType: [];
   patchLinkType: [name: string, patch: Partial<LinkStyleDef>];
   deleteLinkType: [name: string];
@@ -336,6 +337,12 @@ function formatSnap(ts: number): string {
           :label="ttT('sidebar.relayout')"
           test-id="sidebar-relayout"
           @click="emit('relayout', false)"
+        />
+        <SidebarIconButton
+          name="settings"
+          :label="ttT('sidebar.mapProps')"
+          test-id="open-map-props"
+          @click="emit('openMapProps')"
         />
         <SidebarIconButton
           name="builder"
