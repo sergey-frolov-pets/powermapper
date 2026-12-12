@@ -108,7 +108,7 @@ function ttT(key: string): string {
 <template>
   <aside class="sidebar" @click="emit('sidebarAct', $event)">
     <header class="brand">
-      <span class="logo" aria-hidden="true">PM</span>
+      <img class="logo" src="/icons/icon.svg" alt="" width="40" height="40" />
       <div class="brand-text">
         <p class="brand-name">PowerMap Studio</p>
         <h1 class="map-title">
