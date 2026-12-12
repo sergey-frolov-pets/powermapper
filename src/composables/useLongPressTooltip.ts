@@ -178,9 +178,15 @@ export function useLongPressTooltip(
     hideTooltip();
   }
 
+  function wantsLongPress(event: PointerEvent): boolean {
+    if (event.pointerType === 'touch' || event.pointerType === 'pen') return true;
+    return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  }
+
   function onPointerDown(event: PointerEvent): void {
     if (event.button !== 0) return;
-    if (event.pointerType === 'mouse') return;
+    // Мышь на десктопе — только hover. На телефоне долгое нажатие, даже если событие пришло как mouse.
+    if (!wantsLongPress(event)) return;
     if (activePointerId !== null && activePointerId !== event.pointerId) return;
 
     activePointerId = event.pointerId;

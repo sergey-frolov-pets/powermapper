@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import CodeSelect from "@/components/inspector/CodeSelect.vue";
 import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
-import type { StripSection } from "@/core/model/strip";
+import { codesForField, type StripSection } from "@/core/model/strip";
 
 defineProps<{
   doc: PowerMapDoc;
@@ -43,6 +44,10 @@ const emit = defineEmits<{
 function nameOf(people: Person[], id: string): string {
   return people.find((p) => p.id === id)?.name ?? id;
 }
+
+function emitCode(key: keyof Person, value: string): void {
+  emit("field", key, { target: { value } } as unknown as Event);
+}
 </script>
 
 <template>
@@ -71,31 +76,19 @@ function nameOf(people: Person[], id: string): string {
     <div class="grid2">
       <label class="f">
         <span>Роль</span>
-        <select :value="draft.role ?? ''" @change="emit('field', 'role', $event)">
-          <option value="">—</option>
-          <option v-for="v in ['E', 'D', 'A', 'U', 'C']" :key="v" :value="v">{{ v }}</option>
-        </select>
+        <CodeSelect :codes="codesForField(doc.strip, 'role')" :value="draft.role ?? ''" @pick="emitCode('role', $event)" />
       </label>
       <label class="f">
         <span>Влияние</span>
-        <select :value="draft.influence ?? ''" @change="emit('field', 'influence', $event)">
-          <option value="">—</option>
-          <option v-for="v in ['L', 'M', 'S']" :key="v" :value="v">{{ v }}</option>
-        </select>
+        <CodeSelect :codes="codesForField(doc.strip, 'influence')" :value="draft.influence ?? ''" @pick="emitCode('influence', $event)" />
       </label>
       <label class="f">
         <span>Действие</span>
-        <select :value="draft.action ?? ''" @change="emit('field', 'action', $event)">
-          <option value="">—</option>
-          <option v-for="v in ['U', 'S', 'M']" :key="v" :value="v">{{ v }}</option>
-        </select>
+        <CodeSelect :codes="codesForField(doc.strip, 'action')" :value="draft.action ?? ''" @pick="emitCode('action', $event)" />
       </label>
       <label class="f">
         <span>Отношение</span>
-        <select :value="draft.attitude ?? ''" @change="emit('field', 'attitude', $event)">
-          <option value="">—</option>
-          <option v-for="v in ['++', '+', '0', '-', '--']" :key="v" :value="v">{{ v }}</option>
-        </select>
+        <CodeSelect :codes="codesForField(doc.strip, 'attitude')" :value="draft.attitude ?? ''" @pick="emitCode('attitude', $event)" />
       </label>
     </div>
   </section>
@@ -140,16 +133,12 @@ function nameOf(people: Person[], id: string): string {
     <template v-for="section in extraSections" :key="section.id">
       <label class="f">
         <span>{{ section.label || section.field }}</span>
-        <select
+        <CodeSelect
           v-if="section.kind === 'codes'"
+          :codes="section.codes"
           :value="draft.fields?.[section.field] ?? ''"
-          @change="emit('setExtra', section.field, ($event.target as HTMLSelectElement).value)"
-        >
-          <option value="">—</option>
-          <option v-for="code in section.codes" :key="code.code" :value="code.code">
-            {{ code.code }} · {{ code.label || section.label }}
-          </option>
-        </select>
+          @pick="emit('setExtra', section.field, $event)"
+        />
         <input
           v-else
           type="number"

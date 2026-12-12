@@ -192,12 +192,12 @@ function check(key: "legendOn" | "comms", event: Event): void {
       </header>
       <div class="body">
         <div class="row">
-          <button type="button" class="mini" @click="onExport">Сохранить настройки…</button>
-          <button type="button" class="mini" @click="pickFile">Загрузить настройки…</button>
+          <button type="button" class="mini" @click="onExport">Экспорт свойств карты…</button>
+          <button type="button" class="mini" @click="pickFile">Импорт свойств карты…</button>
           <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onFile" />
         </div>
         <p v-if="importError" class="err">Импорт: {{ importError }}</p>
-        <p class="note">Файл хранит название, вид, полосу свойств и типы связей. Карточки и связи не входят.</p>
+        <p class="note">В файле: название и вид, полоса свойств карточек, типы связей. Люди и сами связи не входят.</p>
 
         <div class="grid2">
           <label class="f">
