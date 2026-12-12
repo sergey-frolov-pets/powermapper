@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Кнопка панели действий: компактная иконка + тултип (hover / long-press).
+ * Кнопка панели действий: компактная иконка, без всплывающей панели подсказки.
  */
-import { computed, nextTick, ref, toRef, watch } from "vue";
+import { ref, toRef } from "vue";
 import { useLongPressTooltip } from "@/composables/useLongPressTooltip";
 
 const props = defineProps<{
@@ -16,9 +16,7 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: "action", id: string): void }>();
 
 const rootRef = ref<HTMLElement | null>(null);
-const tipStyle = ref<Record<string, string>>({});
 const {
-  tooltipVisible,
   onPointerDown,
   onPointerUp,
   onPointerCancel,
@@ -29,26 +27,6 @@ const {
   onMouseLeave,
   consumeSuppressClick,
 } = useLongPressTooltip(rootRef, toRef(props, "title"));
-
-const tipShown = computed(() => tooltipVisible.value);
-
-function placeTip(): void {
-  const el = rootRef.value;
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  const gap = 8;
-  tipStyle.value = {
-    position: "fixed",
-    top: `${Math.round(r.top + r.height / 2)}px`,
-    left: `${Math.round(r.left - gap)}px`,
-    transform: "translate(-100%, -50%)",
-  };
-}
-
-watch(tooltipVisible, (on) => {
-  if (!on) return;
-  void nextTick(() => placeTip());
-});
 
 function onClick(event: MouseEvent): void {
   if (consumeSuppressClick()) {
@@ -82,9 +60,6 @@ function onClick(event: MouseEvent): void {
       <path v-for="(d, i) in paths" :key="i" :d="d" />
     </svg>
   </button>
-  <Teleport to="body">
-    <span v-if="tipShown" class="pm-action-tip" role="tooltip" :style="tipStyle">{{ title }}</span>
-  </Teleport>
 </template>
 
 <style scoped>
@@ -142,24 +117,5 @@ function onClick(event: MouseEvent): void {
     width: 17px;
     height: 17px;
   }
-}
-</style>
-
-<style>
-/* Teleport в body — без scoped, чтобы стили дошли до tip. */
-.pm-action-tip {
-  z-index: 40;
-  max-width: 220px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: rgba(16, 18, 24, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-  color: #f3f6fb;
-  font: 500 12px/1.3 system-ui, sans-serif;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
 }
 </style>

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Кнопка панели действий: long-press показывает тултип с названием действия
- * (hover + long-press через useLongPressTooltip, как у IconButton).
+ * Кнопка панели действий не рисует всплывающую панель подсказки.
  */
 import { createApp, h, nextTick, type App } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -48,11 +47,12 @@ async function mount(): Promise<HTMLElement> {
 }
 
 describe("ActionPanelButton tooltip", () => {
-  it("long-press (touch, 400 мс+) показывает тултип с названием", async () => {
+  it("long-press не рисует панель подсказки", async () => {
     vi.useFakeTimers();
     const root = await mount();
     const btn = root.querySelector("button.action") as HTMLElement;
     expect(btn).toBeTruthy();
+    expect(btn.getAttribute("aria-label")).toBe("Удалить");
 
     pointer("pointerdown", btn);
     vi.advanceTimersByTime(450);
@@ -60,9 +60,8 @@ describe("ActionPanelButton tooltip", () => {
     await nextTick();
     await nextTick();
 
-    const tip = document.body.querySelector(".pm-action-tip");
-    expect(tip).toBeTruthy();
-    expect(tip?.textContent).toBe("Удалить");
+    expect(document.body.querySelector(".pm-action-tip")).toBeNull();
+    expect(document.body.querySelector(".pm-icon-tip")).toBeNull();
     vi.useRealTimers();
   });
 

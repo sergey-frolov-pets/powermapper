@@ -26,6 +26,8 @@ import {
 const props = defineProps<{
   open: boolean;
   doc: PowerMapDoc;
+  /** Внутри другой модалки: без своей подложки и шапки. */
+  embedded?: boolean;
 }>();
 const emit = defineEmits<{
   (e: "update", strip: Strip): void;
@@ -87,6 +89,8 @@ function close(): void {
   flush();
   emit("close");
 }
+
+defineExpose({ flush });
 
 const presetId = ref<string>(STRIP_PRESETS[0]!.id);
 const presetHint = computed(
@@ -217,14 +221,14 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
 <template>
   <div
     v-if="open"
-    class="modal"
-    role="dialog"
-    aria-modal="true"
+    :class="embedded ? 'embedded' : 'modal'"
+    :role="embedded ? undefined : 'dialog'"
+    :aria-modal="embedded ? undefined : true"
     aria-labelledby="strip-builder-title"
-    @pointerdown.self="close"
+    @pointerdown.self="embedded ? undefined : close()"
   >
-    <div class="dialog">
-      <header class="head">
+    <div :class="embedded ? 'embedded-box' : 'dialog'">
+      <header v-if="!embedded" class="head">
         <h2 id="strip-builder-title">Полоса свойств карточек</h2>
         <button type="button" class="icon" :aria-label="ttT('strip.close')" @click="close">×</button>
       </header>
@@ -483,6 +487,13 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
   min-height: 0;
   overflow: auto;
   padding: var(--ui-s3) var(--ui-s4);
+}
+.embedded-box {
+  display: block;
+}
+.embedded .body {
+  padding: 0;
+  overflow: visible;
 }
 .foot {
   display: flex;

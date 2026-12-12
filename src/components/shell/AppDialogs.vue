@@ -9,6 +9,8 @@ import ExcelImportDialog from "@/components/ExcelImportDialog.vue";
 import PhotoIndexDialog from "@/components/PhotoIndexDialog.vue";
 import PhotoMatchDialog from "@/components/PhotoMatchDialog.vue";
 import SaveMmdDialog from "@/components/SaveMmdDialog.vue";
+import MapPropertiesDialog from "@/components/MapPropertiesDialog.vue";
+import type { MapProps } from "@/core/model/mapProps";
 import type { ImportGroupOption } from "@/core/edit/panel";
 import type { PowerMapDoc } from "@/core/model/doc";
 import type { ExtParseError } from "@/core/import-issues";
@@ -42,6 +44,7 @@ defineProps<{
   issues: ExtParseError[];
   sourceText: string;
   stripBuilderOpen: boolean;
+  mapPropsOpen: boolean;
   excelOpen: boolean;
   photosOpen: boolean;
   photoMatchOpen: boolean;
@@ -64,6 +67,9 @@ const emit = defineEmits<{
   setGroupFile: [el: HTMLInputElement | null];
   stripUpdate: [strip: PowerMapDoc["strip"]];
   closeStripBuilder: [];
+  mapProps: [props: MapProps];
+  mapPropsExport: [];
+  closeMapProps: [];
   closeExcel: [];
   excelApply: [payload: { doc: PowerMapDoc; issues: ImportIssue[]; diff: ImportDiff }];
   closePhotos: [];
@@ -130,6 +136,16 @@ const emit = defineEmits<{
     :doc="doc"
     @update="emit('stripUpdate', $event)"
     @close="emit('closeStripBuilder')"
+  />
+
+  <MapPropertiesDialog
+    v-if="doc"
+    :open="mapPropsOpen"
+    :doc="doc"
+    @apply="emit('mapProps', $event)"
+    @strip="emit('stripUpdate', $event)"
+    @export="emit('mapPropsExport')"
+    @close="emit('closeMapProps')"
   />
 
   <ExcelImportDialog

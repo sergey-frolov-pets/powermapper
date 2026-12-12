@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from "vue";
 import AppSidebar from "@/components/shell/AppSidebar.vue";
-import TooltipHost from "@/components/TooltipHost.vue";
 import { useAppLocale } from "@/composables/useAppLocale";
 import { tt } from "@/constants/tooltipMessages";
 import AppStage from "@/components/shell/AppStage.vue";
@@ -30,7 +29,9 @@ import { registerNudgeShortcuts } from "@/composables/useCanvasNudge";
 import { docHasPresentationTracks } from "@/core/library/presentation-flag";
 import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
+import { downloadTextFile, safeFileBase } from "@/core/files";
 import { newDoc, type PowerMapDoc } from "@/core/model/doc";
+import { applyMapProps, exportMapProps, type MapProps } from "@/core/model/mapProps";
 import { SAMPLE_TEAMS } from "@/samples";
 
 const appVersion = __APP_VERSION__;
@@ -73,6 +74,7 @@ const issues = ref<ExtParseError[]>([]);
 const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
 const stripBuilderOpen = ref(false);
+const mapPropsOpen = ref(false);
 const excelOpen = ref(false);
 const photos = usePhotoImport({ doc, applyDoc, say });
 const {
@@ -298,6 +300,7 @@ shortcuts.register({
     if (cancelLabelMove()) return;
     if (dismissSpot()) return;
     if (dismissPanel()) return;
+    if (mapPropsOpen.value) { mapPropsOpen.value = false; return; }
     if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
     if (importOpen.value) { importOpen.value = false; return; }
@@ -333,6 +336,21 @@ const redoTitle = computed(() =>
 
 function setGroupFile(el: HTMLInputElement | null): void {
   groupFile.value = el;
+}
+
+function onMapProps(props: MapProps): void {
+  if (!doc.value) return;
+  applyDoc(applyMapProps(doc.value, props), "свойства карты");
+  const themeName = props.meta?.theme;
+  if (themeName) theme.value = themeName;
+}
+
+function onMapPropsExport(): void {
+  if (!doc.value) return;
+  const text = JSON.stringify(exportMapProps(doc.value), null, 2);
+  const name = `${safeFileBase(doc.value.meta.title, "karta")}.settings.json`;
+  downloadTextFile(text, name, "application/json");
+  say("Настройки карты сохранены");
 }
 </script>
 
@@ -377,6 +395,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @update:theme="theme = $event" @update:card-view="cardView = $event"
       @toggle-comms="toggleComms" @toggle-legend="toggleLegend"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
+      @open-map-props="mapPropsOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
       @relayout="relayoutAll" @open-doc="openSavedDoc"
       @save-folder="saveFolder" @delete-folder="removeFolder"
@@ -411,12 +430,10 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @present-stop="present.stop()" @present-regenerate="present.regenerate()"
     />
 
-    <TooltipHost />
-
     <AppDialogs
       :team-dialog="teamDialog" :team-delete="teamDelete"
       :pending-groups="pendingGroups" :doc="doc" :import-open="importOpen" :import-text="importText"
-      :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen" :excel-open="excelOpen" :photos-open="photosOpen"
+      :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen" :map-props-open="mapPropsOpen" :excel-open="excelOpen" :photos-open="photosOpen"
       :photo-match-open="photoMatchOpen" :photo-index="photoIndex"
       :mmd-dialog-open="mmdDialogOpen" :mmd-profile="mmdProfile"
       @group-file="onGroupFile"
@@ -425,6 +442,7 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @clear-team-delete="teamDelete = null" @update:import-text="onImportText" @close-import="importOpen = false"
       @submit-import="loadSource(importText)" @strip-update="onStripUpdate"
       @close-strip-builder="stripBuilderOpen = false"
+      @map-props="onMapProps" @map-props-export="onMapPropsExport" @close-map-props="mapPropsOpen = false"
       @close-excel="excelOpen = false" @excel-apply="onExcelApply"
       @close-photos="photosOpen = false" @photos-indexed="onPhotosIndexed"
       @close-photo-match="photoMatchOpen = false" @back-photo-match="backPhotoMatch"
