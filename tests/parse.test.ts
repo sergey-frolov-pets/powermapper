@@ -157,6 +157,23 @@ describe("exportMermaid", () => {
     expect(text).toContain("Финансы -supporter-> Директор label=бюджет");
   });
 
+  it("пишет и читает сдвинутую вручную подпись labelAt", () => {
+    const doc = parseMermaid(SAMPLE).doc!;
+    const moved = {
+      ...doc,
+      relations: doc.relations.map((r) =>
+        r.label === "бюджет" ? { ...r, labelAt: { x: 180.5, y: -12 } } : r,
+      ),
+    };
+    const text = exportMermaid(moved);
+    expect(text).toContain("label=бюджет labelAt=180.5,-12");
+    const again = parseMermaid(text);
+    expect(again.ok, again.errors.map((e) => e.message).join("; ")).toBe(true);
+    const rel = again.doc!.relations.find((r) => r.label === "бюджет")!;
+    expect(rel.labelAt).toEqual({ x: 180.5, y: -12 });
+    expect(exportMermaid(doc)).not.toMatch(/\blabelAt=/);
+  });
+
   it("делает round-trip по line и via", () => {
     const doc = parseMermaid(SAMPLE).doc!;
     const routed = {

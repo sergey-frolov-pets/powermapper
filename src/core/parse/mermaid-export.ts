@@ -63,6 +63,7 @@ function routeAttrs(r: Relation): string[] {
   if (r.toSide) tail.push(`toSide=${r.toSide}`);
   if (r.fromAlong !== undefined) tail.push(`fromAlong=${coord(r.fromAlong)}`);
   if (r.toAlong !== undefined) tail.push(`toAlong=${coord(r.toAlong)}`);
+  if (r.labelAt) tail.push(`labelAt=${coord(r.labelAt.x)},${coord(r.labelAt.y)}`);
   return tail;
 }
 

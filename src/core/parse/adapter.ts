@@ -30,6 +30,8 @@ interface EdgeExtra {
   toSide?: EdgeSide;
   fromAlong?: number;
   toAlong?: number;
+  /** Сдвинутая вручную подпись: те же координаты, что `relation.labelAt`. */
+  labelAt?: Point;
 }
 
 const LINE_ATTR_RE = /\sline=(straight|elbow|curve)\b/i;
@@ -38,6 +40,7 @@ const FROM_SIDE_RE = /\sfromSide=(top|bottom|left|right)\b/i;
 const TO_SIDE_RE = /\stoSide=(top|bottom|left|right)\b/i;
 const FROM_ALONG_RE = /\sfromAlong=(-?\d+(?:\.\d+)?)\b/i;
 const TO_ALONG_RE = /\stoAlong=(-?\d+(?:\.\d+)?)\b/i;
+const LABEL_AT_RE = /\slabelAt=("?)(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\1/i;
 /** Стрелка со своим именем: `A -enemy-> B` и `A <-enemy-> B`. */
 const NAMED_EDGE_RE = /^(.*?)\s+-\s*[\p{L}][\p{L}\p{N}_-]*\s*->\s*(.+)$/u;
 const NAMED_BOTH_RE = /^(.*?)\s+<-\s*[\p{L}][\p{L}\p{N}_-]*\s*->\s*(.+)$/u;
@@ -197,13 +200,19 @@ function takeEdgeExtra(raw: string): { text: string; extra: EdgeExtra | null } {
     const n = Number(m[1]);
     if (Number.isFinite(n)) extra.toAlong = n;
   });
+  take(LABEL_AT_RE, (m) => {
+    const x = Number(m[2]);
+    const y = Number(m[3]);
+    if (Number.isFinite(x) && Number.isFinite(y)) extra.labelAt = { x, y };
+  });
   if (
     !extra.line &&
     !extra.via &&
     !extra.fromSide &&
     !extra.toSide &&
     extra.fromAlong === undefined &&
-    extra.toAlong === undefined
+    extra.toAlong === undefined &&
+    !extra.labelAt
   ) {
     return { text: raw, extra: null };
   }
@@ -248,6 +257,7 @@ function applyEdgeExtras(doc: PowerMapDoc, extras: Map<string, EdgeExtra[]>): vo
     if (extra.toSide) r.toSide = extra.toSide;
     if (extra.fromAlong !== undefined) r.fromAlong = extra.fromAlong;
     if (extra.toAlong !== undefined) r.toAlong = extra.toAlong;
+    if (extra.labelAt) r.labelAt = { ...extra.labelAt };
   }
 }
 
