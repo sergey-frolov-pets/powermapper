@@ -10,6 +10,8 @@ const props = defineProps<{
   isCustom: boolean;
   lock: boolean;
   transparent: boolean;
+  /** Без собственной рамки — когда контрол уже внутри модалки. */
+  plain?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -36,7 +38,7 @@ function onInput(axis: "w" | "h", event: Event): void {
 </script>
 
 <template>
-  <div class="export-size" data-testid="export-size">
+  <div class="export-size" :class="{ 'export-size--plain': plain }" data-testid="export-size">
     <div class="export-size__mode" role="group">
       <SidebarIconButton
         name="wand"
@@ -112,6 +114,12 @@ function onInput(axis: "w" | "h", event: Event): void {
   border: 1px solid var(--ui-border, #d0d4dc);
   border-radius: 8px;
   font-size: 0.8rem;
+}
+
+.export-size--plain {
+  padding: 0;
+  border: none;
+  border-radius: 0;
 }
 
 .export-size__mode {

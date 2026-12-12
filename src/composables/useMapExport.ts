@@ -81,5 +81,30 @@ export function useMapExport(deps: {
     }
   }
 
-  return { exportSvg, exportPng };
+  async function copyPng(opts: { scale?: number; transparent?: boolean; size?: { width: number; height: number } | null } = {}): Promise<void> {
+    const svg = buildSvg({ background: !opts.transparent, padding: 12 });
+    if (!svg || !deps.doc.value) {
+      deps.say("Нет карты для PNG");
+      return;
+    }
+    if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+      deps.say("Буфер обмена недоступен");
+      return;
+    }
+    const scale = opts.scale ?? 2;
+    const custom = opts.size ?? null;
+    try {
+      deps.say("Копирую PNG…");
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "image/png": rasterizeSvgToPng(svg, custom ? { target: custom } : { scale }),
+        }),
+      ]);
+      deps.say("PNG скопирован в буфер");
+    } catch (err) {
+      deps.say(err instanceof Error ? err.message : "Не удалось скопировать PNG");
+    }
+  }
+
+  return { exportSvg, exportPng, copyPng };
 }

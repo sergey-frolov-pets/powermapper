@@ -7,6 +7,7 @@ import LibraryPanel from "@/components/shell/LibraryPanel.vue";
 import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
 import SidebarMenu from "@/components/shell/SidebarMenu.vue";
 import ExportSizeControls from "@/components/shell/ExportSizeControls.vue";
+import MapExportShortcuts from "@/components/shell/MapExportShortcuts.vue";
 import { CARD_VIEWS, type CardView } from "@/core/layout";
 import type { FolderSavePayload } from "@/composables/useLibraryTree";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
@@ -56,6 +57,8 @@ const emit = defineEmits<{
   openPhotos: [];
   downloadSvg: [];
   downloadPng: [];
+  copyPng: [];
+  openExportSize: [];
   exportSizeWidth: [value: number];
   exportSizeHeight: [value: number];
   exportSizeLock: [value: boolean];
@@ -207,6 +210,13 @@ function ttT(key: string): string {
           :label="redoTitle || ttT('sidebar.redo')"
           :disabled="!canRedo"
           @click="emit('redo')"
+        />
+        <MapExportShortcuts
+          v-if="doc"
+          @download-svg="emit('downloadSvg')"
+          @download-png="emit('downloadPng')"
+          @copy-png="emit('copyPng')"
+          @open-size="emit('openExportSize')"
         />
       </div>
     </section>

@@ -925,20 +925,8 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   // Ломаные — эшелоны между карточками (мин. секций, без наложения).
   const avoidIds = new Set<string>();
   const echelonIds = applyEchelonElbows(links, placedCards, frames, ports, avoidIds);
-  if (process.env.PM_DBG) {
-    const l = links.find((x) => x.id === "rep:n1->n3");
-    console.log("DBG after echelons:", l && JSON.stringify({ from: l.from, to: l.to, pts: l.points }));
-  }
   beautifyLinks(links, placedCards, frames, echelonIds);
-  if (process.env.PM_DBG) {
-    const l = links.find((x) => x.id === "rep:n1->n3");
-    console.log("DBG after beautify:", l && JSON.stringify({ from: l.from, to: l.to }));
-  }
   nudgeInfluenceOffReportBuses(links);
-  if (process.env.PM_DBG) {
-    const l = links.find((x) => x.id === "rep:n1->n3");
-    console.log("DBG after nudge:", l && JSON.stringify({ from: l.from, to: l.to, pts: l.points }));
-  }
   // Последнее слово за геометрией: lanes/nudge могли снова свести полки.
   // Доводим остаточные наложения до нуля сдвигом на свободный эшелон.
   const routedLinks = links.filter((l) => l.shape !== "straight");
@@ -969,11 +957,6 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
     })),
     placedCards,
   );
-  if (process.env.PM_DBG) {
-    const a = links.find((x) => x.id === "inf:n3->n5:12");
-    const b = links.find((x) => x.id === "rep:n4->n14");
-    console.log("DBG after fixOverlaps:", JSON.stringify({ inf: a && a.points, rep: b && b.points }));
-  }
   if (fixedPaths.size) {
     for (const link of routedLinks) {
       const next = fixedPaths.get(link.id);
@@ -1013,11 +996,6 @@ export function computeLayout(doc: PowerMapDoc, theme?: Theme, view: CardView = 
   }));
   const runs = collapseRuns(straightRoutes);
   const geomChanged = straightenLinks(straightRoutes, straightCards);
-  if (process.env.PM_DBG) {
-    const a = links.find((x) => x.id === "inf:n3->n5:12");
-    const b = links.find((x) => x.id === "rep:n4->n14");
-    console.log("DBG after balance:", JSON.stringify({ inf: a && a.points, rep: b && b.points }));
-  }
   const balanced = balanceDoglegs(straightRoutes, straightCards);
   if (geomChanged + balanced + runs > 0) {
     const foreign = routedLinks.map((l) => l.points);

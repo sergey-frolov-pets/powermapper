@@ -315,6 +315,13 @@ body.pm-library-modal .library-tree {
   align-items: center;
   gap: 4px;
 }
+.icon-split {
+  flex: none;
+  width: 1px;
+  height: var(--ui-title);
+  margin-inline: var(--ui-s1);
+  background: var(--ui-border);
+}
 .menu-row {
   display: flex;
   gap: 4px;
@@ -871,12 +878,29 @@ svg .link {
   .mobile-bar {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--ui-s1);
-    height: 52px;
-    padding: 0 calc(var(--ui-s2) + env(safe-area-inset-right)) 0 calc(var(--ui-s2) + env(safe-area-inset-left));
+    height: auto;
+    min-height: 52px;
+    padding: var(--ui-s1) calc(var(--ui-s2) + env(safe-area-inset-right)) var(--ui-s1) calc(var(--ui-s2) + env(safe-area-inset-left));
     background: var(--ui-surface);
     border-bottom: 1px solid var(--ui-border);
     z-index: 20;
+  }
+  .mb-actions {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: var(--ui-s1);
+    margin-left: auto;
+  }
+  .mobile-bar .mb-actions .icon-btn {
+    width: var(--ui-hit);
+    min-width: var(--ui-hit);
+    height: var(--ui-hit);
+    min-height: var(--ui-hit);
+    border-color: transparent;
+    background: none;
   }
   .mb-btn {
     flex: none;
@@ -898,8 +922,8 @@ svg .link {
     opacity: 0.35;
   }
   .mb-title {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 30%;
+    min-width: 30%;
     font-size: var(--ui-text-sm);
     font-weight: 600;
     white-space: nowrap;

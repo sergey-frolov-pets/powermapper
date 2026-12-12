@@ -11,6 +11,11 @@ describe("fixResidualOverlaps regression", () => {
     expect(src).not.toMatch(/process\.env/);
   });
 
+  it("layout.ts не читает process.env — иначе белый холст в браузере", () => {
+    const src = readFileSync(__filename.replace(/[^/]+$/, "") + "layout.ts", "utf8");
+    expect(src).not.toMatch(/process\.env/);
+  });
+
   it("разносит полки на одной оси без process", () => {
     const paths = fixLinkOverlaps(
       [
