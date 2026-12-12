@@ -80,6 +80,7 @@ const emit = defineEmits<{
   toggleLegend: [];
   openStripBuilder: [];
   openMapProps: [];
+  openMermaid: [];
   addLinkType: [];
   patchLinkType: [name: string, patch: Partial<LinkStyleDef>];
   deleteLinkType: [name: string];
@@ -179,6 +180,20 @@ function ttT(key: string): string {
             </div>
           </template>
         </SidebarMenu>
+        <SidebarIconButton
+          v-if="doc"
+          name="settings"
+          :label="ttT('sidebar.mapProps')"
+          test-id="open-map-props"
+          @click="emit('openMapProps')"
+        />
+        <SidebarIconButton
+          v-if="doc"
+          name="file-code"
+          :label="ttT('sidebar.mermaid')"
+          test-id="open-mermaid"
+          @click="emit('openMermaid')"
+        />
         <SidebarIconButton
           v-if="doc"
           name="undo"
@@ -308,9 +323,6 @@ function ttT(key: string): string {
 
     <section v-if="doc" class="panel">
       <h2 class="panel-title">Инструменты</h2>
-      <button type="button" class="btn map-props-open" data-testid="open-map-props" @click="emit('openMapProps')">
-        Свойства карты
-      </button>
       <div class="icon-row" role="toolbar" aria-label="Инструменты">
         <SidebarIconButton
           name="center-line"

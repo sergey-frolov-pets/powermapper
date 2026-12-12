@@ -54,6 +54,7 @@ const draft = ref<Draft>(readDraft(props.doc));
 const importError = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
 const stripRef = ref<{ flush: () => void } | null>(null);
+const titleFocused = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 function readDraft(doc: PowerMapDoc): Draft {
@@ -71,12 +72,12 @@ function readDraft(doc: PowerMapDoc): Draft {
   };
 }
 
-function toProps(value: Draft = draft.value): MapProps {
+function toProps(value: Draft = draft.value, withTitle = true): MapProps {
   return {
     kind: "powermap-properties",
     version: 1,
     meta: {
-      title: value.title,
+      ...(withTitle ? { title: value.title } : {}),
       company: value.company,
       author: value.author,
       version: value.version,
@@ -91,9 +92,14 @@ function toProps(value: Draft = draft.value): MapProps {
 }
 
 function flush(): void {
-  if (!timer) return;
-  clearTimeout(timer);
-  timer = undefined;
+  const titleDirty = draft.value.title !== props.doc.meta.title;
+  const pending = Boolean(timer) || titleFocused.value || titleDirty;
+  if (timer) {
+    clearTimeout(timer);
+    timer = undefined;
+  }
+  if (!pending) return;
+  titleFocused.value = false;
   emit("apply", toProps());
 }
 
@@ -101,8 +107,14 @@ function commit(): void {
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = undefined;
-    emit("apply", toProps());
+    emit("apply", toProps(draft.value, false));
   }, SAVE_DEBOUNCE_MS);
+}
+
+function commitTitle(): void {
+  titleFocused.value = false;
+  if (draft.value.title === props.doc.meta.title) return;
+  emit("apply", toProps());
 }
 
 function syncFromDoc(): void {
@@ -129,7 +141,12 @@ watch(
 watch(
   () => JSON.stringify(readDraft(props.doc)),
   () => {
-    if (props.open && !timer) draft.value = readDraft(props.doc);
+    if (!props.open || timer) return;
+    const next = readDraft(props.doc);
+    // Пока название правят, не подставлять имя из документа: пустая строка
+    // при автосохранении становится «Карта» и затирала ввод.
+    if (titleFocused.value) next.title = draft.value.title;
+    draft.value = next;
   },
 );
 
@@ -170,6 +187,11 @@ async function onFile(event: Event): Promise<void> {
   emit("apply", parsed);
 }
 
+function onTitle(event: Event): void {
+  const value = (event.target as HTMLInputElement).value;
+  draft.value = { ...draft.value, title: value };
+}
+
 function field(key: keyof Draft, event: Event): void {
   const value = (event.target as HTMLInputElement).value;
   draft.value = { ...draft.value, [key]: value } as Draft;
@@ -202,7 +224,12 @@ function check(key: "legendOn" | "comms", event: Event): void {
         <div class="grid2">
           <label class="f">
             <span>Название</span>
-            <input :value="draft.title" @input="field('title', $event)" />
+            <input
+              :value="draft.title"
+              @focus="titleFocused = true"
+              @input="onTitle"
+              @blur="commitTitle"
+            />
           </label>
           <label class="f">
             <span>Компания</span>

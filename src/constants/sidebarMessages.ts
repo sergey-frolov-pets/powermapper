@@ -117,6 +117,17 @@ export const SIDEBAR_MESSAGES: Record<string, Record<AppLocale, string>> = {
     ".mmd herunterladen",
     "تنزيل .mmd",
   ),
+  "sidebar.mermaid": m(
+    "Mermaid view",
+    "Mermaid-представление",
+    "Vista Mermaid",
+    "Mermaid 视图",
+    "Mermaid表示",
+    "Mermaid दृश्य",
+    "Visualização Mermaid",
+    "Mermaid-Ansicht",
+    "عرض Mermaid",
+  ),
   "sidebar.mapProps": m(
     "Map properties",
     "Свойства карты",
