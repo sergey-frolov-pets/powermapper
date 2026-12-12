@@ -8,14 +8,12 @@ import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
 const props = defineProps<{
   activeSize: ImageSize;
   isCustom: boolean;
-  lock: boolean;
   transparent: boolean;
 }>();
 
 const emit = defineEmits<{
   setWidth: [value: number];
   setHeight: [value: number];
-  setLock: [value: boolean];
   setTransparent: [value: boolean];
   reset: [];
 }>();
@@ -88,15 +86,7 @@ function onInput(axis: "w" | "h", event: Event): void {
           @change="onInput('h', $event)"
         >
       </label>
-      <label class="export-size__lock">
-        <input
-          type="checkbox"
-          :checked="lock"
-          data-testid="export-size-lock"
-          @change="emit('setLock', ($event.target as HTMLInputElement).checked)"
-        >
-        <span>🔗 Сохранять пропорции</span>
-      </label>
+      <p class="export-size__hint">Укажите ширину или высоту — вторая пересчитается.</p>
     </template>
   </div>
 </template>
@@ -159,11 +149,9 @@ function onInput(axis: "w" | "h", event: Event): void {
   border-radius: 6px;
 }
 
-.export-size__lock {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  flex-wrap: wrap;
+.export-size__hint {
+  margin: 0;
+  color: var(--text-muted, #6b7280);
+  line-height: 1.35;
 }
 </style>

@@ -1,9 +1,25 @@
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, toValue, type MaybeRef } from "vue";
+import {
+  diagramAspect,
+  scaledExportSize,
+  sizeFromSide,
+  type ImageSize,
+  type SizeAxis,
+  type SizePin,
+  MIN_IMAGE_SIDE,
+  MAX_IMAGE_SIDE,
+  EXPORT_PIXEL_SCALE,
+} from "@/core/export/size";
+
+export type { ImageSize, SizeAxis, SizePin };
+export { MIN_IMAGE_SIDE, MAX_IMAGE_SIDE, EXPORT_PIXEL_SCALE };
 
 export const STORAGE_KEY_IMAGE_SIZE = "powermapper-image-size";
 export const STORAGE_KEY_TRANSPARENT = "powermapper-export-transparent";
 
-/** Фон экспорта прозрачный по умолчанию для PNG (как было), переключается в панели. */
+/** `null` — авто: натуральный кадр × масштаб экспорта. */
+export type ImageSizeOverride = ImageSize | null;
+
 function readStoredTransparent(): boolean {
   try {
     return localStorage.getItem(STORAGE_KEY_TRANSPARENT) === "1";
@@ -12,48 +28,46 @@ function readStoredTransparent(): boolean {
   }
 }
 
-/** Границы ручного разрешения экспорта, px. */
-export const MIN_IMAGE_SIDE = 64;
-export const MAX_IMAGE_SIDE = 4096;
-
-/** Натуральный размер рендера карты. */
-export interface ImageSize {
-  width: number;
-  height: number;
-}
-
-/** `null` — «авто»: натуральный размер рендера. */
-export type ImageSizeOverride = ImageSize | null;
-
-function clampSide(value: number): number {
-  if (!Number.isFinite(value)) return MIN_IMAGE_SIDE;
-  return Math.min(MAX_IMAGE_SIDE, Math.max(MIN_IMAGE_SIDE, Math.round(value)));
-}
-
-function readStoredSize(): ImageSizeOverride {
+function readStoredPin(): SizePin | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_IMAGE_SIZE);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<ImageSize>;
-    if (typeof parsed.width !== "number" || typeof parsed.height !== "number") return null;
-    return { width: clampSide(parsed.width), height: clampSide(parsed.height) };
+    const parsed = JSON.parse(raw) as Partial<SizePin & ImageSize>;
+    if ((parsed.axis === "width" || parsed.axis === "height") && typeof parsed.value === "number") {
+      return { axis: parsed.axis, value: parsed.value };
+    }
+    // Старый формат хранил обе стороны. Берём ширину, высоту пересчитает пропорция.
+    if (typeof parsed.width === "number" && parsed.width > 0) {
+      return { axis: "width", value: parsed.width };
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
 /**
- * Разрешение экспорта карты: «авто» (натуральный размер рендера) или
- * ручной ввод Ш×В в пикселях 64..4096. Флаг `lock` связывает пропорции:
- * при включённом ввод одной стороны пересчитывает вторую.
+ * Разрешение экспорта.
+ * Авто — размер SVG × `pixelScale` (для карты это 2).
+ * Ручной режим: пользователь задаёт ширину или высоту, вторая сторона
+ * считается по пропорции кадра и не обрезается отдельно.
  */
-export function useImageSize(natural: { width: number; height: number }) {
-  const override = ref<ImageSizeOverride>(readStoredSize());
-  const lock = ref(true);
+export function useImageSize(diagram: MaybeRef<ImageSize>, pixelScale: MaybeRef<number> = 1) {
+  const pin = ref<SizePin | null>(readStoredPin());
   const transparent = ref(readStoredTransparent());
 
-  const activeSize = computed<ImageSize>(() => override.value ?? natural);
-  const isCustom = computed(() => override.value !== null);
+  const frame = computed(() => toValue(diagram));
+  const scale = computed(() => toValue(pixelScale));
+  const aspect = computed(() => diagramAspect(frame.value));
+  const naturalSize = computed(() => scaledExportSize(frame.value, scale.value));
+
+  const activeSize = computed<ImageSize>(() => {
+    if (!pin.value) return naturalSize.value;
+    return sizeFromSide(pin.value.axis, pin.value.value, aspect.value);
+  });
+
+  const override = computed<ImageSizeOverride>(() => (pin.value ? activeSize.value : null));
+  const isCustom = computed(() => pin.value !== null);
 
   function setTransparent(value: boolean): void {
     transparent.value = value;
@@ -64,44 +78,20 @@ export function useImageSize(natural: { width: number; height: number }) {
     }
   }
 
-  function setSize(width: number, height: number): void {
-    override.value = { width: clampSide(width), height: clampSide(height) };
-  }
-
-  /** Меняет ширину; при замке высота пересчитывается по пропорции. */
   function setWidth(width: number): void {
-    if (lock.value) {
-      const base = activeSize.value;
-      const ratio = base.width > 0 ? base.height / base.width : 1;
-      const next = clampSide(width);
-      setSize(next, clampSide(next * ratio));
-      return;
-    }
-    setSize(width, activeSize.value.height);
+    pin.value = { axis: "width", value: width };
   }
 
-  /** Меняет высоту; при замке ширина пересчитывается по пропорции. */
   function setHeight(height: number): void {
-    if (lock.value) {
-      const base = activeSize.value;
-      const ratio = base.height > 0 ? base.width / base.height : 1;
-      const next = clampSide(height);
-      setSize(clampSide(next * ratio), next);
-      return;
-    }
-    setSize(activeSize.value.width, height);
+    pin.value = { axis: "height", value: height };
   }
 
   function resetSize(): void {
-    override.value = null;
-  }
-
-  function setLock(value: boolean): void {
-    lock.value = value;
+    pin.value = null;
   }
 
   watch(
-    override,
+    pin,
     (value) => {
       try {
         if (value) {
@@ -117,16 +107,14 @@ export function useImageSize(natural: { width: number; height: number }) {
   );
 
   return {
+    naturalSize,
     override,
-    lock,
     transparent,
     activeSize,
     isCustom,
-    setSize,
     setWidth,
     setHeight,
     resetSize,
-    setLock,
     setTransparent,
   };
 }

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout } from "@/core/layout/layout";
-import { renderParts, renderSvg } from "@/core/render/svg";
+import { measureExportSize, renderParts, renderSvg } from "@/core/render/svg";
 import { THEMES, type ThemeName } from "@/core/theme";
 import { emptySelection, type Selection } from "@/core/selection";
 
@@ -47,6 +47,16 @@ describe("SVG-рендер: свойства", () => {
     const a = renderSvg(doc, layout, { theme: THEMES.light });
     const b = renderSvg(doc, layout, { theme: THEMES.light });
     expect(a).toBe(b);
+  });
+
+  it("размер экспорта совпадает с width/height SVG, не с заглушкой 800×600", () => {
+    const options = { theme: THEMES.light, padding: 16, legend: true as const };
+    const size = measureExportSize(doc, layout, options);
+    const svg = renderSvg(doc, layout, options);
+    expect(svg).toContain(`width="${size.width}"`);
+    expect(svg).toContain(`height="${size.height}"`);
+    expect(size.width).not.toBe(800);
+    expect(size.height).not.toBe(600);
   });
 
   it("слои независимы и в правильном порядке", () => {

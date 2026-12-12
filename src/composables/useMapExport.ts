@@ -4,6 +4,7 @@ import type { PowerMapDoc } from "@/core/model/doc";
 import type { Theme } from "@/core/theme";
 import { renderSvg } from "@/core/render/svg";
 import { rasterizeSvgToPng, resizeSvgExport, scaleSvgExport } from "@/core/export/raster";
+import { EXPORT_PADDING, EXPORT_PIXEL_SCALE } from "@/core/export/size";
 import { downloadText, safeFileBase, saveTextFile } from "@/core/files";
 
 function downloadBlob(blob: Blob, fileName: string): void {
@@ -29,7 +30,7 @@ export function useMapExport(deps: {
     if (!doc || !layout) return null;
     return renderSvg(doc, layout, {
       theme: deps.themeTokens.value,
-      padding: opts.padding ?? 16,
+      padding: opts.padding ?? EXPORT_PADDING,
       background: opts.background,
       view: deps.cardView.value,
       legend: true,
@@ -43,7 +44,7 @@ export function useMapExport(deps: {
       return;
     }
     const custom = opts.size ?? null;
-    const svg = custom ? resizeSvgExport(raw, custom) : scaleSvgExport(raw, opts.scale ?? 1);
+    const svg = custom ? resizeSvgExport(raw, custom) : scaleSvgExport(raw, opts.scale ?? EXPORT_PIXEL_SCALE);
     const suffix = custom ? `@${custom.width}x${custom.height}` : opts.scale === 2 ? "@2x" : "";
     const name = `${safeFileBase(deps.doc.value.meta.title, "powermap")}${suffix}.svg`;
     try {
@@ -62,12 +63,12 @@ export function useMapExport(deps: {
   }
 
   async function exportPng(opts: { scale?: number; transparent?: boolean; size?: { width: number; height: number } | null } = {}): Promise<void> {
-    const svg = buildSvg({ background: !opts.transparent, padding: 12 });
+    const svg = buildSvg({ background: !opts.transparent });
     if (!svg || !deps.doc.value) {
       deps.say("Нет карты для PNG");
       return;
     }
-    const scale = opts.scale ?? 2;
+    const scale = opts.scale ?? EXPORT_PIXEL_SCALE;
     const custom = opts.size ?? null;
     try {
       deps.say("Собираю PNG…");

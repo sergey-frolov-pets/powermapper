@@ -34,7 +34,6 @@ function mountSidebar() {
         cardView: "full",
         activeSize: { width: 800, height: 600 },
         sizeCustom: false,
-        sizeLock: false,
         saveState: "saved",
         canUndo: false,
         canRedo: false,

@@ -17,6 +17,8 @@ import { useFileIo } from "@/composables/useFileIo";
 import { useLibraryBackup } from "@/composables/useLibraryBackup";
 import { useLibraryTree } from "@/composables/useLibraryTree";
 import { useImageSize } from "@/composables/useImageSize";
+import { EXPORT_PADDING, EXPORT_PIXEL_SCALE } from "@/core/export/size";
+import { measureExportSize } from "@/core/render/svg";
 import { useMapExport } from "@/composables/useMapExport";
 import { parseMermaid } from "@/core/parse/adapter";
 import { exportMermaid } from "@/core/parse/mermaid-export";
@@ -123,12 +125,29 @@ const {
   refresh: refreshLibrary,
 } = libraryTreeApi;
 const mapExport = useMapExport({ doc, layout, themeTokens, cardView, say });
-const imageSize = useImageSize({ width: 800, height: 600 });
+const exportDiagram = computed(() => {
+  if (!doc.value || !layout.value) return { width: 800, height: 600 };
+  return measureExportSize(doc.value, layout.value, {
+    theme: themeTokens.value,
+    view: cardView.value,
+    padding: EXPORT_PADDING,
+    legend: true,
+  });
+});
+const imageSize = useImageSize(exportDiagram, EXPORT_PIXEL_SCALE);
 function downloadSvg(): void {
-  void mapExport.exportSvg({ scale: 2, transparent: imageSize.transparent.value, size: imageSize.override.value });
+  void mapExport.exportSvg({
+    scale: EXPORT_PIXEL_SCALE,
+    transparent: imageSize.transparent.value,
+    size: imageSize.override.value,
+  });
 }
 function downloadPng(): void {
-  void mapExport.exportPng({ scale: 2, transparent: imageSize.transparent.value, size: imageSize.override.value });
+  void mapExport.exportPng({
+    scale: EXPORT_PIXEL_SCALE,
+    transparent: imageSize.transparent.value,
+    size: imageSize.override.value,
+  });
 }
 const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 const hasPresentationTracks = computed(() =>
@@ -255,7 +274,6 @@ function resetPhoto(): void {
 }
 function setExportSizeWidth(v: number): void { imageSize.setWidth(v); }
 function setExportSizeHeight(v: number): void { imageSize.setHeight(v); }
-function setExportSizeLock(v: boolean): void { imageSize.setLock(v); }
 function setExportSizeTransparent(v: boolean): void { imageSize.setTransparent(v); }
 function resetExportSize(): void { imageSize.resetSize(); }
 
@@ -382,9 +400,9 @@ function onMapPropsExport(): void {
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-new="startNew"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
       @download-svg="downloadSvg" @download-png="downloadPng"
-      :active-size="imageSize.activeSize.value" :size-custom="imageSize.isCustom.value" :size-lock="imageSize.lock.value" :size-transparent="imageSize.transparent.value"
+      :active-size="imageSize.activeSize.value" :size-custom="imageSize.isCustom.value" :size-transparent="imageSize.transparent.value"
       @export-size-width="setExportSizeWidth" @export-size-height="setExportSizeHeight"
-      @export-size-lock="setExportSizeLock" @export-size-transparent="setExportSizeTransparent" @export-size-reset="resetExportSize"
+      @export-size-transparent="setExportSizeTransparent" @export-size-reset="resetExportSize"
       @present="present.start(); drawerOpen = false" @present-edit="present.startEdit(); drawerOpen = false" @present-stop="present.stop()"
       @present-export-gif="present.session.onExportGif()" @present-export-html="present.session.onExportHtml()"
       @present-rebuild="present.regenerate()"

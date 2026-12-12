@@ -442,6 +442,19 @@ function contentBounds(
   };
 }
 
+/** Ширина и высота SVG-экспорта: те же числа, что попадут в атрибуты корневого svg. */
+export function measureExportSize(
+  doc: PowerMapDoc,
+  layout: LayoutResult,
+  options: RenderOptions = {},
+): { width: number; height: number } {
+  const padding = options.padding ?? 0;
+  const legend = options.legend === true ? measureScoreLegend(doc) : null;
+  const comms = buildComms(doc, layout);
+  const bounds = contentBounds(doc, layout, legend, comms, padding);
+  return { width: Number(n(bounds.width)), height: Number(n(bounds.height)) };
+}
+
 export function renderParts(
   doc: PowerMapDoc,
   layout: LayoutResult,
