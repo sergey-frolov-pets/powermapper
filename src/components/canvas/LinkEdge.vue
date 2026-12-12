@@ -82,6 +82,7 @@ const lines = computed(() => labelLines.value.length);
   stroke-width: 3px;
   stroke-linejoin: round;
   pointer-events: none;
+  text-decoration: none;
 }
 .edge-label.draggable {
   cursor: grab;
