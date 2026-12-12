@@ -50,6 +50,7 @@ defineProps<{
   importText: string;
   issues: ExtParseError[];
   sourceText: string;
+  sourceOpen: boolean;
   stripBuilderOpen: boolean;
   mapPropsOpen: boolean;
   excelOpen: boolean;
@@ -77,6 +78,7 @@ const emit = defineEmits<{
   mapProps: [props: MapProps];
   mapPropsExport: [];
   closeMapProps: [];
+  closeSource: [];
   closeExcel: [];
   excelApply: [payload: { doc: PowerMapDoc; issues: ImportIssue[]; diff: ImportDiff }];
   closePhotos: [];
@@ -186,20 +188,32 @@ const emit = defineEmits<{
     @save="emit('saveMmd', $event)"
   />
 
-  <details v-if="doc" class="source">
-    <summary>Mermaid-представление</summary>
-    <div class="source-actions">
-      <SidebarIconButton
-        :name="sourceCopied ? 'check' : 'clipboard-copy'"
-        :label="tip(sourceCopied ? 'source.copied' : 'source.copy')"
-        @click="copySource(sourceText)"
-      />
-      <SidebarIconButton
-        name="file-text"
-        :label="tip('source.download')"
-        @click="downloadTextFile(sourceText, 'powermap.mmd', 'text/plain')"
-      />
+  <div
+    v-if="doc && sourceOpen"
+    class="source-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="mermaid-source-title"
+    @pointerdown.self="emit('closeSource')"
+  >
+    <div class="source-dialog">
+      <header class="source-head">
+        <h2 id="mermaid-source-title">Mermaid-представление</h2>
+        <div class="source-actions">
+          <SidebarIconButton
+            :name="sourceCopied ? 'check' : 'clipboard-copy'"
+            :label="tip(sourceCopied ? 'source.copied' : 'source.copy')"
+            @click="copySource(sourceText)"
+          />
+          <SidebarIconButton
+            name="file-text"
+            :label="tip('source.download')"
+            @click="downloadTextFile(sourceText, 'powermap.mmd', 'text/plain')"
+          />
+          <button type="button" class="source-close" aria-label="Закрыть" @click="emit('closeSource')">×</button>
+        </div>
+      </header>
+      <pre>{{ sourceText }}</pre>
     </div>
-    <pre>{{ sourceText }}</pre>
-  </details>
+  </div>
 </template>

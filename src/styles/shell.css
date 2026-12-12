@@ -315,11 +315,6 @@ body.pm-library-modal .library-tree {
   font-weight: 500;
   color: var(--ui-ink-3);
 }
-.map-props-open {
-  width: 100%;
-  margin: 0 0 var(--ui-s2);
-  justify-content: flex-start;
-}
 .icon-row,
 .menu-icons {
   display: flex;
@@ -768,36 +763,67 @@ svg .link {
   margin-top: var(--ui-s1);
 }
 
-/* --- Исходник Mermaid внизу. min-width: 0 — длинная строка не раздвигает экран. --- */
-.source {
-  grid-column: 1 / -1;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  font-size: var(--ui-text-sm);
-  background: var(--ui-surface);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-r-md);
-  padding: 0 var(--ui-s3);
+/* --- Исходник Mermaid: модалка по кнопке в сайдбаре, не шире экрана. --- */
+.source-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ui-s4);
+  background: rgba(13, 17, 23, 0.5);
 }
-.source summary {
-  padding: var(--ui-s2) 0;
-  cursor: pointer;
-  color: var(--ui-ink-2);
-  font-size: var(--ui-text-sm);
+.source-dialog {
+  width: min(720px, 96vw);
+  max-height: min(80vh, 900px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-lg);
+  box-shadow: var(--ui-shadow-2);
+  padding: var(--ui-s3);
+}
+.source-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s2);
+  margin-bottom: var(--ui-s2);
+}
+.source-head h2 {
+  margin: 0;
+  font-size: var(--ui-text-md);
+  font-weight: 600;
 }
 .source-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--ui-s2);
-  margin-bottom: var(--ui-s2);
   max-width: 100%;
 }
-.source pre {
+.source-close {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: var(--ui-r-sm);
+  background: transparent;
+  color: var(--ui-ink-2);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.source-dialog pre {
   max-width: 100%;
-  max-height: 220px;
+  min-height: 0;
+  flex: 1;
   overflow: auto;
-  margin: 0 0 var(--ui-s3);
+  margin: 0;
   padding: var(--ui-s3);
   background: var(--ui-surface-2);
   color: var(--ui-ink);
@@ -842,7 +868,7 @@ svg .link {
 @media (max-width: 900px) {
   .app {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 0;
     padding: 0;
     padding-top: env(safe-area-inset-top);
@@ -1004,24 +1030,9 @@ svg .link {
     flex: 1 1 140px;
   }
 
-  /* Панель исходника: видна снизу и не шире экрана. */
-  .source {
-    max-height: 40vh;
-    overflow: auto;
-    margin: 0;
-    border-radius: 0;
-    border-left: none;
-    border-right: none;
-    border-bottom: none;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .source summary {
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-  }
-  .source pre {
-    max-height: 28vh;
+  .source-modal {
+    padding: var(--ui-s3);
+    padding-bottom: calc(var(--ui-s3) + env(safe-area-inset-bottom));
   }
 
   /* iOS: без подсветки и «увеличения» по долгому тапу на обвязке. */

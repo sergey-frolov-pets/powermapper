@@ -76,6 +76,7 @@ const importOpen = ref(false);
 const importText = ref(SAMPLE_TEAMS);
 const stripBuilderOpen = ref(false);
 const mapPropsOpen = ref(false);
+const sourceOpen = ref(false);
 const excelOpen = ref(false);
 const photos = usePhotoImport({ doc, applyDoc, say });
 const {
@@ -299,6 +300,7 @@ shortcuts.register({
     if (cancelLabelMove()) return;
     if (dismissSpot()) return;
     if (dismissPanel()) return;
+    if (sourceOpen.value) { sourceOpen.value = false; return; }
     if (mapPropsOpen.value) { mapPropsOpen.value = false; return; }
     if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
@@ -394,6 +396,7 @@ function onMapPropsExport(): void {
       @toggle-comms="toggleComms" @toggle-legend="toggleLegend"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @open-map-props="mapPropsOpen = true; drawerOpen = false"
+      @open-mermaid="sourceOpen = true; drawerOpen = false"
       @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
       @relayout="relayoutAll" @open-doc="openSavedDoc"
       @save-folder="saveFolder" @delete-folder="removeFolder"
@@ -433,7 +436,7 @@ function onMapPropsExport(): void {
     <AppDialogs
       :team-dialog="teamDialog" :team-delete="teamDelete"
       :pending-groups="pendingGroups" :doc="doc" :import-open="importOpen" :import-text="importText"
-      :issues="issues" :source-text="sourceText" :strip-builder-open="stripBuilderOpen" :map-props-open="mapPropsOpen" :excel-open="excelOpen" :photos-open="photosOpen"
+      :issues="issues" :source-text="sourceText" :source-open="sourceOpen" :strip-builder-open="stripBuilderOpen" :map-props-open="mapPropsOpen" :excel-open="excelOpen" :photos-open="photosOpen"
       :photo-match-open="photoMatchOpen" :photo-index="photoIndex"
       :mmd-dialog-open="mmdDialogOpen" :mmd-profile="mmdProfile"
       @group-file="onGroupFile"
@@ -443,6 +446,7 @@ function onMapPropsExport(): void {
       @submit-import="loadSource(importText)" @strip-update="onStripUpdate"
       @close-strip-builder="stripBuilderOpen = false"
       @map-props="onMapProps" @map-props-export="onMapPropsExport" @close-map-props="mapPropsOpen = false"
+      @close-source="sourceOpen = false"
       @close-excel="excelOpen = false" @excel-apply="onExcelApply"
       @close-photos="photosOpen = false" @photos-indexed="onPhotosIndexed"
       @close-photo-match="photoMatchOpen = false" @back-photo-match="backPhotoMatch"
