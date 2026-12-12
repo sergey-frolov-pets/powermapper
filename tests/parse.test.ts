@@ -203,6 +203,56 @@ describe("exportMermaid", () => {
     expect(rel.via).toEqual([{ x: 10, y: 20 }, { x: 30, y: 40 }]);
   });
 
+  it("подчинение с якорями не становится карточкой", () => {
+    const res = parseMermaid(`powermap
+title Карта влияния
+company Север
+legend off
+team front "Front Office" fill=#f6f8fa stroke=#0969da
+team back "Back Office" fill=#fef6e7 stroke=#bf8700
+link supporter color=#1a7f37 style=solid label=сторонник width=1.4
+link blocker color=#cf222e style=dash label=блокер width=1.4
+ceo [Иван Петров|Генеральный директор] role=D influence=L action=U attitude=++ gender=m team=front
+cfo [Ольга Орлова|Финансовый директор] role=A influence=M action=S attitude=+ gender=f team=front
+ops [Пётр Сидоров|Операционный директор] role=D influence=M action=S attitude=0 gender=m team=back
+dev [Мария Ким|Руководитель разработки] role=U influence=S action=M attitude=+ gender=f team=back
+hr [Анна Белова|HR-директор] role=A influence=S action=U attitude=0 gender=f team=back
+ceo -> cfo
+ceo -> ops fromSide=bottom toSide=left fromAlong=42 toAlong=269.58
+ceo -> hr
+ops -> dev
+cfo -supporter-> ceo label=бюджет labelAt=-94,166
+dev -blocker-> ops label=релиз labelAt=213,386
+hr -supporter-> ceo label=найм fromSide=top toSide=right fromAlong=360.29 toAlong=93.71 labelAt=205,91
+`);
+    expect(res.ok, res.errors.map((e) => e.message).join("; ")).toBe(true);
+    const doc = res.doc!;
+    expect(doc.people.map((p) => p.id)).toEqual(["ceo", "cfo", "ops", "dev", "hr"]);
+    const ops = doc.relations.find((r) => r.from === "ceo" && r.to === "ops" && r.kind === "reports")!;
+    expect(ops.fromSide).toBe("bottom");
+    expect(ops.toSide).toBe("left");
+    expect(ops.fromAlong).toBe(42);
+    expect(ops.toAlong).toBe(269.58);
+    const hire = doc.relations.find((r) => r.label === "найм")!;
+    expect(hire.linkType).toBe("supporter");
+    expect(hire.fromSide).toBe("top");
+    expect(hire.toSide).toBe("right");
+    expect(hire.fromAlong).toBe(360.29);
+    expect(hire.toAlong).toBe(93.71);
+    expect(hire.labelAt).toEqual({ x: 205, y: 91 });
+    const budget = doc.relations.find((r) => r.label === "бюджет")!;
+    expect(budget.labelAt).toEqual({ x: -94, y: 166 });
+    const release = doc.relations.find((r) => r.label === "релиз")!;
+    expect(release.linkType).toBe("blocker");
+    expect(release.labelAt).toEqual({ x: 213, y: 386 });
+    const again = parseMermaid(exportMermaid(doc));
+    expect(again.ok).toBe(true);
+    expect(again.doc!.people.map((p) => p.id)).toEqual(doc.people.map((p) => p.id));
+    const opsAgain = again.doc!.relations.find((r) => r.from === "ceo" && r.to === "ops")!;
+    expect(opsAgain.fromSide).toBe("bottom");
+    expect(opsAgain.fromAlong).toBe(42);
+  });
+
   it("битый via не ломает разбор связи", () => {
     const res = parseMermaid(
       "powermap\nДиректор [Иван]\nФинансы [Ольга]\nДиректор -enemy-> Финансы via=abc,10;5,5\n",

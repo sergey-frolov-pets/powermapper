@@ -103,7 +103,10 @@ function renderDefs(): string {
 function renderStyle(theme: Theme): string {
   return [
     "<style>",
-    `text{font-family:${FONT_STACK};fill:${theme.ink}}`,
+    // fill только не у подписей связей: правило `text { fill }` перебивает
+    // атрибут fill, и «бюджет»/«релиз» становятся цветом текста, а не связи.
+    `text{font-family:${FONT_STACK}}`,
+    `text:not(.edge-label){fill:${theme.ink}}`,
     // Кегль привязан к виду: общий .name/.title перебивал атрибуты полной
     // карточки (12/10) компактными 14/12, и подпись вылезала за узкий кадр.
     `.card-compact .name{font-size:${NAME_FONT}px;font-weight:600}`,

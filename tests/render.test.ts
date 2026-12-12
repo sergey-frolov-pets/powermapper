@@ -50,6 +50,14 @@ describe("SVG-рендер: свойства", () => {
     expect(a).toBe(b);
   });
 
+  it("цвет подписи связи не перебивается заливкой всего текста", () => {
+    const svg = renderSvg(doc, layout, { theme: THEMES.light });
+    expect(svg).toContain("text:not(.edge-label){fill:#1f2328}");
+    expect(svg).not.toMatch(/text\{[^}]*fill:/);
+    const label = svg.match(/<text class="edge-label"[^>]*fill="(#[0-9a-fA-F]+)"/);
+    expect(label?.[1]?.toLowerCase()).not.toBe(THEMES.light.ink.toLowerCase());
+  });
+
   it("полная карточка в SVG берёт свой кегль, а не компактный 14/12", () => {
     const svg = renderSvg(doc, layout, { theme: THEMES.light });
     expect(svg).toContain(`.card-full .name{font-size:${FULL_NAME_FONT}px;font-weight:700}`);
