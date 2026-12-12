@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { useAppLocale } from "@/composables/useAppLocale";
 import { tt } from "@/constants/tooltipMessages";
+import ActionIcon from "@/components/icons/ActionIcon.vue";
 import LinkStylesEditor from "@/components/LinkStylesEditor.vue";
 import LibraryPanel from "@/components/shell/LibraryPanel.vue";
+import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
 import SidebarMenu from "@/components/shell/SidebarMenu.vue";
 import ExportSizeControls from "@/components/shell/ExportSizeControls.vue";
-import { CARD_VIEWS, CARD_VIEW_LABELS, type CardView } from "@/core/layout";
+import { CARD_VIEWS, type CardView } from "@/core/layout";
 import type { FolderSavePayload } from "@/composables/useLibraryTree";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
-import { THEMES, THEME_NAMES, type ThemeName } from "@/core/theme";
+import { THEME_NAMES, type ThemeName } from "@/core/theme";
 import type { SaveState } from "@/composables/useDocumentSession";
 import type { ImageSize } from "@/composables/useImageSize";
 import type { SnapshotListItem } from "@/composables/useLibraryBackup";
@@ -78,7 +80,7 @@ const emit = defineEmits<{
   redo: [];
   "update:theme": [name: ThemeName];
   "update:cardView": [view: CardView];
-  toggleComms: [e: Event];
+  toggleComms: [];
   toggleLegend: [];
   openStripBuilder: [];
   addLinkType: [];
@@ -133,7 +135,7 @@ function formatSnap(ts: number): string {
             v-if="hasPresentationTracks"
             class="pres-dot"
             :title="ttT('sidebar.hasTracks')"
-            aria-label="Презентация"
+            :aria-label="ttT('sidebar.hasTracks')"
           >▶</span>
           <span
             class="save-dot"
@@ -142,28 +144,34 @@ function formatSnap(ts: number): string {
           />
         </p>
       </div>
-      <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">×</button>
+      <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">
+        <ActionIcon name="close" />
+      </button>
     </header>
 
     <!-- Primary: карта и обмен файлами -->
     <section class="panel">
       <h2 class="panel-title">Карта</h2>
-      <button type="button" class="btn btn-primary" data-testid="new-map" @click="emit('startNew')">
-        Новая карта
-      </button>
-      <div class="menu-row" role="group" aria-label="Обмен файлами">
-        <SidebarMenu :label="ttT('sidebar.import')" :title="ttT('sidebar.import')" test-id="menu-import">
-          <template #icon>↓ Импорт</template>
+      <div class="icon-row" role="toolbar" aria-label="Карта">
+        <SidebarIconButton
+          primary
+          name="file-plus"
+          :label="ttT('sidebar.newMap')"
+          test-id="new-map"
+          @click="emit('startNew')"
+        />
+        <SidebarMenu icon="import" :label="ttT('sidebar.import')" :title="ttT('sidebar.import')" test-id="menu-import">
           <template #default="{ close }">
-            <button type="button" role="menuitem" @click="emit('toggleImport'); close()">Mermaid</button>
-            <button type="button" role="menuitem" data-testid="open-excel" @click="emit('openExcel'); close()">Excel</button>
-            <button type="button" role="menuitem" data-testid="open-photos" @click="emit('openPhotos'); close()">Фото</button>
-            <button type="button" role="menuitem" data-testid="open-json" @click="emit('openJson'); close()">JSON</button>
-            <button type="button" role="menuitem" data-testid="restore-zip" @click="emit('restoreZip'); close()">Из ZIP</button>
+            <div class="menu-icons" role="menu">
+              <SidebarIconButton name="file-code" :label="ttT('sidebar.import.mermaid')" @click="emit('toggleImport'); close()" />
+              <SidebarIconButton name="sheet" :label="ttT('sidebar.import.excel')" test-id="open-excel" @click="emit('openExcel'); close()" />
+              <SidebarIconButton name="image" :label="ttT('sidebar.import.photos')" test-id="open-photos" @click="emit('openPhotos'); close()" />
+              <SidebarIconButton name="code" :label="ttT('sidebar.import.json')" test-id="open-json" @click="emit('openJson'); close()" />
+              <SidebarIconButton name="archive" :label="ttT('sidebar.import.zip')" test-id="restore-zip" @click="emit('restoreZip'); close()" />
+            </div>
           </template>
         </SidebarMenu>
-        <SidebarMenu :label="ttT('sidebar.export')" :title="ttT('sidebar.export')" :disabled="!doc" test-id="menu-export">
-          <template #icon>↑ Экспорт</template>
+        <SidebarMenu icon="export" :label="ttT('sidebar.export')" :title="ttT('sidebar.export')" :disabled="!doc" test-id="menu-export">
           <template #default="{ close }">
             <ExportSizeControls
               :active-size="activeSize"
@@ -177,18 +185,30 @@ function formatSnap(ts: number): string {
               @set-transparent="emit('exportSizeTransparent', $event)"
               @reset="emit('exportSizeReset')"
             />
-            <button type="button" role="menuitem" :disabled="!doc" @click="emit('downloadSvg'); close()">SVG</button>
-            <button type="button" role="menuitem" data-testid="download-png" :disabled="!doc" @click="emit('downloadPng'); close()">PNG</button>
-            <button type="button" role="menuitem" data-testid="save-mmd" :disabled="!doc" @click="emit('saveMmd'); close()">.mmd</button>
-            <button type="button" role="menuitem" data-testid="save-json" :disabled="!doc" @click="emit('saveJson'); close()">JSON</button>
-            <button type="button" role="menuitem" data-testid="backup-zip" @click="emit('backupZip'); close()">Бэкап ZIP</button>
-            <button type="button" role="menuitem" data-testid="save-snapshot" :disabled="!doc" @click="emit('snapshot'); close()">Снапшот</button>
+            <div class="menu-icons" role="menu">
+              <SidebarIconButton name="file-image" :label="ttT('sidebar.export.svg')" :disabled="!doc" @click="emit('downloadSvg'); close()" />
+              <SidebarIconButton name="image-down" :label="ttT('sidebar.export.png')" test-id="download-png" :disabled="!doc" @click="emit('downloadPng'); close()" />
+              <SidebarIconButton name="file-text" :label="ttT('sidebar.export.mmd')" test-id="save-mmd" :disabled="!doc" @click="emit('saveMmd'); close()" />
+              <SidebarIconButton name="code" :label="ttT('sidebar.export.json')" test-id="save-json" :disabled="!doc" @click="emit('saveJson'); close()" />
+              <SidebarIconButton name="archive" :label="ttT('sidebar.export.zip')" test-id="backup-zip" @click="emit('backupZip'); close()" />
+              <SidebarIconButton name="camera" :label="ttT('sidebar.export.snapshot')" test-id="save-snapshot" :disabled="!doc" @click="emit('snapshot'); close()" />
+            </div>
           </template>
         </SidebarMenu>
-      </div>
-      <div v-if="doc" class="actions-history" role="group" aria-label="История">
-        <button type="button" class="btn btn-quiet" :disabled="!canUndo" :title="undoTitle" @click="emit('undo')">↶ Отменить</button>
-        <button type="button" class="btn btn-quiet" :disabled="!canRedo" :title="redoTitle" @click="emit('redo')">↷ Повторить</button>
+        <SidebarIconButton
+          v-if="doc"
+          name="undo"
+          :label="undoTitle || ttT('sidebar.undo')"
+          :disabled="!canUndo"
+          @click="emit('undo')"
+        />
+        <SidebarIconButton
+          v-if="doc"
+          name="redo"
+          :label="redoTitle || ttT('sidebar.redo')"
+          :disabled="!canRedo"
+          @click="emit('redo')"
+        />
       </div>
     </section>
 
@@ -214,36 +234,42 @@ function formatSnap(ts: number): string {
     <!-- Presentation: own zone, not mixed with file export -->
     <section v-if="doc" class="panel panel-present">
       <h2 class="panel-title">Презентация</h2>
-      <button
-        type="button"
-        class="btn"
-        :class="presentOpen ? 'btn-active' : 'btn-primary'"
-        data-testid="open-present"
-        @click="presentOpen ? emit('presentStop') : emit('present')"
-      >
-        {{ presentOpen ? "Закрыть презентацию" : "Запустить" }}
-      </button>
-      <button
-        type="button"
-        class="btn"
-        :disabled="!doc"
-        data-testid="present-edit"
-        @click="emit('presentEdit')"
-      >
-        Редактировать презентацию
-      </button>
-      <div class="menu-row">
-        <button type="button" class="btn btn-quiet btn-flex" data-testid="present-rebuild" @click="emit('presentRebuild')">
-          Сцены заново
-        </button>
-      </div>
-      <div class="menu-row">
-        <button type="button" class="btn btn-quiet btn-flex" data-testid="present-gif" :disabled="!hasPresentationTracks" @click="emit('presentExportGif')">
-          GIF
-        </button>
-        <button type="button" class="btn btn-quiet btn-flex" data-testid="present-html" :disabled="!hasPresentationTracks" @click="emit('presentExportHtml')">
-          HTML
-        </button>
+      <div class="icon-row" role="toolbar" aria-label="Презентация">
+        <SidebarIconButton
+          :primary="!presentOpen"
+          :pressed="presentOpen"
+          :name="presentOpen ? 'stop' : 'play'"
+          :label="presentOpen ? ttT('sidebar.presentStop') : ttT('sidebar.presentStart')"
+          test-id="open-present"
+          @click="presentOpen ? emit('presentStop') : emit('present')"
+        />
+        <SidebarIconButton
+          name="edit"
+          :label="ttT('sidebar.presentEdit')"
+          :disabled="!doc"
+          test-id="present-edit"
+          @click="emit('presentEdit')"
+        />
+        <SidebarIconButton
+          name="rotate"
+          :label="ttT('sidebar.presentRebuild')"
+          test-id="present-rebuild"
+          @click="emit('presentRebuild')"
+        />
+        <SidebarIconButton
+          name="film"
+          :label="ttT('sidebar.presentGif')"
+          test-id="present-gif"
+          :disabled="!hasPresentationTracks"
+          @click="emit('presentExportGif')"
+        />
+        <SidebarIconButton
+          name="file-code"
+          :label="ttT('sidebar.presentHtml')"
+          test-id="present-html"
+          :disabled="!hasPresentationTracks"
+          @click="emit('presentExportHtml')"
+        />
       </div>
     </section>
 
@@ -251,69 +277,73 @@ function formatSnap(ts: number): string {
       <h2 class="panel-title">Вид</h2>
       <div class="field">
         <span class="field-label">Тема</span>
-        <div class="seg" role="group" aria-label="Тема холста">
-          <button
+        <div class="icon-row" role="group" aria-label="Тема холста">
+          <SidebarIconButton
             v-for="name in THEME_NAMES"
             :key="name"
-            type="button"
-            class="seg-btn"
-            :class="{ on: theme === name }"
-            :aria-pressed="theme === name"
+            :name="name === 'light' ? 'sun' : name === 'dark' ? 'moon' : 'contrast'"
+            :pressed="theme === name"
+            :label="name === 'light' ? ttT('sidebar.theme.light') : name === 'dark' ? ttT('sidebar.theme.dark') : ttT('sidebar.theme.mono')"
+            :test-id="`sidebar-theme-${name}`"
             @click="emit('update:theme', name)"
-          >
-            {{ THEMES[name].label }}
-          </button>
+          />
         </div>
       </div>
       <div class="field">
         <span class="field-label">Карточки</span>
-        <div class="seg" role="group" aria-label="Вид карточек">
-          <button
+        <div class="icon-row" role="group" aria-label="Вид карточек">
+          <SidebarIconButton
             v-for="v in CARD_VIEWS"
             :key="v"
-            type="button"
-            class="seg-btn"
-            :class="{ on: cardView === v }"
-            :aria-pressed="cardView === v"
-            :title="v === 'full' ? ttT('sidebar.viewFull') : ttT('sidebar.viewCompact')"
+            :name="v === 'full' ? 'id-card' : 'rows'"
+            :pressed="cardView === v"
+            :label="v === 'full' ? ttT('sidebar.viewFull') : ttT('sidebar.viewCompact')"
+            :test-id="`sidebar-cards-${v}`"
             @click="emit('update:cardView', v)"
-          >
-            {{ CARD_VIEW_LABELS[v] }}
-          </button>
+          />
         </div>
       </div>
-      <template v-if="doc">
-        <button
+      <div v-if="doc" class="icon-row">
+        <SidebarIconButton
           v-if="cardView === 'full'"
-          type="button"
-          class="btn"
-          :class="{ 'btn-active': doc.legend.on }"
-          data-testid="toggle-legend"
-          :aria-pressed="doc.legend.on"
+          name="list"
+          :pressed="doc.legend.on"
+          :label="doc.legend.on ? ttT('sidebar.legend.hide') : ttT('sidebar.legend.show')"
+          test-id="toggle-legend"
           @click="emit('toggleLegend')"
-        >
-          {{ doc.legend.on ? "✓ Легенда на карте" : "Добавить легенду" }}
-        </button>
-        <label class="toggle">
-          <input type="checkbox" :checked="doc.comms" @change="emit('toggleComms', $event)" />
-          <span>Таблица коммуникаций</span>
-        </label>
-      </template>
+        />
+        <SidebarIconButton
+          name="table-paste"
+          :pressed="doc.comms"
+          :label="doc.comms ? ttT('sidebar.comms.hide') : ttT('sidebar.comms.show')"
+          test-id="toggle-comms"
+          @click="emit('toggleComms')"
+        />
+      </div>
     </section>
 
     <section v-if="doc" class="panel">
       <h2 class="panel-title">Инструменты</h2>
-      <button type="button" class="btn" title="L" @click="emit('relayout', true)">{{ ttT('sidebar.align') }}</button>
-      <button type="button" class="btn" @click="emit('relayout', false)">Разложить всё заново</button>
-      <button
-        type="button"
-        class="btn"
-        data-testid="open-strip-builder"
-        title="Состав чипов на карточках и легенда"
-        @click="emit('openStripBuilder')"
-      >
-        {{ ttT('sidebar.chips') }}
-      </button>
+      <div class="icon-row" role="toolbar" aria-label="Инструменты">
+        <SidebarIconButton
+          name="center-line"
+          :label="ttT('sidebar.align')"
+          test-id="sidebar-align"
+          @click="emit('relayout', true)"
+        />
+        <SidebarIconButton
+          name="layout"
+          :label="ttT('sidebar.relayout')"
+          test-id="sidebar-relayout"
+          @click="emit('relayout', false)"
+        />
+        <SidebarIconButton
+          name="builder"
+          :label="ttT('sidebar.chips')"
+          test-id="open-strip-builder"
+          @click="emit('openStripBuilder')"
+        />
+      </div>
       <LinkStylesEditor
         :doc="doc"
         @add="emit('addLinkType')"
@@ -329,28 +359,35 @@ function formatSnap(ts: number): string {
           v-for="s in snapshots"
           :key="s.id"
           type="button"
-          class="doc"
-          :title="s.label"
+          class="doc snap-btn"
+          :title="ttT('sidebar.snap.restore')"
+          :aria-label="`${ttT('sidebar.snap.restore')}: ${formatSnap(s.createdAt)} ${s.label}`"
           @click="emit('restoreSnapshot', s.id)"
         >
-          {{ formatSnap(s.createdAt) }} · {{ s.label }}
+          <ActionIcon name="history" size="sm" />
+          <span>{{ formatSnap(s.createdAt) }} · {{ s.label }}</span>
         </button>
       </div>
     </section>
 
     <div class="sidebar-foot">
-      <button
-        v-if="showInstall"
-        type="button"
-        class="btn btn-install"
-        data-testid="install-pwa"
-        @click="emit('installPwa')"
-      >
-        Установить на устройство
-      </button>
+      <div v-if="showInstall" class="icon-row">
+        <SidebarIconButton
+          name="smartphone"
+          :label="ttT('sidebar.install')"
+          extra-class="btn-install"
+          test-id="install-pwa"
+          @click="emit('installPwa')"
+        />
+      </div>
       <p v-if="iosTipOpen" class="ios-tip" role="status">
         На iPhone/iPad: «Поделиться» → «На экран „Домой“».
-        <button type="button" class="link" @click="emit('dismissIosTip')">Понятно</button>
+        <SidebarIconButton
+          name="check"
+          size="sm"
+          :label="ttT('sidebar.dismissTip')"
+          @click="emit('dismissIosTip')"
+        />
       </p>
       <details class="shortcuts">
         <summary>Горячие клавиши</summary>

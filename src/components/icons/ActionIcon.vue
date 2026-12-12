@@ -2,38 +2,67 @@
 import { computed } from "vue";
 import type { Component } from "vue";
 import {
+  Archive,
   ArrowDown,
   ArrowLeft,
   AlignHorizontalSpaceAround,
   ArrowLeftRight,
   ArrowRight,
   Braces,
+  Camera,
+  ChevronDown,
+  ChevronRight,
   CircleCheck,
   CircleHelp,
   ClipboardCopy,
   Cloud,
+  Contrast,
   Download,
   Ellipsis,
   ExternalLink,
   Eye,
   EyeOff,
+  FileCode,
+  FileImage,
+  FilePlus,
+  FileSpreadsheet,
+  FileText,
+  Film,
+  Folder,
+  FolderInput,
   FolderOpen,
+  FolderPlus,
   GitCompare,
   Globe,
   History,
   House,
+  IdCard,
+  Image,
+  ImageDown,
   Expand,
+  LayoutGrid,
   Library,
+  List,
+  Lock,
+  LockOpen,
   Moon,
+  Pencil,
+  Play,
   Plus,
+  Presentation,
   Redo2,
   RefreshCw,
+  RotateCcw,
+  Rows3,
   Save,
   Settings,
   Share2,
   Shield,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
+  Square,
+  SquareCheck,
   SquarePen,
   SquareSplitHorizontal,
   SquareSplitVertical,
@@ -45,6 +74,7 @@ import {
   Unlink,
   Upload,
   User,
+  WandSparkles,
   X,
   ZoomIn,
   ZoomOut,
@@ -97,17 +127,49 @@ export type ActionIconName =
   | "split-vertical"
   | "split-horizontal"
   | "center-line"
-  | "fit";
+  | "fit"
+  | "file-plus"
+  | "play"
+  | "stop"
+  | "film"
+  | "file-code"
+  | "contrast"
+  | "id-card"
+  | "rows"
+  | "list"
+  | "layout"
+  | "folder-plus"
+  | "folder"
+  | "folder-input"
+  | "check-square"
+  | "image"
+  | "file-image"
+  | "image-down"
+  | "file-text"
+  | "archive"
+  | "camera"
+  | "lock"
+  | "lock-open"
+  | "pencil"
+  | "chevron-down"
+  | "chevron-right"
+  | "smartphone"
+  | "sheet"
+  | "presentation"
+  | "wand"
+  | "rotate";
 
 const props = withDefaults(
   defineProps<{
     name: ActionIconName;
-    size?: "default" | "large";
+    size?: "sm" | "default" | "large";
   }>(),
   {
     size: "default",
   },
 );
+
+const ICON_PX = { sm: 16, default: 20, large: 22 } as const;
 
 const ICON_MAP: Record<ActionIconName, Component> = {
   home: House,
@@ -157,10 +219,40 @@ const ICON_MAP: Record<ActionIconName, Component> = {
   "split-horizontal": SquareSplitHorizontal,
   "center-line": AlignHorizontalSpaceAround,
   fit: Expand,
+  "file-plus": FilePlus,
+  play: Play,
+  stop: Square,
+  film: Film,
+  "file-code": FileCode,
+  contrast: Contrast,
+  "id-card": IdCard,
+  rows: Rows3,
+  list: List,
+  layout: LayoutGrid,
+  "folder-plus": FolderPlus,
+  folder: Folder,
+  "folder-input": FolderInput,
+  "check-square": SquareCheck,
+  image: Image,
+  "file-image": FileImage,
+  "image-down": ImageDown,
+  "file-text": FileText,
+  archive: Archive,
+  camera: Camera,
+  lock: Lock,
+  "lock-open": LockOpen,
+  pencil: Pencil,
+  "chevron-down": ChevronDown,
+  "chevron-right": ChevronRight,
+  smartphone: Smartphone,
+  sheet: FileSpreadsheet,
+  presentation: Presentation,
+  wand: WandSparkles,
+  rotate: RotateCcw,
 };
 
 const iconComponent = computed(() => ICON_MAP[props.name]);
-const iconSize = computed(() => (props.size === "large" ? 22 : 20));
+const iconSize = computed(() => ICON_PX[props.size]);
 </script>
 
 <template>

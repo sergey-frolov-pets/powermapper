@@ -3,6 +3,9 @@
  * Дерево библиотеки: мультивыбор, пароль папок, Teleport-модалки.
  */
 import { computed, onUnmounted, ref, watch } from "vue";
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
+import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import FolderDialog from "@/components/FolderDialog.vue";
 import FolderUnlockDialog from "@/components/FolderUnlockDialog.vue";
@@ -20,6 +23,11 @@ import {
 import type { DocListItem } from "@/data/idb/store";
 
 const MODAL_BODY_CLASS = "pm-library-modal";
+
+const { locale } = useAppLocale();
+function tip(key: string, vars?: Record<string, string | number>): string {
+  return tt(key, locale.value, vars);
+}
 
 const props = defineProps<{
   tree: LibraryTreeNode[];
@@ -275,15 +283,13 @@ function onConfirm(): void {
   <section class="panel library" data-keep-drawer>
     <div class="library-head">
       <h2 class="panel-title">Библиотека</h2>
-      <button
-        type="button"
-        class="btn btn-quiet btn-tiny"
-        data-testid="library-add-folder"
-        title="Новая папка в корне"
+      <SidebarIconButton
+        name="folder-plus"
+        size="sm"
+        :label="tip('sidebar.lib.newFolder')"
+        test-id="library-add-folder"
         @click="openCreate(null)"
-      >
-        + папка
-      </button>
+      />
     </div>
 
     <div
@@ -293,41 +299,38 @@ function onConfirm(): void {
       aria-label="Действия с выделенными картами"
     >
       <span class="library-sel-count">Выделено: {{ selectedCount }}</span>
-      <button
-        type="button"
-        class="btn btn-quiet btn-tiny"
-        data-testid="library-move-selected"
+      <SidebarIconButton
+        name="folder-input"
+        size="sm"
+        :label="tip('sidebar.lib.move')"
+        test-id="library-move-selected"
         @click="moveDlg = { kind: 'move-docs', docIds: selectedIds.slice() }"
-      >
-        Переместить
-      </button>
-      <button
-        type="button"
-        class="btn btn-quiet btn-tiny danger"
-        data-testid="library-delete-selected"
+      />
+      <SidebarIconButton
+        name="trash"
+        size="sm"
+        danger
+        :label="tip('sidebar.lib.delete')"
+        test-id="library-delete-selected"
         @click="confirmDlg = { kind: 'delete-docs', docIds: selectedIds.slice() }"
-      >
-        Удалить
-      </button>
-      <button
-        type="button"
-        class="btn btn-quiet btn-tiny"
-        data-testid="library-clear-selected"
+      />
+      <SidebarIconButton
+        name="close"
+        size="sm"
+        :label="tip('sidebar.lib.clear')"
+        test-id="library-clear-selected"
         @click="clearSelected"
-      >
-        Снять
-      </button>
+      />
     </div>
     <div v-else class="library-sel library-sel-idle">
-      <button
-        type="button"
-        class="btn btn-quiet btn-tiny"
-        data-testid="library-select-all"
+      <SidebarIconButton
+        name="check-square"
+        size="sm"
+        :label="tip('sidebar.lib.selectAll')"
+        test-id="library-select-all"
         :disabled="!allDocIds.length"
         @click="selectAll"
-      >
-        Выделить все
-      </button>
+      />
       <span v-if="allSelected" class="hint-inline">все карты</span>
     </div>
 
@@ -367,11 +370,11 @@ function onConfirm(): void {
         }"
         :aria-selected="d.id === selectedDocId || selectedIds.includes(d.id)"
       >
-        <label class="doc-check" :title="selectedIds.includes(d.id) ? 'Снять' : 'Выделить'">
+        <label class="doc-check" :title="selectedIds.includes(d.id) ? tip('sidebar.lib.deselect') : tip('sidebar.lib.select')">
           <input
             type="checkbox"
             :checked="selectedIds.includes(d.id)"
-            :aria-label="`Выделить «${d.title}»`"
+            :aria-label="tip('sidebar.lib.selectNamed', { title: d.title })"
             :data-testid="`library-select-${d.id}`"
             @click.stop
             @change="toggleDoc(d.id)"
@@ -388,48 +391,45 @@ function onConfirm(): void {
           <span
             v-if="d.hasPresentation"
             class="pres-badge"
-            title="Есть треки презентации"
+            :title="tip('sidebar.hasTracks')"
             aria-label="Презентация"
           >▶</span>
         </button>
         <div class="doc-acts">
-          <button
-            type="button"
-            class="act"
-            title="Открыть"
+          <SidebarIconButton
+            name="open-link"
+            size="sm"
+            extra-class="act"
             data-close-drawer
-            data-testid="library-doc-open"
+            :label="tip('sidebar.lib.open')"
+            test-id="library-doc-open"
             @click.stop="emit('openDoc', d.id)"
-          >
-            ↗
-          </button>
-          <button
-            type="button"
-            class="act"
-            title="Переименовать"
-            data-testid="library-doc-rename"
+          />
+          <SidebarIconButton
+            name="pencil"
+            size="sm"
+            extra-class="act"
+            :label="tip('sidebar.lib.rename')"
+            test-id="library-doc-rename"
             @click.stop="nameDlg = { kind: 'rename-doc', doc: d }"
-          >
-            ✎
-          </button>
-          <button
-            type="button"
-            class="act"
-            title="Перенести"
-            data-testid="library-doc-move"
+          />
+          <SidebarIconButton
+            name="folder-input"
+            size="sm"
+            extra-class="act"
+            :label="tip('sidebar.lib.moveOne')"
+            test-id="library-doc-move"
             @click.stop="moveDlg = { kind: 'move-doc', doc: d }"
-          >
-            ↕
-          </button>
-          <button
-            type="button"
-            class="act danger"
-            title="Удалить"
-            data-testid="library-doc-delete"
+          />
+          <SidebarIconButton
+            name="trash"
+            size="sm"
+            danger
+            extra-class="act"
+            :label="tip('sidebar.lib.deleteMap')"
+            test-id="library-doc-delete"
             @click.stop="confirmDlg = { kind: 'delete-doc', doc: d }"
-          >
-            ×
-          </button>
+          />
         </div>
       </div>
     </div>

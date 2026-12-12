@@ -315,6 +315,13 @@ body.pm-library-modal .library-tree {
   font-weight: 500;
   color: var(--ui-ink-3);
 }
+.icon-row,
+.menu-icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
 .menu-row {
   display: flex;
   gap: 4px;
@@ -334,8 +341,23 @@ body.pm-library-modal .library-tree {
   font-size: 8px;
   line-height: 1;
 }
-.panel-present .btn-primary {
-  width: 100%;
+.icon-btn.danger {
+  color: var(--ui-danger);
+}
+.library .icon-btn.act {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+.doc.snap-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .fold {
   border: 1px solid var(--ui-border);

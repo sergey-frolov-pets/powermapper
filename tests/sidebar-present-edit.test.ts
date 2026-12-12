@@ -3,6 +3,7 @@
 import { createApp, h, ref } from "vue";
 import { describe, expect, it } from "vitest";
 import AppSidebar from "@/components/shell/AppSidebar.vue";
+import { useAppLocale } from "@/composables/useAppLocale";
 
 function mountSidebar() {
   const host = document.createElement("div");
@@ -61,20 +62,27 @@ function mountSidebar() {
   return { host, emitted, app };
 }
 
-describe("AppSidebar: Редактировать презентацию", () => {
-  it("кнопка присутствует и вторая в разделе Презентация", () => {
+describe("AppSidebar: иконки и русские тултипы", () => {
+  it("кнопки презентации — иконки с русским aria-label, без английского текста", () => {
+    useAppLocale().setLocale("ru");
     const { host, app } = mountSidebar();
-    const section = Array.from(host.querySelectorAll(".panel")).find(
-      (p) => p.querySelector(".panel-title")?.textContent === "Презентация",
+    const start = host.querySelector('[data-testid="open-present"]');
+    const edit = host.querySelector('[data-testid="present-edit"]');
+    expect(start?.getAttribute("aria-label")).toBe("Запустить презентацию");
+    expect(edit?.getAttribute("aria-label")).toBe("Редактировать презентацию");
+    expect(start?.querySelector("svg")).toBeTruthy();
+    expect(edit?.querySelector("svg")).toBeTruthy();
+    expect(start?.textContent?.trim()).toBe("");
+    expect(edit?.textContent?.trim()).toBe("");
+    expect(host.textContent).not.toContain("Align unpositioned");
+    expect(host.textContent).not.toContain("Chips on cards");
+    expect(host.querySelector('[data-testid="sidebar-align"]')?.getAttribute("aria-label")).toBe(
+      "Выровнять неперемещённые (L)",
     );
-    expect(section).toBeTruthy();
-    const buttons = Array.from(section!.querySelectorAll("button")).filter(
-      (b) => !b.classList.contains("drawer-close"),
+    expect(host.querySelector('[data-testid="sidebar-theme-mono"]')?.getAttribute("aria-label")).toBe(
+      "Монохромная тема",
     );
-    const labels = buttons.map((b) => b.textContent?.trim());
-    expect(labels[0]).toBe("Запустить");
-    expect(labels[1]).toBe("Редактировать презентацию");
-    expect(host.querySelector('[data-testid="present-edit"]')).toBeTruthy();
+    expect(host.querySelector('[data-testid="sidebar-theme-mono"]')?.textContent?.trim()).toBe("");
     app.unmount();
   });
 

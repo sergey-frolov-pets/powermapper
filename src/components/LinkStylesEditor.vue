@@ -6,6 +6,14 @@
 import { ref, watch } from "vue";
 import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
 import { ID_RE } from "@/core/edit/ops";
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
+import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
+
+const { locale } = useAppLocale();
+function tip(key: string): string {
+  return tt(key, locale.value);
+}
 
 const props = defineProps<{ doc: PowerMapDoc }>();
 const emit = defineEmits<{
@@ -83,7 +91,13 @@ function onRemove(name: string): void {
         <strong>{{ link.label || link.name }}</strong>
         <span class="swatch" :style="{ background: link.color }" aria-hidden="true" />
         <div class="spacer" />
-        <button type="button" class="mini danger" title="Удалить тип" @click="onRemove(link.name)">×</button>
+        <SidebarIconButton
+          name="trash"
+          size="sm"
+          danger
+          :label="tip('sidebar.link.remove')"
+          @click="onRemove(link.name)"
+        />
       </header>
 
       <div class="grid2">
@@ -147,7 +161,7 @@ function onRemove(name: string): void {
     </article>
 
     <p v-if="!model.length" class="hint">Типов пока нет — встроенные supporter/enemy работают без объявления.</p>
-    <button type="button" class="mini" @click="emit('add')">+ тип связи</button>
+    <SidebarIconButton name="plus" size="sm" :label="tip('sidebar.link.add')" @click="emit('add')" />
   </details>
 </template>
 

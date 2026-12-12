@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { MIN_IMAGE_SIDE, MAX_IMAGE_SIDE, type ImageSize } from "@/composables/useImageSize";
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
+import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
 
 const props = defineProps<{
   activeSize: ImageSize;
@@ -17,6 +20,11 @@ const emit = defineEmits<{
   reset: [];
 }>();
 
+const { locale } = useAppLocale();
+function tip(key: string): string {
+  return tt(key, locale.value);
+}
+
 const label = computed(() => `${Math.round(props.activeSize.width)}×${Math.round(props.activeSize.height)}`);
 
 function onInput(axis: "w" | "h", event: Event): void {
@@ -29,23 +37,21 @@ function onInput(axis: "w" | "h", event: Event): void {
 
 <template>
   <div class="export-size" data-testid="export-size">
-    <div class="export-size__mode">
-      <button
-        type="button"
-        role="menuitem"
-        :class="{ 'is-active': !isCustom }"
+    <div class="export-size__mode" role="group">
+      <SidebarIconButton
+        name="wand"
+        size="sm"
+        :pressed="!isCustom"
+        :label="tip('sidebar.export.auto')"
         @click="emit('reset')"
-      >
-Авто
-</button>
-      <button
-        type="button"
-        role="menuitem"
-        :class="{ 'is-active': isCustom }"
+      />
+      <SidebarIconButton
+        name="builder"
+        size="sm"
+        :pressed="isCustom"
+        :label="tip('sidebar.export.manual')"
         @click="isCustom || emit('setWidth', activeSize.width)"
-      >
-Вручную
-</button>
+      />
     </div>
     <div class="export-size__meta">
       <label class="export-size__transparent">
@@ -99,8 +105,11 @@ function onInput(axis: "w" | "h", event: Event): void {
 .export-size {
   display: grid;
   gap: 6px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   padding: 8px;
-  border: 1px solid var(--border, #d0d4dc);
+  border: 1px solid var(--ui-border, #d0d4dc);
   border-radius: 8px;
   font-size: 0.8rem;
 }
@@ -109,22 +118,6 @@ function onInput(axis: "w" | "h", event: Event): void {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.export-size__mode button {
-  flex: 1;
-  padding: 4px 8px;
-  border: 1px solid var(--border, #d0d4dc);
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-  text-align: center;
-}
-
-.export-size__mode button.is-active {
-  border-color: var(--accent, #4a6cf7);
-  color: var(--accent, #4a6cf7);
-  font-weight: 600;
 }
 
 .export-size__meta {
@@ -141,8 +134,8 @@ function onInput(axis: "w" | "h", event: Event): void {
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  white-space: normal;
-  min-width: 0;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .export-size__label {
