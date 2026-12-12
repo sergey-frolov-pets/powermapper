@@ -23,6 +23,8 @@ import {
   FULL_PAD_X,
   FULL_PAD_Y,
   FULL_TITLE_FONT,
+  NAME_FONT,
+  TITLE_FONT,
   avatarSize,
   contrastInk,
   counterpartLines,
@@ -102,8 +104,12 @@ function renderStyle(theme: Theme): string {
   return [
     "<style>",
     `text{font-family:${FONT_STACK};fill:${theme.ink}}`,
-    ".name{font-size:14px;font-weight:600}",
-    ".title{font-size:12px;fill:" + theme.inkMuted + "}",
+    // Кегль привязан к виду: общий .name/.title перебивал атрибуты полной
+    // карточки (12/10) компактными 14/12, и подпись вылезала за узкий кадр.
+    `.card-compact .name{font-size:${NAME_FONT}px;font-weight:600}`,
+    `.card-compact .title{font-size:${TITLE_FONT}px;fill:${theme.inkMuted}}`,
+    `.card-full .name{font-size:${FULL_NAME_FONT}px;font-weight:700}`,
+    `.card-full .title{font-size:${FULL_TITLE_FONT}px;fill:${theme.inkMuted}}`,
     ".frame-label{font-size:11px;font-weight:600;fill:" + theme.frameLabel + ";paint-order:stroke;stroke:" + theme.halo + ";stroke-width:3px;stroke-linejoin:round;text-transform:uppercase}",
     ".edge-label{font-size:11px;paint-order:stroke;stroke:" + theme.halo + ";stroke-width:3px;stroke-linejoin:round}",
     ".edge-hit{fill:none;stroke:transparent;stroke-width:14px}",

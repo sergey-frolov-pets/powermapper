@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMermaid } from "@/core/parse/adapter";
 import { computeLayout } from "@/core/layout/layout";
+import { FULL_NAME_FONT, FULL_TITLE_FONT, NAME_FONT, TITLE_FONT } from "@/core/layout/card";
 import { measureExportSize, renderParts, renderSvg } from "@/core/render/svg";
 import { THEMES, type ThemeName } from "@/core/theme";
 import { emptySelection, type Selection } from "@/core/selection";
@@ -47,6 +48,15 @@ describe("SVG-рендер: свойства", () => {
     const a = renderSvg(doc, layout, { theme: THEMES.light });
     const b = renderSvg(doc, layout, { theme: THEMES.light });
     expect(a).toBe(b);
+  });
+
+  it("полная карточка в SVG берёт свой кегль, а не компактный 14/12", () => {
+    const svg = renderSvg(doc, layout, { theme: THEMES.light });
+    expect(svg).toContain(`.card-full .name{font-size:${FULL_NAME_FONT}px;font-weight:700}`);
+    expect(svg).toContain(`.card-full .title{font-size:${FULL_TITLE_FONT}px;fill:${THEMES.light.inkMuted}}`);
+    expect(svg).toContain(`.card-compact .name{font-size:${NAME_FONT}px;font-weight:600}`);
+    expect(svg).toContain(`.card-compact .title{font-size:${TITLE_FONT}px;fill:${THEMES.light.inkMuted}}`);
+    expect(svg).not.toMatch(/(^|})\.name\{font-size/);
   });
 
   it("размер экспорта совпадает с width/height SVG, не с заглушкой 800×600", () => {
