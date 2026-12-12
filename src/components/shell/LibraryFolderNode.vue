@@ -2,7 +2,16 @@
 import { folderHasPassword } from "@/core/library/folder-password";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import type { DocListItem } from "@/data/idb/store";
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
+import ActionIcon from "@/components/icons/ActionIcon.vue";
+import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
 import LibraryFolderNode from "@/components/shell/LibraryFolderNode.vue";
+
+const { locale } = useAppLocale();
+function tip(key: string, vars?: Record<string, string | number>): string {
+  return tt(key, locale.value, vars);
+}
 
 const props = defineProps<{
   node: LibraryTreeNode;
@@ -43,10 +52,10 @@ function locked(folder: LibraryFolder): boolean {
       <button
         type="button"
         class="folder-toggle"
-        :aria-label="isOpen(node.folder.id) ? 'Свернуть' : 'Развернуть'"
+        :aria-label="isOpen(node.folder.id) ? tip('sidebar.lib.collapse') : tip('sidebar.lib.expand')"
         @click="emit('toggle', node.folder.id)"
       >
-        {{ isOpen(node.folder.id) ? "▾" : "▸" }}
+        <ActionIcon :name="isOpen(node.folder.id) ? 'chevron-down' : 'chevron-right'" size="sm" />
       </button>
       <button
         type="button"
@@ -57,15 +66,20 @@ function locked(folder: LibraryFolder): boolean {
         <span
           class="folder-ico"
           aria-hidden="true"
-          :title="hasPassword(node.folder) ? (locked(node.folder) ? 'Закрыта паролем' : 'Пароль задан') : undefined"
-        >{{ hasPassword(node.folder) ? "🔒" : "📁" }}</span>
+          :title="hasPassword(node.folder) ? (locked(node.folder) ? tip('sidebar.lib.locked') : tip('sidebar.lib.passwordSet')) : undefined"
+        >
+          <ActionIcon
+            :name="hasPassword(node.folder) ? (locked(node.folder) ? 'lock' : 'lock-open') : 'folder'"
+            size="sm"
+          />
+        </span>
         <span>{{ node.folder.name }}</span>
       </button>
       <div class="folder-acts">
-        <button type="button" class="act" title="Подпапка" @click.stop="emit('addFolder', node.folder.id)">+</button>
-        <button type="button" class="act" title="Свойства" @click.stop="emit('editFolder', node.folder)">✎</button>
-        <button type="button" class="act" title="Перенести" @click.stop="emit('moveFolder', node.folder)">↕</button>
-        <button type="button" class="act danger" title="Удалить папку" @click.stop="emit('deleteFolder', node.folder)">×</button>
+        <SidebarIconButton name="folder-plus" size="sm" extra-class="act" :label="tip('sidebar.lib.subfolder')" @click.stop="emit('addFolder', node.folder.id)" />
+        <SidebarIconButton name="settings" size="sm" extra-class="act" :label="tip('sidebar.lib.props')" @click.stop="emit('editFolder', node.folder)" />
+        <SidebarIconButton name="folder-input" size="sm" extra-class="act" :label="tip('sidebar.lib.moveOne')" @click.stop="emit('moveFolder', node.folder)" />
+        <SidebarIconButton name="trash" size="sm" danger extra-class="act" :label="tip('sidebar.lib.deleteFolder')" @click.stop="emit('deleteFolder', node.folder)" />
       </div>
     </div>
     <!-- Один небольшой сдвиг на уровень: дети ближе к строке названия папки -->
@@ -104,11 +118,11 @@ function locked(folder: LibraryFolder): boolean {
         role="treeitem"
         :aria-selected="d.id === selectedDocId || selectedIds.includes(d.id)"
       >
-        <label class="doc-check" :title="selectedIds.includes(d.id) ? 'Снять' : 'Выделить'">
+        <label class="doc-check" :title="selectedIds.includes(d.id) ? tip('sidebar.lib.deselect') : tip('sidebar.lib.select')">
           <input
             type="checkbox"
             :checked="selectedIds.includes(d.id)"
-            :aria-label="`Выделить «${d.title}»`"
+            :aria-label="tip('sidebar.lib.selectNamed', { title: d.title })"
             :data-testid="`library-select-${d.id}`"
             @click.stop
             @change="emit('toggleDoc', d.id)"
@@ -122,30 +136,29 @@ function locked(folder: LibraryFolder): boolean {
           @dblclick="emit('openDoc', d.id)"
         >
           <span class="doc-title">{{ d.title }}</span>
-          <span v-if="d.hasPresentation" class="pres-badge" title="Есть треки презентации">▶</span>
+          <span v-if="d.hasPresentation" class="pres-badge" :title="tip('sidebar.hasTracks')">▶</span>
         </button>
         <div class="doc-acts">
-          <button
-            type="button"
-            class="act"
-            title="Открыть"
+          <SidebarIconButton
+            name="open-link"
+            size="sm"
+            extra-class="act"
             data-close-drawer
-            data-testid="library-doc-open"
+            :label="tip('sidebar.lib.open')"
+            test-id="library-doc-open"
             @click.stop="emit('openDoc', d.id)"
-          >
-            ↗
-          </button>
-          <button type="button" class="act" title="Переименовать" @click.stop="emit('renameDoc', d)">✎</button>
-          <button type="button" class="act" title="Перенести" @click.stop="emit('moveDoc', d)">↕</button>
-          <button
-            type="button"
-            class="act danger"
-            title="Удалить"
-            data-testid="library-doc-delete"
+          />
+          <SidebarIconButton name="pencil" size="sm" extra-class="act" :label="tip('sidebar.lib.rename')" @click.stop="emit('renameDoc', d)" />
+          <SidebarIconButton name="folder-input" size="sm" extra-class="act" :label="tip('sidebar.lib.moveOne')" @click.stop="emit('moveDoc', d)" />
+          <SidebarIconButton
+            name="trash"
+            size="sm"
+            danger
+            extra-class="act"
+            :label="tip('sidebar.lib.deleteMap')"
+            test-id="library-doc-delete"
             @click.stop="emit('deleteDoc', d)"
-          >
-            ×
-          </button>
+          />
         </div>
       </div>
     </div>
@@ -169,8 +182,8 @@ function locked(folder: LibraryFolder): boolean {
 }
 .folder-toggle {
   flex: none;
-  width: 16px;
-  height: 20px;
+  width: 20px;
+  height: 22px;
   border: none;
   background: transparent;
   color: var(--ui-ink-3);

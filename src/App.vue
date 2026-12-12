@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from "vue";
 import AppSidebar from "@/components/shell/AppSidebar.vue";
+import TooltipHost from "@/components/TooltipHost.vue";
+import { useAppLocale } from "@/composables/useAppLocale";
+import { tt } from "@/constants/tooltipMessages";
 import AppStage from "@/components/shell/AppStage.vue";
 import AppDialogs from "@/components/shell/AppDialogs.vue";
 import { useDocumentSession } from "@/composables/useDocumentSession";
@@ -254,6 +257,8 @@ function setExportSizeLock(v: boolean): void { imageSize.setLock(v); }
 function setExportSizeTransparent(v: boolean): void { imageSize.setTransparent(v); }
 function resetExportSize(): void { imageSize.resetSize(); }
 
+const { locale } = useAppLocale();
+
 const shortcuts = new ShortcutRegistry();
 shortcuts.register({ id: "undo", label: "Отменить", combo: "Ctrl+Z", run: () => undo() });
 shortcuts.register({ id: "redo", label: "Повторить", combo: "Ctrl+Shift+Z", run: () => redo() });
@@ -316,10 +321,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeyDown));
 onScopeDispose(() => { if (validateTimer) clearTimeout(validateTimer); });
 
 const undoTitle = computed(() =>
-  undoLabel.value ? `Отменить: ${undoLabel.value} (${shortcuts.comboLabel("undo")})` : "Нечего отменять",
+  undoLabel.value
+    ? tt("sidebar.undoNamed", locale.value, { action: undoLabel.value, combo: shortcuts.comboLabel("undo") })
+    : tt("sidebar.undoEmpty", locale.value),
 );
 const redoTitle = computed(() =>
-  redoLabel.value ? `Повторить: ${redoLabel.value} (${shortcuts.comboLabel("redo")})` : "Нечего повторять",
+  redoLabel.value
+    ? tt("sidebar.redoNamed", locale.value, { action: redoLabel.value, combo: shortcuts.comboLabel("redo") })
+    : tt("sidebar.redoEmpty", locale.value),
 );
 
 function setGroupFile(el: HTMLInputElement | null): void {
@@ -401,6 +410,8 @@ function setGroupFile(el: HTMLInputElement | null): void {
       @close-inspector="closeInspector"
       @present-stop="present.stop()" @present-regenerate="present.regenerate()"
     />
+
+    <TooltipHost />
 
     <AppDialogs
       :team-dialog="teamDialog" :team-delete="teamDelete"

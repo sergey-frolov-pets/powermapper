@@ -5,18 +5,32 @@ import {
   useLongPressTooltip,
 } from '@/composables/useLongPressTooltip';
 
-const props = defineProps<{
-  label: string;
-  disabled?: boolean;
-  pressed?: boolean;
-  primary?: boolean;
-  success?: boolean;
-  format?: boolean;
-  extraClass?: string;
-  preventMousedownDefault?: boolean;
-  /** Показывать подсказку, даже когда панель опций её гасит. */
-  keepTooltip?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    label: string;
+    disabled?: boolean;
+    pressed?: boolean;
+    primary?: boolean;
+    success?: boolean;
+    format?: boolean;
+    extraClass?: string;
+    preventMousedownDefault?: boolean;
+    /** Показывать подсказку, даже когда панель опций её гасит. */
+    keepTooltip?: boolean;
+    size?: "sm" | "md";
+  }>(),
+  {
+    disabled: false,
+    pressed: undefined,
+    primary: false,
+    success: false,
+    format: false,
+    extraClass: undefined,
+    preventMousedownDefault: false,
+    keepTooltip: false,
+    size: "md",
+  },
+);
 
 const emit = defineEmits<{
   click: [event: MouseEvent];
@@ -99,6 +113,7 @@ function onClick(event: MouseEvent): void {
         'btn-success': success,
         'btn-format': format,
         'icon-btn--pressed': pressed,
+        'icon-btn--sm': size === 'sm',
       },
     ]"
     :disabled="disabled"
@@ -143,6 +158,13 @@ function onClick(event: MouseEvent): void {
 .icon-btn :deep(svg) {
   display: block;
   flex-shrink: 0;
+}
+
+.icon-btn--sm {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
 }
 
 .icon-btn--pressed {

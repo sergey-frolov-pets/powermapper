@@ -792,9 +792,9 @@ export function useContextActions(deps: ContextActionsDeps) {
     deps.applyDoc({ ...deps.doc.value, strip }, "полоса свойств");
   }
 
-  function toggleComms(event: Event): void {
+  function toggleComms(): void {
     if (!deps.doc.value) return;
-    const on = (event.target as HTMLInputElement).checked;
+    const on = !deps.doc.value.comms;
     deps.applyDoc(
       { ...deps.doc.value, comms: on },
       on ? "показать коммуникации" : "скрыть коммуникации",

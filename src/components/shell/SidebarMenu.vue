@@ -2,21 +2,46 @@
 /**
  * Компактное выпадающее меню: одна кнопка-значок, пункты внутри.
  */
-import { onBeforeUnmount, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, ref, watch } from "vue";
+import IconButton from "@/components/IconButton.vue";
+import ActionIcon from "@/components/icons/ActionIcon.vue";
+import type { ActionIconName } from "@/components/icons/ActionIcon.vue";
 
 const props = defineProps<{
   label: string;
   title?: string;
   disabled?: boolean;
   testId?: string;
+  icon?: ActionIconName;
 }>();
+
+const PANEL_WIDTH_PX = 260;
+const PANEL_GAP_PX = 4;
+const VIEWPORT_MARGIN_PX = 8;
 
 const open = ref(false);
 const root = ref<HTMLElement | null>(null);
+const panelStyle = ref<Record<string, string>>({});
+
+function placePanel(): void {
+  const anchor = root.value;
+  if (!anchor || !open.value) return;
+  const rect = anchor.getBoundingClientRect();
+  const maxLeft = window.innerWidth - VIEWPORT_MARGIN_PX - PANEL_WIDTH_PX;
+  const left = Math.max(VIEWPORT_MARGIN_PX, Math.min(rect.left, maxLeft));
+  panelStyle.value = {
+    position: "fixed",
+    top: `${Math.round(rect.bottom + PANEL_GAP_PX)}px`,
+    left: `${Math.round(left)}px`,
+    width: `${PANEL_WIDTH_PX}px`,
+    zIndex: "80",
+  };
+}
 
 function toggle(): void {
   if (props.disabled) return;
   open.value = !open.value;
+  if (open.value) placePanel();
 }
 
 function close(): void {
@@ -29,32 +54,43 @@ function onDocPointer(e: PointerEvent): void {
   close();
 }
 
-watch(open, (value) => {
-  if (value) document.addEventListener("pointerdown", onDocPointer, true);
-  else document.removeEventListener("pointerdown", onDocPointer, true);
-});
+function bindPanel(value: boolean): void {
+  if (value) {
+    document.addEventListener("pointerdown", onDocPointer, true);
+    window.addEventListener("scroll", placePanel, true);
+    window.addEventListener("resize", placePanel);
+    void nextTick(() => placePanel());
+    return;
+  }
+  document.removeEventListener("pointerdown", onDocPointer, true);
+  window.removeEventListener("scroll", placePanel, true);
+  window.removeEventListener("resize", placePanel);
+}
 
-onBeforeUnmount(() => document.removeEventListener("pointerdown", onDocPointer, true));
+watch(open, bindPanel);
+
+onBeforeUnmount(() => bindPanel(false));
 
 defineExpose({ close, open });
 </script>
 
 <template>
   <div ref="root" class="side-menu" :class="{ open, disabled }">
-    <button
-      type="button"
-      class="btn btn-menu"
+    <IconButton
+      :label="title || label"
       :disabled="disabled"
+      :pressed="open"
       :aria-expanded="open"
-      :aria-haspopup="true"
-      :title="title || label"
+      aria-haspopup="menu"
+      extra-class="btn-menu"
       :data-testid="testId"
       @click.stop="toggle"
     >
-      <slot name="icon">{{ label }}</slot>
-      <span class="caret" aria-hidden="true">▾</span>
-    </button>
-    <div v-if="open" class="side-menu-panel" role="menu" :aria-label="label" @click.stop>
+      <slot name="icon">
+        <ActionIcon v-if="icon" :name="icon" />
+      </slot>
+    </IconButton>
+    <div v-if="open" class="side-menu-panel" role="menu" :aria-label="label" :style="panelStyle" @click.stop>
       <slot :close="close" />
     </div>
   </div>
@@ -63,58 +99,36 @@ defineExpose({ close, open });
 <style scoped>
 .side-menu {
   position: relative;
-  flex: 1;
-  min-width: 0;
+  flex: 0 0 auto;
 }
-.btn-menu {
-  width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: var(--ui-control-sm);
-  padding: 0 8px;
-  font-size: var(--ui-text-xs);
+.side-menu :deep(.btn-menu) {
+  position: relative;
 }
-.caret {
-  font-size: 9px;
+.side-menu :deep(.btn-menu)::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  border: 3px solid transparent;
+  border-bottom-color: currentColor;
+  border-right-color: currentColor;
   opacity: 0.7;
+  pointer-events: none;
 }
 .side-menu-panel {
   position: absolute;
   z-index: 20;
   top: calc(100% + 4px);
   left: 0;
-  right: 0;
-  min-width: 100%;
+  width: max-content;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 4px;
+  gap: 6px;
+  padding: 6px;
   background: var(--ui-surface);
   border: 1px solid var(--ui-border-strong);
   border-radius: var(--ui-r-sm);
   box-shadow: var(--ui-shadow-2);
-}
-.side-menu-panel :deep(button) {
-  width: 100%;
-  justify-content: flex-start;
-  height: var(--ui-control-sm);
-  padding: 0 8px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--ui-ink);
-  font: 500 var(--ui-text-sm) / 1 var(--ui-font);
-  text-align: left;
-  cursor: pointer;
-}
-.side-menu-panel :deep(button:hover:not(:disabled)) {
-  background: var(--ui-surface-2);
-}
-.side-menu-panel :deep(button:disabled) {
-  opacity: 0.45;
-  cursor: default;
 }
 .disabled {
   opacity: 0.55;
