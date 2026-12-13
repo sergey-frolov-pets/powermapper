@@ -14,6 +14,7 @@ export {
   MMD_PROFILES,
   MMD_PROFILE_LABELS,
   exportMmd,
+  needsSceneCoordinates,
   hasManualPositions,
   mmdPositionWarning,
 } from "@/core/files/mmd-profile";

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseMermaid } from "@/core/parse/adapter";
-import { exportMermaid } from "@/core/parse/mermaid-export";
+import { exportMermaid, exportSceneMermaid } from "@/core/parse/mermaid-export";
+import { needsSceneCoordinates } from "@/core/files/mmd-profile";
+import { computeLayout } from "@/core/layout";
 import { docSchema } from "@/core/model/doc";
 
 const SAMPLE = `powermap
@@ -132,6 +134,37 @@ describe("exportMermaid", () => {
     });
   });
 
+
+  it("сцена с якорем связи пишет координаты всех карточек с холста", () => {
+    const doc = parseMermaid(SAMPLE).doc!;
+    const routed = {
+      ...doc,
+      relations: doc.relations.map((relation, index) =>
+        index === 0 ? { ...relation, fromSide: "bottom" as const, fromAlong: 40 } : relation,
+      ),
+    };
+    expect(needsSceneCoordinates(routed)).toBe(true);
+    expect(needsSceneCoordinates(doc)).toBe(false);
+    const cards = [
+      { id: "Директор", x: 80, y: 10, pinned: true },
+      { id: "Финансы", x: 80, y: 220, pinned: false },
+      { id: "Совет", x: 320, y: 10, pinned: false },
+    ];
+    const text = exportSceneMermaid(routed, cards);
+    expect(text).toContain("Директор [Иван Петров|Генеральный директор]");
+    expect(text).toMatch(/Директор \[.*\][^\n]* x=80 y=10(?! pin=0)/);
+    expect(text).toContain("x=80 y=220 pin=0");
+    expect(text).toContain("x=320 y=10 pin=0");
+    expect(text).toContain("fromSide=bottom fromAlong=40");
+    const again = parseMermaid(text);
+    expect(again.ok, again.errors.map((e) => e.message).join("; ")).toBe(true);
+    expect(again.doc!.positions["Директор"]).toMatchObject({ x: 80, y: 10 });
+    expect(again.doc!.positions["Финансы"]).toEqual({ x: 80, y: 220, pinned: false });
+    const layout = computeLayout(again.doc!);
+    expect(layout.cards.find((card) => card.id === "Директор")).toMatchObject({ x: 80, y: 10 });
+    expect(layout.cards.find((card) => card.id === "Финансы")).toMatchObject({ x: 80, y: 220 });
+    expect(layout.cards.find((card) => card.id === "Совет")).toMatchObject({ x: 320, y: 10 });
+  });
 
   it("по умолчанию координаты не пишет — файл совместим со старыми движками", () => {
     const doc = parseMermaid(SAMPLE).doc!;
