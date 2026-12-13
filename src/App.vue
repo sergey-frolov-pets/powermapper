@@ -23,7 +23,8 @@ import { EXPORT_PADDING, EXPORT_PIXEL_SCALE } from "@/core/export/size";
 import { measureExportSize } from "@/core/render/svg";
 import { useMapExport } from "@/composables/useMapExport";
 import { parseMermaid } from "@/core/parse/adapter";
-import { exportMermaid } from "@/core/parse/mermaid-export";
+import { needsSceneCoordinates } from "@/core/files/mmd-profile";
+import { exportMermaid, exportSceneMermaid } from "@/core/parse/mermaid-export";
 import { computeLayout } from "@/core/layout";
 import { updatePerson } from "@/core/edit/ops";
 import { processPhoto } from "@/core/photo/process";
@@ -94,7 +95,23 @@ const present = usePresentationMode({
   undo: () => { if (!stageRef.value?.isDragging()) session.undo(); },
   redo: () => { if (!stageRef.value?.isDragging()) session.redo(); },
 });
-const files = useFileIo({ doc, replaceDoc, clearSelection, say });
+const sourceText = computed(() => {
+  const current = doc.value;
+  const placed = layout.value;
+  if (!current || !placed) return "";
+  if (!needsSceneCoordinates(current)) return exportMermaid(current);
+  return exportSceneMermaid(
+    current,
+    placed.cards.map((card) => ({ id: card.id, x: card.x, y: card.y, pinned: card.pinned })),
+  );
+});
+const files = useFileIo({
+  doc,
+  replaceDoc,
+  clearSelection,
+  say,
+  sceneMermaid: () => sourceText.value,
+});
 const {
   mmdDialogOpen, mmdProfile, openMmdDialog, saveMmd, savePowermapJson, openPowermapJson,
 } = files;
@@ -163,7 +180,6 @@ function openExportSize(): void {
   if (!doc.value) return;
   exportSizeOpen.value = true;
 }
-const sourceText = computed(() => (doc.value ? exportMermaid(doc.value) : ""));
 const hasPresentationTracks = computed(() =>
   doc.value ? docHasPresentationTracks(doc.value) : false,
 );

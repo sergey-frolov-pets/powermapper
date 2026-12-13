@@ -15,6 +15,24 @@ export function hasManualPositions(doc: PowerMapDoc): boolean {
   return Object.keys(doc.positions).length > 0;
 }
 
+/**
+ * Текст без координат не повторит картинку: карточки стоят вручную
+ * или у связей абсолютные якоря и подписи.
+ */
+export function needsSceneCoordinates(doc: PowerMapDoc): boolean {
+  if (hasManualPositions(doc)) return true;
+  return doc.relations.some(
+    (relation) =>
+      relation.line !== undefined ||
+      (relation.via?.length ?? 0) > 0 ||
+      relation.fromSide !== undefined ||
+      relation.toSide !== undefined ||
+      relation.fromAlong !== undefined ||
+      relation.toAlong !== undefined ||
+      relation.labelAt !== undefined,
+  );
+}
+
 /** Предупреждение, если безопасный профиль отбросит позиции. */
 export function mmdPositionWarning(doc: PowerMapDoc, profile: MmdProfile): string | null {
   if (profile !== "code2graph") return null;

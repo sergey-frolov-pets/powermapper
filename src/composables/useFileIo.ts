@@ -3,6 +3,7 @@ import type { PowerMapDoc } from "@/core/model/doc";
 import {
   exportMmd,
   mmdPositionWarning,
+  needsSceneCoordinates,
   openTextFile,
   parsePowermapJson,
   safeFileBase,
@@ -19,6 +20,8 @@ export function useFileIo(deps: {
   replaceDoc: (doc: PowerMapDoc) => void;
   clearSelection: () => void;
   say: (msg: string) => void;
+  /** Текст с координатами карточек с холста. Нужен профилю powermap+coords. */
+  sceneMermaid?: () => string;
 }) {
   const mmdDialogOpen = ref(false);
   const mmdProfile = ref<MmdProfile>("code2graph");
@@ -28,7 +31,7 @@ export function useFileIo(deps: {
       deps.say("Сначала откройте карту");
       return;
     }
-    mmdProfile.value = "code2graph";
+    mmdProfile.value = needsSceneCoordinates(deps.doc.value) ? "powermap+coords" : "code2graph";
     mmdDialogOpen.value = true;
   }
 
@@ -37,7 +40,8 @@ export function useFileIo(deps: {
     if (!doc) return;
     const warning = mmdPositionWarning(doc, profile);
     if (warning) deps.say(warning);
-    const text = exportMmd(doc, profile);
+    const text =
+      profile === "powermap+coords" && deps.sceneMermaid ? deps.sceneMermaid() : exportMmd(doc, profile);
     const name = `${safeFileBase(doc.meta.title, "powermap")}.mmd`;
     try {
       const mode = await saveTextFile(text, {

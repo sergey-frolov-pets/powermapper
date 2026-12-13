@@ -93,6 +93,29 @@ export interface ExportOptions {
  * Документ → текст Mermaid. С `coordinates: true` добавляет ручные позиции карточек,
  * чтобы раскладка пережила обратный разбор.
  */
+export interface SceneCard {
+  id: string;
+  x: number;
+  y: number;
+  pinned: boolean;
+}
+
+/**
+ * Текст сцены с холста: у каждой видимой карточки `x`/`y`.
+ * Иначе буфер в Code2Graph заново раскладывает карту, а якоря связей остаются
+ * в старых координатах.
+ */
+export function exportSceneMermaid(doc: PowerMapDoc, cards: readonly SceneCard[]): string {
+  const positions: PowerMapDoc["positions"] = { ...doc.positions };
+  for (const card of cards) {
+    const pinned = doc.positions[card.id]?.pinned === true || card.pinned;
+    positions[card.id] = pinned
+      ? { x: card.x, y: card.y, pinned: true }
+      : { x: card.x, y: card.y, pinned: false };
+  }
+  return exportMermaid({ ...doc, positions }, { coordinates: true });
+}
+
 export function exportMermaid(doc: PowerMapDoc, options: ExportOptions = {}): string {
   const coords = options.coordinates === true;
   const lines: string[] = ["powermap"];
