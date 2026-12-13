@@ -219,14 +219,30 @@ function takeEdgeExtra(raw: string): { text: string; extra: EdgeExtra | null } {
   return { text: text.replace(/\s{2,}/g, " ").trim(), extra };
 }
 
-/** Ключ связи `from->to` по очищенной стрелке; для `->`/`-.->` возвращает null. */
+/** Ключ связи `from->to` по очищенной стрелке, включая подчинение `->` и `-.->`. */
 function edgeKey(text: string): string | null {
-  const match = NAMED_BOTH_RE.exec(text) ?? NAMED_EDGE_RE.exec(text);
-  if (!match) return null;
-  const from = unquoteToken(match[1]!);
-  const to = unquoteToken(match[2]!.replace(TRAILING_LABEL_RE, "").trim());
-  if (!from || !to) return null;
-  return `${from}->${to}`;
+  const named = NAMED_BOTH_RE.exec(text) ?? NAMED_EDGE_RE.exec(text);
+  if (named) {
+    const from = unquoteToken(named[1]!);
+    const to = unquoteToken(named[2]!.replace(TRAILING_LABEL_RE, "").trim());
+    if (!from || !to) return null;
+    return `${from}->${to}`;
+  }
+  const dottedAt = text.indexOf("-.->");
+  if (dottedAt >= 0) {
+    const from = unquoteToken(text.slice(0, dottedAt));
+    const to = unquoteToken(text.slice(dottedAt + 4).replace(TRAILING_LABEL_RE, "").trim());
+    if (!from || !to) return null;
+    return `${from}->${to}`;
+  }
+  const solidAt = text.indexOf("->");
+  if (solidAt >= 0) {
+    const from = unquoteToken(text.slice(0, solidAt));
+    const to = unquoteToken(text.slice(solidAt + 2).replace(TRAILING_LABEL_RE, "").trim());
+    if (!from || !to) return null;
+    return `${from}->${to}`;
+  }
+  return null;
 }
 
 function extractEdgeExtras(source: string): { text: string; extras: Map<string, EdgeExtra[]> } {
