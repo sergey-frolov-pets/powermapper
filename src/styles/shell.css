@@ -223,6 +223,24 @@ body.pm-library-modal .library-tree {
   min-width: 0;
   flex: 1 1 auto;
 }
+.brand-id .app-ver {
+  flex: none;
+}
+.brand-prefs {
+  width: 100%;
+  min-width: 0;
+}
+.brand-prefs .header-prefs-wrap,
+.brand-prefs .header-prefs {
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  flex-wrap: nowrap;
+}
+.brand-prefs .locale-field {
+  flex: 1 1 auto;
+  max-width: none;
+}
 .header-prefs-wrap {
   display: flex;
   flex-direction: column;
