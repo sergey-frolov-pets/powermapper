@@ -41,7 +41,7 @@ import { escapeXml } from "./escape";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { emptySelection, type Selection } from "@/core/selection";
 import { THEMES, type Theme } from "@/core/theme";
-import { buildComms, COMMS_FONT, COMMS_HEADERS, COMMS_LINE, COMMS_PAD_Y, type CommsBlock } from "@/core/render/comms";
+import { buildComms, COMMS_FONT, COMMS_LINE, COMMS_PAD_Y, type CommsBlock } from "@/core/render/comms";
 import {
   commsPosition,
   legendPosition,
@@ -375,7 +375,7 @@ export function renderComms(block: CommsBlock | null, theme: Theme): string {
       `<rect x="1" y="${n(y + 1)}" width="${n(Math.max(0, table.width - 2))}" height="${n(table.headerHeight - 1)}" rx="3" fill="${theme.commsHead}"/>`,
     );
     let x = 0;
-    COMMS_HEADERS.forEach((header, index) => {
+    table.headers.forEach((header, index) => {
       out.push(
         `<text x="${n(x + table.pads[index])}" y="${n(y + COMMS_PAD_Y + 11)}" font-size="${COMMS_FONT}" font-weight="700" fill="${theme.ink}">${escapeXml(header)}</text>`,
       );

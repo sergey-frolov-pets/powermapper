@@ -4,6 +4,7 @@
  */
 
 import { textWidth, type LayoutResult, type Point } from "@/core/layout/layout";
+import { legendCodeName, legendTitle } from "@/core/render/legend-locale";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
   ACTION_CODES,
@@ -87,8 +88,12 @@ export function contrastInk(hex: string): string {
   return luma > 0.62 ? "#1f2328" : "#ffffff";
 }
 
-function scoreRows(list: readonly StripCode[]): LegendSwatch[] {
-  return list.map((item) => ({ code: item.code, name: item.label, color: item.color }));
+function scoreRows(list: readonly StripCode[], locale: string | undefined, axis: string): LegendSwatch[] {
+  return list.map((item) => ({
+    code: item.code,
+    name: legendCodeName(locale, axis, item.code, item.label),
+    color: item.color,
+  }));
 }
 
 function legendTitleWidth(text: string): number {
@@ -145,16 +150,17 @@ function wrapLegendLinks(rows: readonly LegendLinkSample[], inner: number): Lege
 export function measureScoreLegend(doc: PowerMapDoc): ScoreLegendBox | null {
   if (!doc.legend.on) return null;
 
+  const locale = doc.meta.locale;
   const columns: LegendColumn[] = [
-    { title: "Роли", rows: scoreRows(ROLE_CODES) },
-    { title: "Влияние", rows: scoreRows(INFLUENCE_CODES) },
-    { title: "Действие", rows: scoreRows(ACTION_CODES) },
-    { title: "Отношение", rows: scoreRows(ATTITUDE_CODES) },
+    { title: legendTitle(locale, "roles", "Роли"), rows: scoreRows(ROLE_CODES, locale, "role") },
+    { title: legendTitle(locale, "influence", "Влияние"), rows: scoreRows(INFLUENCE_CODES, locale, "influence") },
+    { title: legendTitle(locale, "action", "Действие"), rows: scoreRows(ACTION_CODES, locale, "action") },
+    { title: legendTitle(locale, "attitude", "Отношение"), rows: scoreRows(ATTITUDE_CODES, locale, "attitude") },
   ];
   if (doc.strip?.counterpart !== false) {
     columns.push({
-      title: "Визави",
-      rows: [{ code: "", name: "Другая компания", color: COUNTERPART_COLOR }],
+      title: legendTitle(locale, "counterpart", "Визави"),
+      rows: [{ code: "", name: legendTitle(locale, "otherCompany", "Другая компания"), color: COUNTERPART_COLOR }],
     });
   }
 
@@ -172,7 +178,7 @@ export function measureScoreLegend(doc: PowerMapDoc): ScoreLegendBox | null {
     width: link.width,
     dash: strokeDash(link.style),
   }));
-  const linksTitle = "Связи";
+  const linksTitle = legendTitle(locale, "links", "Связи");
   const inner = Math.max(columnsWidth - LEGEND_PAD * 2, legendTitleWidth(linksTitle));
   let linkLines = wrapLegendLinks(linkRows, inner);
   let linkSpan = legendLinkSpan(linkLines);

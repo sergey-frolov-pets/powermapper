@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Point } from "@/core/layout";
 import type { CommsBlock } from "@/core/render/comms";
-import { COMMS_HEADERS, COMMS_LINE, COMMS_PAD_Y } from "@/core/render/comms";
+import { COMMS_LINE, COMMS_PAD_Y } from "@/core/render/comms";
 
 /** Таблица коммуникаций в мировых координатах карты: масштабируется, панорамируется и таскается как карточка. */
 defineProps<{
@@ -48,7 +48,7 @@ const emit = defineEmits<{
           rx="3"
         />
         <text
-          v-for="(header, i) in COMMS_HEADERS"
+          v-for="(header, i) in group.table.headers"
           :key="header"
           class="comms-th"
           :x="group.table.columns.slice(0, i).reduce((s, w) => s + w, 0) + group.table.pads[i]"

@@ -6,7 +6,7 @@ import GuideLink from "@/components/shell/GuideLink.vue";
 import HeaderPrefs from "@/components/shell/HeaderPrefs.vue";
 import MapExportShortcuts from "@/components/shell/MapExportShortcuts.vue";
 import TooltipHost from "@/components/TooltipHost.vue";
-import { useAppLocale } from "@/composables/useAppLocale";
+import { getAppLocale, useAppLocale } from "@/composables/useAppLocale";
 import { tt } from "@/constants/tooltipMessages";
 import AppStage from "@/components/shell/AppStage.vue";
 import AppDialogs from "@/components/shell/AppDialogs.vue";
@@ -40,7 +40,7 @@ import type { ImportDiff, ImportIssue } from "@/core/import";
 import { downloadTextFile, safeFileBase } from "@/core/files";
 import { newDoc, type PowerMapDoc } from "@/core/model/doc";
 import { applyMapProps, exportMapProps, type MapProps } from "@/core/model/mapProps";
-import { SAMPLE_TEAMS } from "@/samples";
+import { SAMPLE_TEAMS, sampleSource } from "@/samples";
 
 const appVersion = __APP_VERSION__;
 const appVersionTitle = `сборка ${__APP_BUILD__.build} · коммит ${__APP_BUILD__.sha} · ${__APP_BUILD__.date} МСК`;
@@ -258,7 +258,16 @@ function startNew(): void {
   drawerOpen.value = false;
 }
 function startSample(): void {
-  loadSource(SAMPLE_TEAMS);
+  const loc = getAppLocale();
+  const res = parseMermaid(sampleSource(loc));
+  if (!res.ok || !res.doc) {
+    issues.value = res.errors;
+    return;
+  }
+  res.doc.meta.locale = loc;
+  issues.value = [];
+  replaceDoc(res.doc);
+  clearSelection();
 }
 function openLibrary(): void {
   drawerOpen.value = true;
@@ -367,6 +376,36 @@ shortcuts.register({
 });
 present.bindShortcuts((item) => shortcuts.register(item));
 
+const SHORTCUT_LABEL_KEYS: Record<string, string> = {
+  undo: "shell.sc.undo",
+  redo: "shell.sc.redo",
+  "redo-alt": "shell.sc.redoAlt",
+  delete: "shell.sc.delete",
+  "delete-backspace": "shell.sc.delete",
+  relayout: "shell.sc.relayout",
+  copy: "shell.sc.copy",
+  paste: "shell.sc.paste",
+  escape: "shell.sc.escape",
+  present: "shell.sc.present",
+};
+
+const shortcutItems = computed(() =>
+  shortcuts.list().map((item) => {
+    const nudgeLarge = item.id.startsWith("nudge-shift-Arrow");
+    const nudge = item.id.startsWith("nudge-Arrow");
+    const dir = item.id.replace(/^nudge-(shift-)?Arrow/, "");
+    const key = SHORTCUT_LABEL_KEYS[item.id];
+    const label = nudgeLarge
+      ? tt("shell.sc.nudgeLarge", locale.value, { dir })
+      : nudge
+        ? tt("shell.sc.nudge", locale.value, { dir })
+        : key
+          ? tt(key, locale.value)
+          : item.label;
+    return { ...item, label };
+  }),
+);
+
 function onKeyDown(e: KeyboardEvent): void {
   if (present.handlePlayerKey(e)) return;
   shortcuts.handle(e);
@@ -409,15 +448,15 @@ function onMapPropsExport(): void {
 <template>
   <main class="app" :class="{ 'drawer-open': drawerOpen }">
     <header class="mobile-bar">
-      <button type="button" class="mb-btn" aria-label="Меню" @click="drawerOpen = true">☰</button>
+      <button type="button" class="mb-btn" :aria-label="tt('shell.menu', locale)" @click="drawerOpen = true">☰</button>
       <span class="mb-title">
-        {{ doc ? doc.meta.title || "Карта" : "PowerMap Studio" }}
+        {{ doc ? doc.meta.title || tt("sidebar.mapFallback", locale) : "PowerMap Studio" }}
         <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
       </span>
       <GuideLink test-id="mobile-guide" />
       <div class="mb-actions">
-        <button type="button" class="mb-btn" aria-label="Отменить" :disabled="!canUndo" @click="undo">↶</button>
-        <button type="button" class="mb-btn" aria-label="Повторить" :disabled="!canRedo" @click="redo">↷</button>
+        <button type="button" class="mb-btn" :aria-label="tt('shell.undo', locale)" :disabled="!canUndo" @click="undo">↶</button>
+        <button type="button" class="mb-btn" :aria-label="tt('shell.redo', locale)" :disabled="!canRedo" @click="redo">↷</button>
         <span class="icon-split" aria-hidden="true" />
         <MapExportShortcuts
           :disabled="!doc"
@@ -447,7 +486,7 @@ function onMapPropsExport(): void {
       :save-state="saveState" :can-undo="canUndo" :can-redo="canRedo" :undo-label="undoLabel" :redo-label="redoLabel"
       :undo-title="undoTitle" :redo-title="redoTitle" :pinned-now="pinnedNow"
       :present-open="present.open.value || present.panelOpen.value" :has-presentation-tracks="hasPresentationTracks"
-      :shortcuts="shortcuts.list()"
+      :shortcuts="shortcutItems"
       :app-version="appVersion" :app-version-title="appVersionTitle"
       :show-install="showInstall" :ios-tip-open="iosTipOpen"
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-new="startNew"

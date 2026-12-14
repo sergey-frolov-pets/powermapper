@@ -5,7 +5,9 @@ import PresentationPanel from "@/components/presentation/PresentationPanel.vue";
 import PresentationStage from "@/components/presentation/PresentationStage.vue";
 import InspectorPanel from "@/components/InspectorPanel.vue";
 import { presentationSessionKey } from "@/components/presentation/presentation-session";
+import { useAppLocale } from "@/composables/useAppLocale";
 import { usePresentationFullscreen } from "@/composables/usePresentationFullscreen";
+import { tt } from "@/constants/tooltipMessages";
 import { translatePresentation } from "@/core/present/locale";
 import type { PanZoomSnapshot } from "@/core/present/pan-zoom-snapshot";
 import type { PanelSpec } from "@/core/edit/panel";
@@ -87,6 +89,20 @@ const emit = defineEmits<{
   presentStop: [];
   presentRegenerate: [];
 }>();
+
+const { locale } = useAppLocale();
+function t(key: string, vars?: Record<string, string | number>): string {
+  return tt(key, locale.value, vars);
+}
+
+const deleteAsk = computed(() => {
+  const pending = props.pendingDelete;
+  if (!pending) return "";
+  const cards = pending.cards.length ? t("shell.deleteCards", { count: pending.cards.length }) : "";
+  const edges = pending.edges.length ? t("shell.deleteEdges", { count: pending.edges.length }) : "";
+  const join = pending.cards.length && pending.edges.length ? t("shell.deleteJoin") : "";
+  return t("shell.deleteAsk", { cards, join, edges });
+});
 
 const canvasRef = ref<InstanceType<typeof PowerCanvas> | null>(null);
 const inspectorRef = ref<InstanceType<typeof InspectorPanel> | null>(null);
@@ -210,9 +226,9 @@ defineExpose({
       />
       <p class="visually-hidden" role="status" aria-live="polite">{{ selectionAnnounce }}</p>
       <p v-if="notice && !presentOpen" class="notice" role="status">{{ notice }}</p>
-      <div v-if="presentOpen" class="present-extra" role="toolbar" aria-label="Презентация · доп.">
+      <div v-if="presentOpen" class="present-extra" role="toolbar" :aria-label="t('shell.presentExtra')">
         <button type="button" class="btn" data-testid="present-rebuild" @click="emit('presentRegenerate')">
-          Сцены заново
+          {{ t("shell.presentRebuild") }}
         </button>
         <button
           type="button"
@@ -221,29 +237,23 @@ defineExpose({
           :aria-pressed="fullscreen.active.value"
           @click="fullscreen.toggle()"
         >
-          {{ fullscreen.active.value ? "Свернуть" : "На весь экран" }}
+          {{ fullscreen.active.value ? t("shell.fullscreenExit") : t("shell.fullscreen") }}
         </button>
-        <button type="button" class="btn" data-testid="present-stop" @click="emit('presentStop')">Закрыть</button>
+        <button type="button" class="btn" data-testid="present-stop" @click="emit('presentStop')">{{ t("shell.close") }}</button>
       </div>
       <div v-if="pendingDelete" class="confirm-bar">
-        <span>
-          Удалить{{ pendingDelete.cards.length ? ` карточек: ${pendingDelete.cards.length}` : "" }}{{ pendingDelete.cards.length && pendingDelete.edges.length ? " и" : "" }}{{ pendingDelete.edges.length ? ` связей: ${pendingDelete.edges.length}` : "" }}?
-        </span>
-        <button type="button" class="danger" @click="emit('doDelete')">Удалить</button>
-        <button type="button" @click="emit('cancelDelete')">Отмена</button>
+        <span>{{ deleteAsk }}</span>
+        <button type="button" class="danger" @click="emit('doDelete')">{{ t("shell.delete") }}</button>
+        <button type="button" @click="emit('cancelDelete')">{{ t("shell.cancel") }}</button>
       </div>
       <div v-if="!doc" class="empty">
         <div class="empty-card">
-          <p class="empty-title">Карта не загружена</p>
+          <p class="empty-title">{{ t("shell.emptyTitle") }}</p>
           <p class="empty-note">
-            {{
-              libraryEmpty
-                ? "Создайте новую карту, откройте пример или импортируйте схему."
-                : "Создайте новую карту, откройте из библиотеки или импортируйте схему."
-            }}
+            {{ libraryEmpty ? t("shell.emptyNoteFresh") : t("shell.emptyNote") }}
           </p>
           <div class="empty-actions">
-            <button type="button" class="btn btn-primary" data-testid="new-map" @click="emit('startNew')">Новая карта</button>
+            <button type="button" class="btn btn-primary" data-testid="new-map" @click="emit('startNew')">{{ t("shell.newMap") }}</button>
             <button
               v-if="libraryEmpty"
               type="button"
@@ -251,7 +261,7 @@ defineExpose({
               data-testid="open-sample"
               @click="emit('startSample')"
             >
-              Открыть пример
+              {{ t("shell.openSample") }}
             </button>
             <button
               v-else
@@ -260,9 +270,9 @@ defineExpose({
               data-testid="open-library"
               @click="emit('openLibrary')"
             >
-              Из библиотеки
+              {{ t("shell.fromLibrary") }}
             </button>
-            <button type="button" class="btn" data-testid="open-import" @click="emit('openImport')">Импорт</button>
+            <button type="button" class="btn" data-testid="open-import" @click="emit('openImport')">{{ t("shell.import") }}</button>
           </div>
         </div>
       </div>
