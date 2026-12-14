@@ -2,7 +2,8 @@
 //
 // Метка в интерфейсе — линия X.Y из package.json и номер сборки Z.
 // Z = APP_BUILD / GITHUB_RUN_NUMBER минус versionBuildBase.
-// Пример: version 0.3.1 + versionBuildBase 41 + APP_BUILD 150 → бейдж v0.3.109.
+// Пример: version 0.3.1 + versionBuildBase 157 + APP_BUILD 159 → бейдж v0.3.2.
+// Следующий деплой (APP_BUILD 160) — v0.3.3.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
