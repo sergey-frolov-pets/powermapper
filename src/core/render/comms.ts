@@ -4,6 +4,7 @@
  */
 
 import { textWidth, type LayoutResult } from "@/core/layout/layout";
+import { commsHeaders, legendTitle, teamlessCaption } from "@/core/render/legend-locale";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { relationBothWays } from "@/core/model/arrows";
 
@@ -29,6 +30,7 @@ export interface CommsRow {
 
 export interface CommsTable {
   rows: CommsRow[];
+  headers: string[];
   columns: number[];
   pads: readonly [number, number, number, number];
   rowHeights: number[];
@@ -116,9 +118,9 @@ export function commsRows(doc: PowerMapDoc, layout: LayoutResult): CommsRow[] {
     .sort((a, b) => byName(a.name, b.name));
 }
 
-function measureTable(rows: CommsRow[]): CommsTable {
+function measureTable(rows: CommsRow[], headers: readonly string[]): CommsTable {
   const cells = (row: CommsRow): string[][] => [[row.name], row.manager, row.contacts, row.links];
-  const columns = COMMS_HEADERS.map((header, index) => {
+  const columns = headers.map((header, index) => {
     const slack = index === 3 ? LINK_SLACK : 1;
     const headerWidth = textWidth(header, COMMS_FONT) * HEADER_BOLD;
     const widest = rows.reduce((max, row) => {
@@ -134,6 +136,7 @@ function measureTable(rows: CommsRow[]): CommsTable {
   });
   return {
     rows,
+    headers: [...headers],
     columns,
     pads: COMMS_PADS,
     rowHeights,
@@ -162,18 +165,25 @@ export function buildComms(doc: PowerMapDoc, layout: LayoutResult): CommsBlock |
     byTeam.set(team, bucket);
   }
 
+  const headers = commsHeaders(doc.meta.locale, COMMS_HEADERS);
   const groups: CommsGroup[] = [];
   for (const team of doc.teams) {
     const bucket = byTeam.get(team.id);
     if (!bucket?.length) continue;
-    groups.push({ caption: team.label?.trim() || team.id, table: measureTable(bucket) });
+    groups.push({ caption: team.label?.trim() || team.id, table: measureTable(bucket, headers) });
   }
-  if (free.length) groups.push({ caption: "Без команды", table: measureTable(free) });
+  if (free.length) {
+    groups.push({
+      caption: teamlessCaption(doc.meta.locale, "Без команды"),
+      table: measureTable(free, headers),
+    });
+  }
   if (!groups.length) return null;
 
   const gap = 26;
   const captionHeight = 20;
-  const title = doc.meta.company?.trim() ? `Компания ${doc.meta.company.trim()}` : "Компания";
+  const companyWord = legendTitle(doc.meta.locale, "company", "Компания");
+  const title = doc.meta.company?.trim() ? `${companyWord} ${doc.meta.company.trim()}` : companyWord;
   const height =
     24 +
     groups.reduce((sum, g) => sum + captionHeight + g.table.height + gap, 0) -

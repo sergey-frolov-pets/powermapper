@@ -13,6 +13,7 @@ import type { FolderSavePayload } from "@/composables/useLibraryTree";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
 import type { ThemeName } from "@/core/theme";
+import GuideLink from "@/components/shell/GuideLink.vue";
 import HeaderPrefs from "@/components/shell/HeaderPrefs.vue";
 import type { SaveState } from "@/composables/useDocumentSession";
 import type { ImageSize } from "@/composables/useImageSize";
@@ -101,8 +102,8 @@ const emit = defineEmits<{
 }>();
 
 const { locale } = useAppLocale();
-function ttT(key: string): string {
-  return tt(key, locale.value);
+function ttT(key: string, vars?: Record<string, string | number>): string {
+  return tt(key, locale.value, vars);
 }
 
 </script>
@@ -110,15 +111,32 @@ function ttT(key: string): string {
 <template>
   <aside class="sidebar" @click="emit('sidebarAct', $event)">
     <header class="brand">
-      <img class="logo" src="/icons/icon.svg" alt="" width="40" height="40" />
+      <div class="brand-head">
+        <img class="logo" src="/icons/icon.svg" alt="" width="40" height="40" />
+        <div class="brand-id">
+          <p class="brand-name">PowerMap Studio</p>
+          <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
+          <GuideLink test-id="sidebar-guide" />
+        </div>
+        <HeaderPrefs
+          :theme="theme"
+          :show-install="showInstall"
+          :ios-tip-open="iosTipOpen"
+          @update:theme="emit('update:theme', $event)"
+          @install="emit('installPwa')"
+          @dismiss-ios-tip="emit('dismissIosTip')"
+        />
+        <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">
+          <ActionIcon name="close" />
+        </button>
+      </div>
       <div class="brand-text">
-        <p class="brand-name">PowerMap Studio</p>
         <h1 class="map-title">
-          <template v-if="doc">{{ doc.meta.title || "Карта" }}</template>
-          <template v-else>Карта не открыта</template>
+          <template v-if="doc">{{ doc.meta.title || ttT("sidebar.mapFallback") }}</template>
+          <template v-else>{{ ttT("sidebar.noMap") }}</template>
         </h1>
         <p v-if="doc" class="brand-sub">
-          {{ doc.people.length }} чел. · {{ doc.relations.length }} связей
+          {{ ttT("sidebar.counts", { people: doc.people.length, relations: doc.relations.length }) }}
           <span
             v-if="hasPresentationTracks"
             class="pres-dot"
@@ -132,23 +150,12 @@ function ttT(key: string): string {
           />
         </p>
       </div>
-      <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">
-        <ActionIcon name="close" />
-      </button>
-      <HeaderPrefs
-        :theme="theme"
-        :show-install="showInstall"
-        :ios-tip-open="iosTipOpen"
-        @update:theme="emit('update:theme', $event)"
-        @install="emit('installPwa')"
-        @dismiss-ios-tip="emit('dismissIosTip')"
-      />
     </header>
 
     <!-- Primary: карта и обмен файлами -->
     <section class="panel">
-      <h2 class="panel-title">Карта</h2>
-      <div class="icon-row" role="toolbar" aria-label="Карта">
+      <h2 class="panel-title">{{ ttT("sidebar.section.map") }}</h2>
+      <div class="icon-row" role="toolbar" :aria-label="ttT('sidebar.section.map')">
         <SidebarIconButton
           primary
           name="file-plus"
@@ -247,8 +254,8 @@ function ttT(key: string): string {
 
     <!-- Presentation: own zone, not mixed with file export -->
     <section v-if="doc" class="panel panel-present">
-      <h2 class="panel-title">Презентация</h2>
-      <div class="icon-row" role="toolbar" aria-label="Презентация">
+      <h2 class="panel-title">{{ ttT("sidebar.section.present") }}</h2>
+      <div class="icon-row" role="toolbar" :aria-label="ttT('sidebar.section.present')">
         <SidebarIconButton
           :primary="!presentOpen"
           :pressed="presentOpen"
@@ -288,9 +295,9 @@ function ttT(key: string): string {
     </section>
 
     <section class="panel">
-      <h2 class="panel-title">Вид</h2>
+      <h2 class="panel-title">{{ ttT("sidebar.section.view") }}</h2>
       <div class="field">
-        <span class="field-label">Карточки</span>
+        <span class="field-label">{{ ttT("sidebar.cards") }}</span>
         <div class="icon-row" role="group" aria-label="Вид карточек">
           <SidebarIconButton
             v-for="v in CARD_VIEWS"
@@ -323,8 +330,8 @@ function ttT(key: string): string {
     </section>
 
     <section v-if="doc" class="panel">
-      <h2 class="panel-title">Инструменты</h2>
-      <div class="icon-row" role="toolbar" aria-label="Инструменты">
+      <h2 class="panel-title">{{ ttT("sidebar.section.tools") }}</h2>
+      <div class="icon-row" role="toolbar" :aria-label="ttT('sidebar.section.tools')">
         <SidebarIconButton
           name="center-line"
           :label="ttT('sidebar.align')"
@@ -354,7 +361,7 @@ function ttT(key: string): string {
 
     <div class="sidebar-foot">
       <details class="shortcuts">
-        <summary>Горячие клавиши</summary>
+        <summary>{{ ttT("sidebar.shortcuts") }}</summary>
         <dl>
           <template v-for="sc in shortcuts" :key="sc.id">
             <dt>{{ sc.combo }}</dt>
@@ -362,7 +369,6 @@ function ttT(key: string): string {
           </template>
         </dl>
       </details>
-      <p class="app-ver-line" :title="appVersionTitle">{{ appVersion }}</p>
     </div>
   </aside>
 </template>

@@ -61,13 +61,13 @@ function onInput(axis: "w" | "h", event: Event): void {
           data-testid="export-transparent"
           @change="emit('setTransparent', ($event.target as HTMLInputElement).checked)"
         >
-        <span>◻ Прозрачный фон</span>
+        <span>◻ {{ tip("shell.exportTransparent") }}</span>
       </label>
       <span class="export-size__label">{{ label }}</span>
     </div>
     <template v-if="isCustom">
       <label class="export-size__row">
-        <span>Ширина, px</span>
+        <span>{{ tip("shell.exportWidth") }}</span>
         <input
           type="number"
           :min="MIN_IMAGE_SIDE"
@@ -78,7 +78,7 @@ function onInput(axis: "w" | "h", event: Event): void {
         >
       </label>
       <label class="export-size__row">
-        <span>Высота, px</span>
+        <span>{{ tip("shell.exportHeight") }}</span>
         <input
           type="number"
           :min="MIN_IMAGE_SIDE"
@@ -88,7 +88,7 @@ function onInput(axis: "w" | "h", event: Event): void {
           @change="onInput('h', $event)"
         >
       </label>
-      <p class="export-size__hint">Укажите ширину или высоту — вторая пересчитается.</p>
+      <p class="export-size__hint">{{ tip("shell.exportHint") }}</p>
     </template>
   </div>
 </template>

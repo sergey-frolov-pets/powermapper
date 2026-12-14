@@ -282,7 +282,7 @@ function onConfirm(): void {
 <template>
   <section class="panel library" data-keep-drawer>
     <div class="library-head">
-      <h2 class="panel-title">Библиотека</h2>
+      <h2 class="panel-title">{{ tip("sidebar.section.library") }}</h2>
       <SidebarIconButton
         name="folder-plus"
         size="sm"
@@ -296,9 +296,9 @@ function onConfirm(): void {
       v-if="selectedCount"
       class="library-sel"
       role="toolbar"
-      aria-label="Действия с выделенными картами"
+      :aria-label="tip('sidebar.lib.actions')"
     >
-      <span class="library-sel-count">Выделено: {{ selectedCount }}</span>
+      <span class="library-sel-count">{{ tip("sidebar.lib.selected", { count: selectedCount }) }}</span>
       <SidebarIconButton
         name="folder-input"
         size="sm"
@@ -331,10 +331,10 @@ function onConfirm(): void {
         :disabled="!allDocIds.length"
         @click="selectAll"
       />
-      <span v-if="allSelected" class="hint-inline">все карты</span>
+      <span v-if="allSelected" class="hint-inline">{{ tip("sidebar.lib.allMaps") }}</span>
     </div>
 
-    <div class="library-tree" role="tree" aria-label="Библиотека карт">
+    <div class="library-tree" role="tree" :aria-label="tip('sidebar.lib.tree')">
       <LibraryFolderNode
         v-for="node in tree"
         :key="node.folder.id"
