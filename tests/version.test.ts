@@ -34,18 +34,18 @@ describe("resolveBuildVersion", () => {
     const v = resolveBuildVersion(fakeRepo({ version: "0.3.1" }));
     expect(v.base).toBe("v0.3");
     expect(v.build).toBe("39");
-    expect(v.label).toBe("v0.3.1");
+    expect(v.label).toBe("v0.3.39");
     expect(v.sha).toBe("local");
   });
 
-  it("номер сборки меняется, метка остаётся", () => {
+  it("бейдж растёт вместе с номером сборки", () => {
     const dir = fakeRepo({ version: "0.3.1", versionBuildBase: 41 });
     process.env.APP_BUILD = "42";
     const first = resolveBuildVersion(dir);
     process.env.APP_BUILD = "43";
     const second = resolveBuildVersion(dir);
     expect(first.label).toBe("v0.3.1");
-    expect(second.label).toBe("v0.3.1");
+    expect(second.label).toBe("v0.3.2");
     expect(first.build).toBe("1");
     expect(second.build).toBe("2");
   });
@@ -54,7 +54,7 @@ describe("resolveBuildVersion", () => {
     process.env.GITHUB_RUN_NUMBER = "512";
     const v = resolveBuildVersion(fakeRepo({ version: "0.3.1" }));
     expect(v.build).toBe("512");
-    expect(v.label).toBe("v0.3.1");
+    expect(v.label).toBe("v0.3.512");
   });
 
   it("собирает полную версию и подсказку из сборки, коммита и даты", () => {
