@@ -330,7 +330,7 @@ function onZoomKeydown(event: KeyboardEvent): void {
     </svg>
 
     <ActionPanel
-      v-if="panel && !locked && !gestureActive && !multiSelect"
+      v-if="panel && !locked && !gestureActive"
       :left="panelPos.left"
       :top="panelPos.top"
       :actions="panel.actions"
