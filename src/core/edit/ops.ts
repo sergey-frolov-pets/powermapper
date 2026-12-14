@@ -557,8 +557,9 @@ export function placeClear(
 /**
  * Новая карточка рядом с текущей и связь `reports` по смыслу:
  * начальник — над (и встаёт между прежним руководителем и карточкой),
- * коллега — справа, связь от того же начальника к новой карточке,
- * подчинённый — под, связь от текущей карточки вниз.
+ * коллега — справа, одна связь reports от того же начальника к новой карточке,
+ * подчинённый — ровно на уровень ниже, связь от текущей карточки вниз.
+ * Если клетка занята, новая карточка сдвигается вправо, уровень не меняется.
  */
 export function addRelative(
   doc: PowerMapDoc,
@@ -577,12 +578,8 @@ export function addRelative(
       : kind === "colleague"
         ? { x: box.x + box.width + RELATIVE_GAP, y: box.y }
         : { x: box.x, y: box.y + box.height + RELATIVE_GAP };
-  const step: Point =
-    kind === "boss"
-      ? { x: 0, y: -(box.height + RELATIVE_GAP) }
-      : kind === "colleague"
-        ? { x: box.width + RELATIVE_GAP, y: 0 }
-        : { x: 0, y: box.height + RELATIVE_GAP };
+  // Занятый уровень не уезжает дальше вверх или вниз: карточка сдвигается вправо.
+  const step: Point = { x: box.width + RELATIVE_GAP, y: 0 };
   const at = placeClear(preferred, { width: box.width, height: box.height }, obstacles, step);
 
   const added = addPerson(doc, { name, at, team: source.team });
@@ -596,7 +593,7 @@ export function addRelative(
   if (kind === "boss") {
     next = addRelation(next, { from: added.id, to: id, kind: "reports" })?.doc ?? next;
   }
-  if (kind === "colleague" && managers.length === 1) {
+  if (kind === "colleague" && managers.length >= 1) {
     next = addRelation(next, { from: managers[0].from, to: added.id, kind: "reports" })?.doc ?? next;
   }
   if (kind === "subordinate") {
