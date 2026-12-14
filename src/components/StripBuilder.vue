@@ -411,7 +411,6 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
           <button type="button" class="mini" @click="addSection('number')">+ числовая</button>
         </div>
         <p v-if="!valid" class="err">Полоса не сохранится: проверь поля секций.</p>
-
       </div>
 
       <footer v-if="!embedded" class="foot">
