@@ -223,6 +223,9 @@ body.pm-library-modal .library-tree {
   min-width: 0;
   flex: 1 1 auto;
 }
+.brand-id .app-ver {
+  flex: none;
+}
 .brand-prefs {
   display: flex;
   justify-content: flex-end;
@@ -234,9 +237,10 @@ body.pm-library-modal .library-tree {
   width: 100%;
   margin-left: 0;
   max-width: 100%;
+  flex-wrap: nowrap;
 }
 .brand-prefs .locale-field {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   max-width: none;
 }
 .header-prefs-wrap {

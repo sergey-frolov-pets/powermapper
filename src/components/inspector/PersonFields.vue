@@ -162,7 +162,7 @@ function emitCode(key: keyof Person, value: string): void {
       <div class="photo-actions">
         <button type="button" class="mini" @click="emit('pickPhoto')">Загрузить фото…</button>
         <button type="button" class="mini" :disabled="!hasPhoto" @click="emit('photoReset')">Сбросить</button>
-        <small class="hint">JPG, PNG или WebP до 8 МБ — уменьшу до 160 px</small>
+        <small class="photo-note">JPG, PNG или WebP до 8 МБ — уменьшу до 160 px</small>
         <small v-if="photoError" class="warn">{{ photoError }}</small>
       </div>
     </div>

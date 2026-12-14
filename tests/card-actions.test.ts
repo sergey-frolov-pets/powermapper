@@ -3,6 +3,7 @@ import { newDoc } from "@/core/model/doc";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
   addRelative,
+  placeClear,
   copySelection,
   copyTeam,
   dissolveTeam,
@@ -52,22 +53,52 @@ describe("addRelative", () => {
     expect(next.relations.find((r) => r.id === "r2")?.to).toBe(id);
     expect(next.relations.some((r) => r.from === id && r.to === "s1" && r.kind === "reports")).toBe(true);
     expect(next.people.find((p) => p.id === id)?.team).toBe("sales");
-    expect(next.positions[id]).toMatchObject({ x: 100, pinned: true });
+    expect(next.positions[id]).toMatchObject({ x: 100, y: 100 - 80 - 48, pinned: true });
   });
 
-  it("подчинённый получает связь reports от карточки", () => {
+  it("занятый уровень начальника сдвигает карточку вправо, не выше", () => {
+    const box = { x: 100, y: 200, width: 160, height: 80 };
+    const level = { x: 100, y: 200 - 80 - 48, width: 160, height: 80 };
+    const res = addRelative(base(), "s1", "boss", box, "Новая карточка", [box, level]);
+    expect(res!.doc.positions[res!.id]).toMatchObject({ x: level.x + 160 + 48, y: level.y });
+  });
+
+  it("подчинённый получает связь reports от карточки и встаёт на уровень ниже", () => {
     const res = addRelative(base(), "s2", "subordinate", { x: 300, y: 100, width: 160, height: 80 });
     const next = res!.doc;
     expect(next.relations.some((r) => r.from === "s2" && r.to === res!.id && r.kind === "reports")).toBe(true);
-    expect(next.positions[res!.id]?.y).toBeGreaterThan(180);
+    expect(next.positions[res!.id]).toMatchObject({ x: 300, y: 100 + 80 + 48 });
   });
 
-  it("коллега привязывается к тому же руководителю, а без него — просто рядом", () => {
-    const withManager = addRelative(base(), "s1", "colleague", { x: 100, y: 100, width: 160, height: 80 });
-    expect(withManager!.doc.relations.some((r) => r.from === withManager!.id && r.to === "cfo")).toBe(true);
+  it("занятый уровень подчинённого сдвигает карточку вправо", () => {
+    const box = { x: 300, y: 100, width: 160, height: 80 };
+    const level = { x: 300, y: 100 + 80 + 48, width: 160, height: 80 };
+    const res = addRelative(base(), "s2", "subordinate", box, "Новая карточка", [box, level]);
+    expect(res!.doc.positions[res!.id]).toMatchObject({ x: level.x + 160 + 48, y: level.y });
+  });
+
+  it("коллега получает одну связь от начальника и садится в свободное место справа", () => {
+    const box = { x: 100, y: 100, width: 160, height: 80 };
+    const withManager = addRelative(base(), "s1", "colleague", box, "Новая карточка", [
+      box,
+      { x: 308, y: 100, width: 160, height: 80 },
+    ]);
+    const links = withManager!.doc.relations.filter((r) => r.from === withManager!.id || r.to === withManager!.id);
+    expect(links).toEqual([expect.objectContaining({ from: "cfo", to: withManager!.id, kind: "reports" })]);
+    expect(withManager!.doc.positions[withManager!.id]?.x).toBeGreaterThan(308);
 
     const alone = addRelative(base(), "ceo", "colleague", { x: 0, y: 0, width: 160, height: 80 });
     expect(alone!.doc.relations.some((r) => r.from === alone!.id || r.to === alone!.id)).toBe(false);
+  });
+
+  it("placeClear сдвигает карточку, пока она не выйдет из чужого прямоугольника", () => {
+    const at = placeClear(
+      { x: 0, y: 0 },
+      { width: 100, height: 40 },
+      [{ x: 0, y: 0, width: 100, height: 40 }],
+      { x: 120, y: 0 },
+    );
+    expect(at).toEqual({ x: 120, y: 0 });
   });
 });
 

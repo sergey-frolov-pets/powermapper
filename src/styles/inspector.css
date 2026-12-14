@@ -185,8 +185,13 @@ small.warn {
   align-items: flex-start;
   min-width: 0;
 }
-.photo-actions small {
+.photo-actions small,
+.photo-note {
+  position: static;
   font-size: var(--ui-text-xs);
+  color: var(--ui-ink-3);
+  white-space: normal;
+  line-height: 1.35;
 }
 .file-hidden {
   display: none;
@@ -571,8 +576,13 @@ footer > * {
   align-items: flex-start;
   min-width: 0;
 }
-.photo-actions small {
+.photo-actions small,
+.photo-note {
+  position: static;
   font-size: var(--ui-text-xs);
+  color: var(--ui-ink-3);
+  white-space: normal;
+  line-height: 1.35;
 }
 .file-hidden {
   display: none;

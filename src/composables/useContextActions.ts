@@ -9,6 +9,7 @@ import {
   addPerson,
   addRelation,
   addRelative,
+  placeClear,
   assignTeam,
   copySelection,
   copyTeam,
@@ -182,13 +183,14 @@ export function useContextActions(deps: ContextActionsDeps) {
       const relation = d.relations.find((r) => r.id === edgeId);
       if (!link || !relation) return null;
       const hasLabel = Boolean(relation.label?.trim());
-      const actions: PanelAction[] = [];
+      const actions: PanelAction[] = [
+        { id: "props", title: tt("act.edgeProps", locale.value), icon: "props" },
+      ];
       if (hasLabel) {
         actions.push({ id: "edge-move-label", title: tt("act.edgeMoveLabel", locale.value), icon: "text-move" });
       }
       actions.push(
         { id: "edge-redraw", title: tt("act.edgeRedraw", locale.value), icon: "redraw" },
-        { id: "props", title: tt("act.edgeProps", locale.value), icon: "props" },
         { id: "edge-delete", title: tt("act.edgeDelete", locale.value), icon: "trash", danger: true },
       );
       const otherPaths = l.links
@@ -208,6 +210,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     const actions: PanelAction[] = [];
     if (single) {
       actions.push(
+        { id: "props", title: tt("act.props", locale.value), icon: "props" },
         { id: "boss", title: tt("act.boss", locale.value), icon: "boss" },
         { id: "colleague", title: tt("act.colleague", locale.value), icon: "colleague" },
         { id: "subordinate", title: tt("act.subordinate", locale.value), icon: "subordinate" },
@@ -219,7 +222,6 @@ export function useContextActions(deps: ContextActionsDeps) {
       { id: "group", title: tt("act.group", locale.value), icon: "group" },
       { id: "delete", title: tt("act.delete", locale.value), icon: "trash", danger: true },
     );
-    if (single) actions.push({ id: "props", title: tt("act.props", locale.value), icon: "props" });
     return {
       at: single
         ? { x: first.x + first.width, y: first.y + first.height / 2 }
@@ -257,9 +259,11 @@ export function useContextActions(deps: ContextActionsDeps) {
       };
     }
     if (!spec) return null;
-    // Панель — только по жесту (ПКМ / долгий тап): левая кнопка оставлена
-    // под драг карточки и панораму, на selection панель не показываем.
-    if (!pressPanel.value) return null;
+    const cards = deps.selection.value;
+    const multiCards = cards.cards.length > 1 && !cards.edges.length && !cards.teams.length;
+    // Несколько карточек: копировать, группа, удалить сразу. Одна карточка —
+    // панель только по жесту, левая кнопка остаётся под драг.
+    if (!pressPanel.value && !multiCards) return null;
     return { ...spec, key: selectionKey.value };
   });
 
@@ -402,9 +406,27 @@ export function useContextActions(deps: ContextActionsDeps) {
     deps.setSelection({ ...deps.selection.value, edges: [] });
   }
 
+  function cardBoxes(): { x: number; y: number; width: number; height: number }[] {
+    return (deps.layout.value?.cards ?? []).map((card) => ({
+      x: card.x,
+      y: card.y,
+      width: card.width,
+      height: card.height,
+    }));
+  }
+
+  function clearPoint(point: { x: number; y: number }): { x: number; y: number } {
+    const boxes = cardBoxes();
+    const sample = boxes[0];
+    const size = sample
+      ? { width: sample.width, height: sample.height }
+      : { width: 160, height: 88 };
+    return placeClear(point, size, boxes, { x: size.width + 24, y: 0 });
+  }
+
   async function createAt(point: { x: number; y: number }, team?: string): Promise<void> {
     if (!deps.doc.value) return;
-    const res = addPerson(deps.doc.value, { name: "Новая карточка", at: point, team });
+    const res = addPerson(deps.doc.value, { name: "Новая карточка", at: clearPoint(point), team });
     deps.applyDoc(res.doc, "новая карточка");
     deps.setSelection({ cards: [res.id], edges: [], teams: [] });
     await nextTick();
@@ -489,7 +511,7 @@ export function useContextActions(deps: ContextActionsDeps) {
       y: card.y,
       width: card.width,
       height: card.height,
-    });
+    }, "Новая карточка", cardBoxes());
     if (!res) return;
     deps.applyDoc(res.doc, `новый ${RELATIVE_TITLES[kind]}`);
     deps.setSelection({ cards: [res.id], edges: [], teams: [] });
@@ -595,7 +617,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     const d = deps.doc.value;
     if (!d) return;
     const team = createTeam(d, {});
-    const card = addPerson(team.doc, { name: "Новая карточка", at, team: team.id });
+    const card = addPerson(team.doc, { name: "Новая карточка", at: clearPoint(at), team: team.id });
     deps.applyDoc(card.doc, "новая группа");
     deps.setSelection({ cards: [], edges: [], teams: [team.id] });
     await nextTick();

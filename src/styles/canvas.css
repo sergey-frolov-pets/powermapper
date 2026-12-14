@@ -193,29 +193,6 @@ button {
   outline-offset: 1px;
   border-color: var(--pm-selection, #0969da);
 }
-.hint {
-  position: absolute;
-  left: 50%;
-  bottom: 52px;
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ui-surface) 92%, transparent);
-  border: 1px solid var(--ui-border);
-  font: 11px/1.4 system-ui, sans-serif;
-  color: var(--ui-ink-muted);
-  white-space: nowrap;
-  pointer-events: none;
-}
-@container (max-width: 760px) {
-  .hint {
-    display: none;
-  }
-}
-.hint-touch {
-  display: none;
-}
 
 /* --- Пальцы (телефон/планшет): крупный тулбар и никаких «системных» жестов на холсте --- */
 @media (pointer: coarse), (max-width: 900px) {
@@ -281,17 +258,5 @@ button {
   .tools button.tool-toggle svg {
     width: 20px;
     height: 20px;
-  }
-  /* Подсказка под палец: короткая и переносимая, внизу над тулбаром. */
-  .hint-mouse {
-    display: none;
-  }
-  .hint-touch {
-    display: block;
-    bottom: calc(64px + env(safe-area-inset-bottom));
-    max-width: min(92%, 420px);
-    white-space: normal;
-    text-align: center;
-    line-height: 1.35;
   }
 }
