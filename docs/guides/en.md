@@ -26,7 +26,7 @@ Buttons in the Map block of the sidebar.
 
 ![Export menu](/guide/menu-export.png)
 
-- ![Map properties](/guide/btn-props.png) **Map properties.** Name, company, version, theme, and other document fields. Settings can be saved as a separate JSON.
+- ![Map properties](/guide/btn-props.png) **Map properties.** Name, company, version, theme, link types, and other document fields. Settings can be saved as a separate JSON.
 - ![Mermaid text](/guide/btn-mermaid.png) **Mermaid text.** The diagram source in a window.
 - ![Undo](/guide/btn-undo.png) ![Redo](/guide/btn-redo.png) **Undo and redo.** In the sidebar, and on a wide screen as translucent buttons in the top-right corner of the canvas. The tooltip names the last action.
 - ![SVG](/guide/btn-svg.png) ![PNG](/guide/btn-png.png) ![Copy PNG](/guide/btn-copy.png) ![Size](/guide/btn-size.png) **Picture next to undo.** Download SVG, download PNG, copy PNG, open size and transparency.
@@ -74,7 +74,6 @@ An empty canvas offers a new map, the library or a sample, and import.
 - ![Align](/guide/btn-align.png) **Align.** Tighten the layout without clearing pins.
 - ![Auto-layout](/guide/btn-layout.png) **Auto-layout** (`L`). Lay out again; a second button can drop pins.
 - ![Strips](/guide/btn-chips.png) **Strips.** Builder for chips on a card (influence, action, attitude, and your own).
-- **Link types.** Name, colour, line, arrow. Add, edit, delete.
 
 ---
 

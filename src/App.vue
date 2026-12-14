@@ -39,7 +39,7 @@ import { docHasPresentationTracks } from "@/core/library/presentation-flag";
 import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
 import { downloadTextFile, safeFileBase } from "@/core/files";
-import { newDoc, type PowerMapDoc } from "@/core/model/doc";
+import { newDoc, type PowerMapDoc, type Relation } from "@/core/model/doc";
 import { applyMapProps, exportMapProps, type MapProps } from "@/core/model/mapProps";
 import { SAMPLE_TEAMS, sampleSource } from "@/samples";
 
@@ -93,7 +93,7 @@ const {
   patchPerson, patchMany, patchRelation, onMove, onMoveMany, onRoute, onWaypointDelete, askDelete, doDelete,
   deleteRelationsOnly, addLink, relayoutAll, unpin, copySelected, pasteHere, expandTeam,
   saveTeam, deleteGroup, onGroupFile, insertGroups, onPanelAction, onContext, onSpotMenu, dismissSpot, dismissPanel,
-  onStripUpdate, addLinkType, patchLinkType, deleteLinkType, toggleComms, toggleLegend,
+  onStripUpdate, toggleComms, toggleLegend,
   consumeLinkPick, cancelAddLink, cancelLabelMove, finishLabelMove, labelMoveEdge,
 } = actions;
 
@@ -454,9 +454,10 @@ function setGroupFile(el: HTMLInputElement | null): void {
   groupFile.value = el;
 }
 
-function onMapProps(props: MapProps): void {
+function onMapProps(props: MapProps, relations?: Relation[]): void {
   if (!doc.value) return;
-  applyDoc(applyMapProps(doc.value, props), "свойства карты");
+  const next = applyMapProps(doc.value, props);
+  applyDoc(relations ? { ...next, relations } : next, "свойства карты");
   const themeName = props.meta?.theme;
   if (themeName) theme.value = themeName;
 }
@@ -475,7 +476,7 @@ function onMapPropsExport(): void {
     <header class="mobile-bar">
       <div class="mb-main">
         <button type="button" class="mb-btn" :aria-label="tt('shell.menu', locale)" @click="drawerOpen = true">☰</button>
-        <div class="mb-brand">
+        <div v-if="!doc" class="mb-brand">
           <span class="mb-brand-name">PowerMap Studio</span>
           <span class="mb-ver" :title="appVersionTitle">{{ appVersion }}</span>
         </div>
@@ -536,7 +537,6 @@ function onMapPropsExport(): void {
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @open-map-props="mapPropsOpen = true; drawerOpen = false"
       @open-mermaid="sourceOpen = true; drawerOpen = false"
-      @add-link-type="addLinkType" @patch-link-type="patchLinkType" @delete-link-type="deleteLinkType"
       @relayout="relayoutAll" @open-doc="openSavedDoc"
       @save-folder="saveFolder" @delete-folder="removeFolder"
       @move-folder="moveFolderItem" @move-doc="moveMap" @move-docs="moveMaps"

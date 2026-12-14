@@ -60,6 +60,21 @@ describe("название в свойствах карты", () => {
     expect(applied.at(-1)?.meta?.title).toBe("Альфа");
   });
 
+  it("новый тип связи остаётся в черновике до сохранения", async () => {
+    const applied: MapProps[] = [];
+    const { save } = mount((props) => applied.push(props));
+    const add = host?.querySelector("[data-testid=link-style-add]");
+    if (!(add instanceof HTMLButtonElement)) throw new Error("нет кнопки типа связи");
+    expect(save.disabled).toBe(true);
+    add.click();
+    await nextTick();
+    expect(save.disabled).toBe(false);
+    expect(applied).toHaveLength(0);
+    save.click();
+    await nextTick();
+    expect(applied.at(-1)?.linkStyles?.some((style) => style.name === "link")).toBe(true);
+  });
+
   it("перед закрытием спрашивает, если черновик изменён", async () => {
     const { input } = mount(() => undefined);
     input.value = "Бета";

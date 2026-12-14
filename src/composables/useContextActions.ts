@@ -5,7 +5,6 @@ import { computed, nextTick, onScopeDispose, ref, watch, type ComputedRef, type 
 import { useAppLocale } from "@/composables/useAppLocale";
 import { tt } from "@/constants/tooltipMessages";
 import {
-  addLinkStyle,
   addPerson,
   addRelation,
   addRelative,
@@ -19,12 +18,9 @@ import {
   groupCards,
   importGroups,
   pasteClipboard,
-  removeLinkStyle,
   removePeople,
   removeRelations,
   routePatch,
-  uniqueLinkStyleName,
-  updateLinkStyle,
   updatePerson,
   updateRelation,
   updateTeam,
@@ -48,7 +44,7 @@ import {
   type CardView,
   type LayoutResult,
 } from "@/core/layout";
-import type { LinkStyleDef, Person, PowerMapDoc, Relation } from "@/core/model/doc";
+import type { Person, PowerMapDoc, Relation } from "@/core/model/doc";
 import { parseMermaid } from "@/core/parse/adapter";
 import { commonTeam, type Selection, type Target } from "@/core/selection";
 import type { Theme } from "@/core/theme";
@@ -744,35 +740,6 @@ export function useContextActions(deps: ContextActionsDeps) {
     else if (id === "team-delete") teamDelete.value = deps.selection.value.teams[0];
   }
 
-  function addLinkType(): void {
-    if (!deps.doc.value) return;
-    const name = uniqueLinkStyleName(deps.doc.value, "link");
-    const res = addLinkStyle(deps.doc.value, { name, label: name });
-    if (!res) return;
-    deps.applyDoc(res.doc, "новый тип связи");
-  }
-
-  function patchLinkType(name: string, patch: Partial<LinkStyleDef>): void {
-    if (!deps.doc.value) return;
-    const next = updateLinkStyle(deps.doc.value, name, patch);
-    if (!next || next === deps.doc.value) {
-      if (patch.name) deps.say("имя типа занято или недопустимо");
-      return;
-    }
-    const label =
-      patch.name && patch.name !== name
-        ? `переименование типа связи`
-        : "правка типа связи";
-    deps.applyDoc(next, label);
-  }
-
-  function deleteLinkType(name: string): void {
-    if (!deps.doc.value) return;
-    const next = removeLinkStyle(deps.doc.value, name);
-    if (next === deps.doc.value) return;
-    deps.applyDoc(next, "удаление типа связи");
-  }
-
   /** ПКМ и долгий тап: панель действий в точке жеста (замена контекстному меню). */
   function onContext(
     target: Target | null,
@@ -867,9 +834,6 @@ export function useContextActions(deps: ContextActionsDeps) {
     dismissSpot,
     dismissPanel,
     onStripUpdate,
-    addLinkType,
-    patchLinkType,
-    deleteLinkType,
     toggleComms,
     toggleLegend,
     linkFrom,

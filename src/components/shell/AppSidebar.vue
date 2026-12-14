@@ -2,7 +2,6 @@
 import { useAppLocale } from "@/composables/useAppLocale";
 import { tt } from "@/constants/tooltipMessages";
 import ActionIcon from "@/components/icons/ActionIcon.vue";
-import LinkStylesEditor from "@/components/LinkStylesEditor.vue";
 import LibraryPanel from "@/components/shell/LibraryPanel.vue";
 import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
 import SidebarMenu from "@/components/shell/SidebarMenu.vue";
@@ -11,7 +10,7 @@ import MapExportShortcuts from "@/components/shell/MapExportShortcuts.vue";
 import { CARD_VIEWS, type CardView } from "@/core/layout";
 import type { FolderSavePayload } from "@/composables/useLibraryTree";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
-import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
+import type { PowerMapDoc } from "@/core/model/doc";
 import type { ThemeName } from "@/core/theme";
 import GuideLink from "@/components/shell/GuideLink.vue";
 import HeaderPrefs from "@/components/shell/HeaderPrefs.vue";
@@ -84,9 +83,6 @@ const emit = defineEmits<{
   openStripBuilder: [];
   openMapProps: [];
   openMermaid: [];
-  addLinkType: [];
-  patchLinkType: [name: string, patch: Partial<LinkStyleDef>];
-  deleteLinkType: [name: string];
   relayout: [keepPins: boolean];
   openDoc: [id: string];
   saveFolder: [payload: FolderSavePayload];
@@ -357,12 +353,6 @@ function ttT(key: string, vars?: Record<string, string | number>): string {
           @click="emit('openStripBuilder')"
         />
       </div>
-      <LinkStylesEditor
-        :doc="doc"
-        @add="emit('addLinkType')"
-        @update="(name, patch) => emit('patchLinkType', name, patch)"
-        @remove="emit('deleteLinkType', $event)"
-      />
     </section>
 
     <div class="sidebar-foot">
