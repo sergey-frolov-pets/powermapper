@@ -3,6 +3,7 @@ import { newDoc } from "@/core/model/doc";
 import type { PowerMapDoc } from "@/core/model/doc";
 import {
   addRelative,
+  placeClear,
   copySelection,
   copyTeam,
   dissolveTeam,
@@ -62,12 +63,27 @@ describe("addRelative", () => {
     expect(next.positions[res!.id]?.y).toBeGreaterThan(180);
   });
 
-  it("коллега привязывается к тому же руководителю, а без него — просто рядом", () => {
-    const withManager = addRelative(base(), "s1", "colleague", { x: 100, y: 100, width: 160, height: 80 });
-    expect(withManager!.doc.relations.some((r) => r.from === withManager!.id && r.to === "cfo")).toBe(true);
+  it("коллега получает связь от начальника и садится в свободное место справа", () => {
+    const box = { x: 100, y: 100, width: 160, height: 80 };
+    const withManager = addRelative(base(), "s1", "colleague", box, "Новая карточка", [
+      box,
+      { x: 308, y: 100, width: 160, height: 80 },
+    ]);
+    expect(withManager!.doc.relations.some((r) => r.from === "cfo" && r.to === withManager!.id)).toBe(true);
+    expect(withManager!.doc.positions[withManager!.id]?.x).toBeGreaterThan(308);
 
     const alone = addRelative(base(), "ceo", "colleague", { x: 0, y: 0, width: 160, height: 80 });
     expect(alone!.doc.relations.some((r) => r.from === alone!.id || r.to === alone!.id)).toBe(false);
+  });
+
+  it("placeClear сдвигает карточку, пока она не выйдет из чужого прямоугольника", () => {
+    const at = placeClear(
+      { x: 0, y: 0 },
+      { width: 100, height: 40 },
+      [{ x: 0, y: 0, width: 100, height: 40 }],
+      { x: 120, y: 0 },
+    );
+    expect(at).toEqual({ x: 120, y: 0 });
   });
 });
 
