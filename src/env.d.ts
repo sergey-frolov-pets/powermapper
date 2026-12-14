@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-/** Короткая метка версии для интерфейса: `v0.2.1` (X.Y + Z=номер сборки) */
+/** Короткая метка версии для интерфейса: `v0.3.1` из package.json */
 declare const __APP_VERSION__: string;
 /** Полная машиночитаемая версия: `v0.2.1+0deef1c` */
 declare const __APP_VERSION_FULL__: string;
