@@ -448,12 +448,23 @@ function onMapPropsExport(): void {
 <template>
   <main class="app" :class="{ 'drawer-open': drawerOpen }">
     <header class="mobile-bar">
-      <button type="button" class="mb-btn" :aria-label="tt('shell.menu', locale)" @click="drawerOpen = true">☰</button>
-      <span class="mb-title">
-        {{ doc ? doc.meta.title || tt("sidebar.mapFallback", locale) : "PowerMap Studio" }}
-        <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
-      </span>
-      <GuideLink test-id="mobile-guide" />
+      <div class="mb-main">
+        <button type="button" class="mb-btn" :aria-label="tt('shell.menu', locale)" @click="drawerOpen = true">☰</button>
+        <span class="mb-title">
+          {{ doc ? doc.meta.title || tt("sidebar.mapFallback", locale) : "PowerMap Studio" }}
+          <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
+        </span>
+        <GuideLink test-id="mobile-guide" />
+        <HeaderPrefs
+          test-prefix="mobile"
+          :theme="theme"
+          :show-install="showInstall"
+          :ios-tip-open="iosTipOpen"
+          @update:theme="theme = $event"
+          @install="installPwa"
+          @dismiss-ios-tip="dismissIosTip"
+        />
+      </div>
       <div class="mb-actions">
         <button type="button" class="mb-btn" :aria-label="tt('shell.undo', locale)" :disabled="!canUndo" @click="undo">↶</button>
         <button type="button" class="mb-btn" :aria-label="tt('shell.redo', locale)" :disabled="!canRedo" @click="redo">↷</button>
@@ -464,15 +475,6 @@ function onMapPropsExport(): void {
           @download-png="downloadPng"
           @copy-png="copyPng"
           @open-size="openExportSize"
-        />
-        <HeaderPrefs
-          test-prefix="mobile"
-          :theme="theme"
-          :show-install="showInstall"
-          :ios-tip-open="iosTipOpen"
-          @update:theme="theme = $event"
-          @install="installPwa"
-          @dismiss-ios-tip="dismissIosTip"
         />
       </div>
     </header>
