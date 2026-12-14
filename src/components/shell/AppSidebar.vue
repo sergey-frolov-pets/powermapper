@@ -135,7 +135,14 @@ function ttT(key: string): string {
       <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">
         <ActionIcon name="close" />
       </button>
-      <HeaderPrefs :theme="theme" @update:theme="emit('update:theme', $event)" />
+      <HeaderPrefs
+        :theme="theme"
+        :show-install="showInstall"
+        :ios-tip-open="iosTipOpen"
+        @update:theme="emit('update:theme', $event)"
+        @install="emit('installPwa')"
+        @dismiss-ios-tip="emit('dismissIosTip')"
+      />
     </header>
 
     <!-- Primary: карта и обмен файлами -->
@@ -346,24 +353,6 @@ function ttT(key: string): string {
     </section>
 
     <div class="sidebar-foot">
-      <div v-if="showInstall" class="icon-row">
-        <SidebarIconButton
-          name="smartphone"
-          :label="ttT('sidebar.install')"
-          extra-class="btn-install"
-          test-id="install-pwa"
-          @click="emit('installPwa')"
-        />
-      </div>
-      <p v-if="iosTipOpen" class="ios-tip" role="status">
-        На iPhone/iPad: «Поделиться» → «На экран „Домой“».
-        <SidebarIconButton
-          name="check"
-          size="sm"
-          :label="ttT('sidebar.dismissTip')"
-          @click="emit('dismissIosTip')"
-        />
-      </p>
       <details class="shortcuts">
         <summary>Горячие клавиши</summary>
         <dl>

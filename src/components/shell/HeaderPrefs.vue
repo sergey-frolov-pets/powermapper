@@ -11,12 +11,16 @@ import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
 
 withDefaults(defineProps<{
   theme: ThemeName;
+  showInstall?: boolean;
+  iosTipOpen?: boolean;
   /** Разные data-testid, когда шапка есть и в сайдбаре, и на узком экране. */
   testPrefix?: string;
-}>(), { testPrefix: "sidebar" });
+}>(), { testPrefix: "sidebar", showInstall: false, iosTipOpen: false });
 
 const emit = defineEmits<{
   "update:theme": [name: ThemeName];
+  install: [];
+  dismissIosTip: [];
 }>();
 
 const { locale, setLocale } = useAppLocale();
@@ -44,6 +48,7 @@ function themeLabel(name: ThemeName): string {
 </script>
 
 <template>
+  <div class="header-prefs-wrap">
   <div class="header-prefs">
     <label class="locale-field">
       <span class="sr-only">{{ ttT("sidebar.language") }}</span>
@@ -70,6 +75,25 @@ function themeLabel(name: ThemeName): string {
         :test-id="`${testPrefix}-theme-${name}`"
         @click="emit('update:theme', name)"
       />
+      <SidebarIconButton
+        v-if="showInstall"
+        name="smartphone"
+        size="sm"
+        extra-class="btn-install"
+        :label="ttT('sidebar.install')"
+        :test-id="testPrefix === 'sidebar' ? 'install-pwa' : `${testPrefix}-install`"
+        @click="emit('install')"
+      />
     </div>
+  </div>
+  <p v-if="iosTipOpen" class="ios-tip" role="status">
+    На iPhone/iPad: «Поделиться» → «На экран „Домой“».
+    <SidebarIconButton
+      name="check"
+      size="sm"
+      :label="ttT('sidebar.dismissTip')"
+      @click="emit('dismissIosTip')"
+    />
+  </p>
   </div>
 </template>

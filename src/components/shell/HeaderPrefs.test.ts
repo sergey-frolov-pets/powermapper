@@ -42,7 +42,9 @@ describe("HeaderPrefs", () => {
       render() {
         return h(HeaderPrefs, {
           theme: "light",
+          showInstall: true,
           "onUpdate:theme": (name: string) => themes.push(name),
+          onInstall: () => themes.push("install"),
         });
       },
     });
@@ -58,7 +60,11 @@ describe("HeaderPrefs", () => {
     expect(document.documentElement.dir).toBe("rtl");
     expect(select.getAttribute("aria-label")).toBe("اللغة");
     (host.querySelector('[data-testid="sidebar-theme-dark"]') as HTMLButtonElement).click();
-    expect(themes).toEqual(["dark"]);
+    (host.querySelector('[data-testid="install-pwa"]') as HTMLButtonElement).click();
+    expect(themes).toEqual(["dark", "install"]);
+    expect(host.querySelector('[data-testid="install-pwa"]')?.getAttribute("aria-label")).toBe(
+      "التثبيت على الجهاز",
+    );
     app.unmount();
     host.remove();
   });

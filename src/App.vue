@@ -417,7 +417,15 @@ function onMapPropsExport(): void {
         <button type="button" class="mb-btn" aria-label="Отменить" :disabled="!canUndo" @click="undo">↶</button>
         <button type="button" class="mb-btn" aria-label="Повторить" :disabled="!canRedo" @click="redo">↷</button>
         <span class="icon-split" aria-hidden="true" />
-        <HeaderPrefs test-prefix="mobile" :theme="theme" @update:theme="theme = $event" />
+        <HeaderPrefs
+          test-prefix="mobile"
+          :theme="theme"
+          :show-install="showInstall"
+          :ios-tip-open="iosTipOpen"
+          @update:theme="theme = $event"
+          @install="installPwa"
+          @dismiss-ios-tip="dismissIosTip"
+        />
         <MapExportShortcuts
           :disabled="!doc"
           @download-svg="downloadSvg"

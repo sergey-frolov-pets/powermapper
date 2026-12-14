@@ -209,12 +209,21 @@ body.pm-library-modal .library-tree {
   padding: var(--ui-s1) var(--ui-s1) var(--ui-s2);
   border-bottom: 1px solid var(--ui-border);
 }
+.header-prefs-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-s1);
+  flex: 1 0 100%;
+  min-width: 0;
+}
 .header-prefs {
   display: flex;
   align-items: center;
   gap: var(--ui-s1);
-  flex: 1 0 100%;
   min-width: 0;
+}
+.header-prefs .btn-install {
+  width: auto;
 }
 .locale-field {
   flex: 1;
@@ -922,8 +931,8 @@ svg .link {
     border-bottom: 1px solid var(--ui-border);
     z-index: 20;
   }
-  .mobile-bar .header-prefs {
-    flex: 0 1 auto;
+  .mobile-bar .header-prefs-wrap {
+    flex: 1 0 100%;
     order: 3;
   }
   .mb-actions {
