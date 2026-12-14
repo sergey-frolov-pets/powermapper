@@ -4,18 +4,27 @@
  */
 import { computed, ref } from "vue";
 import {
+  localeDirection,
   readStoredLocale,
   writeStoredLocale,
   type AppLocale,
 } from "@/constants/i18n";
 
 /**
- * Оболочка на русском, пока нет переключателя языка (BL-179).
+ * Пока пользователь не выбрал язык, оболочка на русском.
  * Иначе каталог тултипов падает в en и в русском UI всплывают английские подписи.
  */
 const SHELL_LOCALE: AppLocale = "ru";
 
 const locale = ref<AppLocale>(readStoredLocale() ?? SHELL_LOCALE);
+
+function applyDocumentLocale(next: AppLocale): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = next;
+  document.documentElement.dir = localeDirection(next);
+}
+
+applyDocumentLocale(locale.value);
 
 export function useAppLocale() {
   const current = computed(() => locale.value);
@@ -23,6 +32,7 @@ export function useAppLocale() {
   function set(next: AppLocale): void {
     locale.value = next;
     writeStoredLocale(next);
+    applyDocumentLocale(next);
   }
 
   return { locale: current, setLocale: set };
