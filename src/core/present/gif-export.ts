@@ -3,7 +3,7 @@ import { effectVisualAt, type EffectVisual } from "@/core/present/effects";
 import { overlayArtwork, paintArtwork } from "@/core/present/glyph-art";
 import { overlayCssColor } from "@/core/present/overlay-color";
 import {
-  overlayTextFontSize,
+  overlayTextFontSizeForBox,
   overlayTextLinePlacements,
 } from "@/core/present/overlay-text";
 import {
@@ -272,7 +272,7 @@ function paintOverlay(
   }
 
   if (overlay.shape === "text" && overlay.text) {
-    const fontSize = overlayTextFontSize(box.height);
+    const fontSize = overlayTextFontSizeForBox(box.width, box.height, overlay.text);
     const fontFamily = overlay.font === "serif"
       ? "serif"
       : overlay.font === "mono"

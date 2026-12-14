@@ -7,6 +7,7 @@ import {
 } from "@/core/present/constants";
 import {
   overlayTextFontSize,
+  overlayTextFontSizeForBox,
   overlayTextLinePlacements,
 } from "@/core/present/overlay-text";
 
@@ -40,5 +41,17 @@ describe("overlay note text", () => {
 
     const height = 40;
     expect(overlayTextFontSize(height)).toBe(height * PRESENTATION_OVERLAY_TEXT_HEIGHT_RATIO);
+  });
+
+  it("уменьшает кегль, чтобы длинная подпись не вышла за края", () => {
+    const text = "Анна Белова\nHR Director · E";
+    const width = 160;
+    const height = 48;
+    const size = overlayTextFontSizeForBox(width, height, text);
+    const lines = text.split("\n");
+    const longest = Math.max(...lines.map((line) => [...line].length));
+    expect(size * lines.length * PRESENTATION_OVERLAY_TEXT_LINE_HEIGHT).toBeLessThanOrEqual(height * 0.82 + 0.01);
+    expect(size * longest * 0.58).toBeLessThanOrEqual(width * 0.82 + 0.01);
+    expect(size).toBeLessThan(overlayTextFontSize(height));
   });
 });
