@@ -13,6 +13,7 @@ import type { FolderSavePayload } from "@/composables/useLibraryTree";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
 import type { ThemeName } from "@/core/theme";
+import GuideLink from "@/components/shell/GuideLink.vue";
 import HeaderPrefs from "@/components/shell/HeaderPrefs.vue";
 import type { SaveState } from "@/composables/useDocumentSession";
 import type { ImageSize } from "@/composables/useImageSize";
@@ -115,6 +116,7 @@ function ttT(key: string): string {
         <div class="brand-id">
           <p class="brand-name">PowerMap Studio</p>
           <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
+          <GuideLink test-id="sidebar-guide" />
         </div>
         <HeaderPrefs
           :theme="theme"

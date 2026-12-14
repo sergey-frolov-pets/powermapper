@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from "vue";
 import AppSidebar from "@/components/shell/AppSidebar.vue";
 import ExportSizeDialog from "@/components/shell/ExportSizeDialog.vue";
+import GuideLink from "@/components/shell/GuideLink.vue";
 import HeaderPrefs from "@/components/shell/HeaderPrefs.vue";
 import MapExportShortcuts from "@/components/shell/MapExportShortcuts.vue";
 import TooltipHost from "@/components/TooltipHost.vue";
@@ -413,6 +414,7 @@ function onMapPropsExport(): void {
         {{ doc ? doc.meta.title || "Карта" : "PowerMap Studio" }}
         <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
       </span>
+      <GuideLink test-id="mobile-guide" />
       <div class="mb-actions">
         <button type="button" class="mb-btn" aria-label="Отменить" :disabled="!canUndo" @click="undo">↶</button>
         <button type="button" class="mb-btn" aria-label="Повторить" :disabled="!canRedo" @click="redo">↷</button>

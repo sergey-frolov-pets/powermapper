@@ -843,6 +843,17 @@ export const SIDEBAR_MESSAGES: Record<string, Record<AppLocale, string>> = {
     "Verbindungstyp hinzufügen",
     "إضافة نوع رابط",
   ),
+  "sidebar.guide": m(
+    "User guide",
+    "Руководство",
+    "Guía",
+    "用户指南",
+    "ガイド",
+    "मार्गदर्शिका",
+    "Guia",
+    "Anleitung",
+    "الدليل",
+  ),
   "sidebar.link.remove": m(
     "Delete link type",
     "Удалить тип связи",

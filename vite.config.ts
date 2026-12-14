@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath, URL } from "node:url";
+import { renderGuidePage } from "./src/core/docs/guide-html";
 import { resolveBuildVersion, type BuildVersion } from "./scripts/version";
 
 const version = resolveBuildVersion(fileURLToPath(new URL(".", import.meta.url)));
@@ -16,6 +19,34 @@ const PROD_CSP =
   "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; " +
   "script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
   "font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'";
+
+function guidePagePlugin(root: string): Plugin {
+  const source = () => readFileSync(resolve(root, "docs/guide.md"), "utf8");
+  const send = (res: { setHeader: (k: string, v: string) => void; end: (b: string) => void }): void => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.end(renderGuidePage(source()));
+  };
+  return {
+    name: "powermap-guide-page",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split("?")[0];
+        if (path !== "/guide.html") {
+          next();
+          return;
+        }
+        send(res);
+      });
+    },
+    generateBundle() {
+      this.emitFile({
+        type: "asset",
+        fileName: "guide.html",
+        source: renderGuidePage(source()),
+      });
+    },
+  };
+}
 
 function buildVersionPlugin(v: BuildVersion): Plugin {
   return {
@@ -54,6 +85,7 @@ function buildVersionPlugin(v: BuildVersion): Plugin {
 export default defineConfig({
   plugins: [
     vue(),
+    guidePagePlugin(fileURLToPath(new URL(".", import.meta.url))),
     buildVersionPlugin(version),
     VitePWA({
       registerType: "autoUpdate",

@@ -262,6 +262,20 @@ body.pm-library-modal .library-tree {
 .header-themes {
   flex: none;
 }
+.guide-link {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--ui-r-sm);
+  color: var(--ui-ink-2);
+  text-decoration: none;
+}
+.guide-link:hover {
+  background: var(--ui-surface-2);
+  color: var(--ui-ink);
+}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -958,6 +972,10 @@ svg .link {
   }
   .mobile-bar .locale-field {
     max-width: min(8rem, 28vw);
+  }
+  .mobile-bar .guide-link {
+    width: var(--ui-hit);
+    height: var(--ui-hit);
   }
   .mb-actions {
     display: flex;
