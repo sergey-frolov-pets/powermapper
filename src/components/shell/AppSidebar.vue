@@ -115,8 +115,10 @@ function ttT(key: string, vars?: Record<string, string | number>): string {
         <img class="logo" src="/icons/icon.svg" alt="" width="40" height="40" />
         <div class="brand-id">
           <p class="brand-name">PowerMap Studio</p>
-          <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
-          <GuideLink test-id="sidebar-guide" />
+          <div class="brand-meta">
+            <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
+            <GuideLink test-id="sidebar-guide" />
+          </div>
         </div>
         <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">
           <ActionIcon name="close" />
