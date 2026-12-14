@@ -380,7 +380,7 @@ shortcuts.register({
     if (dismissPanel()) return;
     if (exportSizeOpen.value) { exportSizeOpen.value = false; return; }
     if (sourceOpen.value) { sourceOpen.value = false; return; }
-    if (mapPropsOpen.value) { mapPropsOpen.value = false; return; }
+    if (mapPropsOpen.value) return;
     if (stripBuilderOpen.value) { stripBuilderOpen.value = false; return; }
     if (drawerOpen.value) { drawerOpen.value = false; return; }
     if (importOpen.value) { importOpen.value = false; return; }

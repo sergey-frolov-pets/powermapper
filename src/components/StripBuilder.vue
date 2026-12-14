@@ -32,6 +32,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: "update", strip: Strip): void;
   (e: "close"): void;
+  (e: "touch"): void;
 }>();
 
 const clone = (strip: Strip): Strip => JSON.parse(JSON.stringify(strip)) as Strip;
@@ -57,7 +58,7 @@ watch(
       syncFromDoc();
       return;
     }
-    flush();
+    if (!props.embedded) flush();
   },
 );
 
@@ -70,14 +71,20 @@ watch(
 );
 
 function flush(): void {
-  if (!timer) return;
-  clearTimeout(timer);
-  timer = undefined;
-  emit("update", clone(model.value));
+  const pending = Boolean(timer);
+  if (timer) {
+    clearTimeout(timer);
+    timer = undefined;
+  }
+  if (props.embedded || pending) emit("update", clone(model.value));
 }
 
 function commit(next: Strip = model.value): void {
   model.value = next;
+  if (props.embedded) {
+    emit("touch");
+    return;
+  }
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = undefined;
@@ -90,7 +97,11 @@ function close(): void {
   emit("close");
 }
 
-defineExpose({ flush });
+function isDirty(): boolean {
+  return JSON.stringify(model.value) !== JSON.stringify(props.doc.strip);
+}
+
+defineExpose({ flush, isDirty });
 
 const presetId = ref<string>(STRIP_PRESETS[0]!.id);
 const presetHint = computed(
@@ -133,6 +144,9 @@ async function onFile(event: Event): Promise<void> {
 }
 
 function rename(section: StripSection, patch: Partial<StripSection>): void {
+  if (patch.id !== undefined && patch.id !== section.id && section.field === section.id) {
+    section.field = patch.id;
+  }
   Object.assign(section, patch);
   commit();
 }
@@ -153,7 +167,6 @@ function addSection(kind: StripSection["kind"]): void {
   section.kind = kind;
   if (kind === "number") {
     section.label = "Число";
-    section.field = "score";
     section.codes = [];
     section.stops = DEFAULT_STOPS.map((s) => ({ ...s }));
   }
@@ -272,8 +285,15 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
 
         <article v-for="(section, index) in model.sections" :key="index" class="section">
           <header class="section-head">
-            <strong>{{ section.label || section.field || "секция" }}</strong>
-            <span class="badge">{{ section.kind === "codes" ? "коды" : "число" }}</span>
+            <strong>{{ section.label || section.id || "секция" }}</strong>
+            <button
+              type="button"
+              class="kind-toggle"
+              :aria-pressed="section.kind === 'number'"
+              @click="changeKind(section, section.kind === 'codes' ? 'number' : 'codes')"
+            >
+              {{ section.kind === "codes" ? "коды" : "число" }}
+            </button>
             <div class="spacer" />
             <button type="button" class="mini" :title="ttT('strip.up')" :disabled="index === 0" @click="moveSection(index, -1)">↑</button>
             <button
@@ -295,27 +315,6 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
                 :value="section.label"
                 @input="rename(section, { label: ($event.target as HTMLInputElement).value })"
               />
-            </label>
-            <label class="f">
-              <span>Поле карточки</span>
-              <input
-                :value="section.field"
-                list="strip-fields"
-                @input="rename(section, { field: ($event.target as HTMLInputElement).value })"
-              />
-            </label>
-          </div>
-
-          <div class="grid2">
-            <label class="f">
-              <span>Вид</span>
-              <select
-                :value="section.kind"
-                @change="changeKind(section, ($event.target as HTMLSelectElement).value as StripSection['kind'])"
-              >
-                <option value="codes">коды</option>
-                <option value="number">число</option>
-              </select>
             </label>
             <label class="f">
               <span>id</span>
@@ -412,18 +411,9 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
           <button type="button" class="mini" @click="addSection('number')">+ числовая</button>
         </div>
         <p v-if="!valid" class="err">Полоса не сохранится: проверь поля секций.</p>
-
-        <datalist id="strip-fields">
-          <option value="role">роль</option>
-          <option value="influence">влияние</option>
-          <option value="action">действие</option>
-          <option value="attitude">отношение</option>
-          <option value="team">команда</option>
-          <option value="gender">пол</option>
-        </datalist>
       </div>
 
-      <footer class="foot">
+      <footer v-if="!embedded" class="foot">
         <button type="button" class="primary" data-testid="strip-builder-done" @click="close">Готово</button>
       </footer>
     </div>
@@ -600,12 +590,21 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
   margin-bottom: 6px;
   font-size: var(--ui-text-xs);
 }
-.badge {
-  font-size: 10px;
+.kind-toggle {
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 999px;
+  background: var(--ui-surface);
   color: var(--ui-ink-2);
-  border: 1px solid var(--ui-border);
-  border-radius: 8px;
-  padding: 0 5px;
+  font: 600 10px var(--ui-font);
+  cursor: pointer;
+}
+.kind-toggle[aria-pressed="true"] {
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
 }
 .spacer {
   flex: 1;

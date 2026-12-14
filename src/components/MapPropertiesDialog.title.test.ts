@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Пока название правят, пустая строка не уходит в документ:
- * автосохранение превращает её в «Карта» и возвращает в поле.
+ * Название остаётся в черновике, пока не нажато «Сохранить».
+ * Пустое имя в документ не уходит.
  */
 import { createApp, h, nextTick, type App } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
@@ -19,7 +19,7 @@ afterEach(() => {
   host = null;
 });
 
-function mount(onApply: (props: MapProps) => void): HTMLInputElement {
+function mount(onApply: (props: MapProps) => void): { input: HTMLInputElement; save: HTMLButtonElement } {
   host = document.createElement("div");
   document.body.appendChild(host);
   const doc = newDoc("Новая карта");
@@ -28,31 +28,47 @@ function mount(onApply: (props: MapProps) => void): HTMLInputElement {
   });
   app.mount(host);
   const input = host.querySelector("input:not([type=file])");
-  if (!(input instanceof HTMLInputElement)) throw new Error("нет поля названия");
-  return input;
+  const save = host.querySelector("[data-testid=map-props-save]");
+  if (!(input instanceof HTMLInputElement) || !(save instanceof HTMLButtonElement)) {
+    throw new Error("нет поля названия или кнопки сохранения");
+  }
+  return { input, save };
 }
 
 describe("название в свойствах карты", () => {
-  it("не отдаёт пустое имя, пока поле в фокусе", async () => {
+  it("держит пустое имя в черновике и не пишет его в документ", async () => {
     const applied: MapProps[] = [];
-    const input = mount((props) => applied.push(props));
-    input.focus();
+    const { input, save } = mount((props) => applied.push(props));
     input.value = "";
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await nextTick();
+    expect(input.value).toBe("");
+    save.click();
     await nextTick();
     expect(applied.some((props) => props.meta?.title !== undefined)).toBe(false);
-    expect(input.value).toBe("");
   });
 
-  it("отдаёт введённое имя при уходе из поля", async () => {
+  it("отдаёт введённое имя по кнопке «Сохранить»", async () => {
     const applied: MapProps[] = [];
-    const input = mount((props) => applied.push(props));
-    input.focus();
+    const { input, save } = mount((props) => applied.push(props));
     input.value = "Альфа";
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("blur", { bubbles: true }));
+    await nextTick();
+    expect(applied).toHaveLength(0);
+    save.click();
     await nextTick();
     expect(applied.at(-1)?.meta?.title).toBe("Альфа");
+  });
+
+  it("перед закрытием спрашивает, если черновик изменён", async () => {
+    const { input } = mount(() => undefined);
+    input.value = "Бета";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    const close = host?.querySelector("[aria-label=Закрыть]");
+    if (!(close instanceof HTMLButtonElement)) throw new Error("нет закрытия");
+    close.click();
+    await nextTick();
+    expect(host?.textContent).toContain("Сохранить изменения?");
   });
 });

@@ -314,11 +314,12 @@ export function nextSectionId(sections: StripSection[], base = "section"): strin
 
 /** Пустая секция для конструктора. */
 export function blankSection(sections: StripSection[]): StripSection {
+  const id = nextSectionId(sections);
   return {
-    id: nextSectionId(sections),
+    id,
     kind: "codes",
     label: "Свойство",
-    field: "field",
+    field: id,
     codes: [{ code: "A", label: "", color: "#5b8def" }],
     min: 0,
     max: 100,
