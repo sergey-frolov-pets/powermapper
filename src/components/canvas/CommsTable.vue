@@ -37,15 +37,22 @@ const emit = defineEmits<{
           y="0"
           :width="group.table.width"
           :height="group.table.height"
-          rx="4"
+          rx="8"
         />
         <rect
           class="comms-head"
           x="1"
           y="1"
           :width="Math.max(0, group.table.width - 2)"
-          :height="group.table.headerHeight - 1"
-          rx="3"
+          :height="group.table.headerHeight"
+          rx="7"
+        />
+        <rect
+          class="comms-head"
+          x="1"
+          :y="group.table.headerHeight / 2"
+          :width="Math.max(0, group.table.width - 2)"
+          :height="group.table.headerHeight / 2 + 1"
         />
         <text
           v-for="(header, i) in group.table.headers"
@@ -56,6 +63,13 @@ const emit = defineEmits<{
         >
           {{ header }}
         </text>
+        <line
+          class="comms-accent"
+          x1="1"
+          :y1="group.table.headerHeight"
+          :x2="group.table.width - 1"
+          :y2="group.table.headerHeight"
+        />
         <line
           v-for="(_, i) in group.table.columns.slice(0, -1)"
           :key="`rule${i}`"
@@ -70,12 +84,20 @@ const emit = defineEmits<{
           :key="row.id"
           :transform="`translate(0 ${group.table.headerHeight + group.table.rowHeights.slice(0, ri).reduce((s, h) => s + h, 0)})`"
         >
+          <rect
+            v-if="ri % 2 === 1"
+            class="comms-zebra"
+            x="1"
+            y="0"
+            :width="Math.max(0, group.table.width - 2)"
+            :height="group.table.rowHeights[ri]"
+          />
           <line class="comms-rule" x1="0" y1="0" :x2="group.table.width" y2="0" />
           <template v-for="(cell, ci) in [[row.name], row.manager, row.contacts, row.links]" :key="ci">
             <text
               v-for="(line, li) in cell"
               :key="`${ci}-${li}`"
-              class="comms-td"
+              :class="ci === 0 ? 'comms-name' : 'comms-td'"
               :x="group.table.columns.slice(0, ci).reduce((s, w) => s + w, 0) + group.table.pads[ci]"
               :y="COMMS_PAD_Y + 11 + li * COMMS_LINE"
             >
@@ -96,26 +118,32 @@ const emit = defineEmits<{
   cursor: grabbing;
 }
 .comms-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   fill: var(--pm-ink, #1f2328);
 }
 .comms-caption {
   font-size: 11px;
-  font-weight: 600;
-  fill: var(--pm-ink-muted, #57606a);
+  font-weight: 650;
+  fill: var(--pm-ink, #1f2328);
 }
 .comms-paper {
   fill: var(--pm-surface, #ffffff);
   stroke: var(--pm-card-stroke, #d0d7de);
+  filter: drop-shadow(0 1px 2px var(--pm-card-shadow, rgb(31 35 40 / 10%)));
 }
 .comms-head {
   fill: var(--pm-comms-head, #f6f8fa);
 }
 .comms-th {
   font-size: 11px;
-  font-weight: 600;
-  fill: var(--pm-ink-muted, #57606a);
+  font-weight: 700;
+  fill: var(--pm-ink, #1f2328);
+}
+.comms-name {
+  font-size: 11px;
+  font-weight: 650;
+  fill: var(--pm-ink, #1f2328);
 }
 .comms-td {
   font-size: 11px;
@@ -124,5 +152,13 @@ const emit = defineEmits<{
 .comms-rule {
   stroke: var(--pm-card-stroke, #d0d7de);
   stroke-width: 1;
+}
+.comms-accent {
+  stroke: var(--pm-selection, #0969da);
+  stroke-width: 1.5;
+}
+.comms-zebra {
+  fill: var(--pm-ink, #1f2328);
+  opacity: 0.045;
 }
 </style>

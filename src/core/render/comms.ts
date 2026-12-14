@@ -191,7 +191,7 @@ export function buildComms(doc: PowerMapDoc, layout: LayoutResult): CommsBlock |
   return {
     title,
     groups,
-    width: Math.max(...groups.map((g) => g.table.width), textWidth(title, 13)),
+    width: Math.max(...groups.map((g) => g.table.width), textWidth(title, 14)),
     height,
   };
 }

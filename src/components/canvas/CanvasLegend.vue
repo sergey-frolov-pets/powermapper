@@ -7,18 +7,19 @@ import type { Point } from "@/core/layout";
 import type { ScoreLegendBox } from "@/core/render/legend";
 import {
   CHIP_STROKE,
-  LEGEND_FONT,
   LEGEND_GAP,
   LEGEND_LINK_GAP,
   LEGEND_LINK_SAMPLE,
   LEGEND_PAD,
   LEGEND_ROW,
+  LEGEND_ROW_Y,
   LEGEND_SWATCH_H,
   LEGEND_SWATCH_W,
-  LEGEND_TITLE,
+  LEGEND_TITLE_Y,
   contrastInk,
+  legendColumnWidth,
+  legendLinkItemWidth,
 } from "@/core/render/legend";
-import { textWidth } from "@/core/layout/text";
 
 const props = defineProps<{
   box: ScoreLegendBox;
@@ -31,23 +32,11 @@ const emit = defineEmits<{
   press: [event: PointerEvent];
 }>();
 
-function columnWidth(title: string, rows: { name: string }[]): number {
-  const body = Math.max(
-    0,
-    ...rows.map((row) => LEGEND_SWATCH_W + (row.name ? 4 + textWidth(row.name, LEGEND_FONT) : 0)),
-  );
-  return Math.max(textWidth(title, LEGEND_TITLE) * 1.45, body);
-}
-
-function linkItemWidth(label: string): number {
-  return LEGEND_LINK_SAMPLE + LEGEND_LINK_GAP + textWidth(label, LEGEND_FONT);
-}
-
 function columnX(index: number): number {
   let cursor = LEGEND_PAD;
   for (let i = 0; i < index; i += 1) {
     const col = props.box.columns[i]!;
-    cursor += columnWidth(col.title, col.rows) + LEGEND_GAP;
+    cursor += legendColumnWidth(col) + LEGEND_GAP;
   }
   return cursor;
 }
@@ -56,7 +45,7 @@ function linkX(lineIndex: number, itemIndex: number): number {
   const line = props.box.linkLines[lineIndex]!;
   let cursor = LEGEND_PAD;
   for (let i = 0; i < itemIndex; i += 1) {
-    cursor += linkItemWidth(line[i]!.label) + LEGEND_GAP;
+    cursor += legendLinkItemWidth(line[i]!.label) + LEGEND_GAP;
   }
   return cursor;
 }
@@ -75,13 +64,13 @@ function linkX(lineIndex: number, itemIndex: number): number {
       y="0"
       :width="box.width"
       :height="box.height"
-      rx="4"
+      rx="8"
     />
     <g v-for="(column, ci) in box.columns" :key="column.title">
       <text
         class="legend-title"
         :x="columnX(ci)"
-        y="16"
+        :y="LEGEND_TITLE_Y"
       >
         {{ column.title }}
       </text>
@@ -89,10 +78,10 @@ function linkX(lineIndex: number, itemIndex: number): number {
         <rect
           class="legend-swatch"
           :x="columnX(ci)"
-          :y="22 + ri * LEGEND_ROW"
+          :y="LEGEND_ROW_Y + ri * LEGEND_ROW"
           :width="LEGEND_SWATCH_W"
           :height="LEGEND_SWATCH_H"
-          rx="2"
+          rx="4"
           :fill="row.color"
           :stroke="CHIP_STROKE"
         />
@@ -100,7 +89,7 @@ function linkX(lineIndex: number, itemIndex: number): number {
           v-if="row.code"
           class="legend-code"
           :x="columnX(ci) + LEGEND_SWATCH_W / 2"
-          :y="22 + ri * LEGEND_ROW + 10"
+          :y="LEGEND_ROW_Y + ri * LEGEND_ROW + 11"
           text-anchor="middle"
           :fill="contrastInk(row.color)"
         >
@@ -109,14 +98,21 @@ function linkX(lineIndex: number, itemIndex: number): number {
         <text
           v-if="row.name"
           class="legend-name"
-          :x="columnX(ci) + LEGEND_SWATCH_W + 4"
-          :y="22 + ri * LEGEND_ROW + 10"
+          :x="columnX(ci) + LEGEND_SWATCH_W + 6"
+          :y="LEGEND_ROW_Y + ri * LEGEND_ROW + 11"
         >
           {{ row.name }}
         </text>
       </g>
     </g>
     <g v-if="box.linkLines.length">
+      <line
+        class="legend-divider"
+        :x1="LEGEND_PAD"
+        :y1="box.scalesHeight - 4"
+        :x2="box.width - LEGEND_PAD"
+        :y2="box.scalesHeight - 4"
+      />
       <text
         class="legend-title"
         :x="LEGEND_PAD"
@@ -133,7 +129,8 @@ function linkX(lineIndex: number, itemIndex: number): number {
             :x2="linkX(li, ii) + LEGEND_LINK_SAMPLE"
             :y2="box.scalesHeight + 18 + li * LEGEND_ROW"
             :stroke="link.color"
-            :stroke-width="Math.max(1.4, link.width)"
+            :stroke-width="Math.max(1.6, link.width)"
+            stroke-linecap="round"
             :stroke-dasharray="link.dash"
           />
           <text
@@ -160,11 +157,16 @@ function linkX(lineIndex: number, itemIndex: number): number {
   fill: var(--pm-surface, #ffffff);
   stroke: var(--pm-card-stroke, #d0d7de);
   stroke-width: 1;
+  filter: drop-shadow(0 1px 2px var(--pm-card-shadow, rgb(31 35 40 / 10%)));
 }
 .legend-title {
   font-size: 11px;
   font-weight: 700;
   fill: var(--pm-ink, #1f2328);
+}
+.legend-divider {
+  stroke: var(--pm-card-stroke, #d0d7de);
+  stroke-width: 1;
 }
 .legend-code {
   font-size: 8px;
