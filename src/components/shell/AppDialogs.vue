@@ -15,7 +15,7 @@ import SaveMmdDialog from "@/components/SaveMmdDialog.vue";
 import MapPropertiesDialog from "@/components/MapPropertiesDialog.vue";
 import type { MapProps } from "@/core/model/mapProps";
 import type { ImportGroupOption } from "@/core/edit/panel";
-import type { PowerMapDoc } from "@/core/model/doc";
+import type { PowerMapDoc, Relation } from "@/core/model/doc";
 import type { ExtParseError } from "@/core/import-issues";
 import type { ImportDiff, ImportIssue } from "@/core/import";
 import type { PhotoIndex } from "@/core/photo/index-files";
@@ -75,7 +75,7 @@ const emit = defineEmits<{
   setGroupFile: [el: HTMLInputElement | null];
   stripUpdate: [strip: PowerMapDoc["strip"]];
   closeStripBuilder: [];
-  mapProps: [props: MapProps];
+  mapProps: [props: MapProps, relations?: Relation[]];
   mapPropsExport: [];
   closeMapProps: [];
   closeSource: [];
@@ -151,7 +151,7 @@ const emit = defineEmits<{
     v-if="doc"
     :open="mapPropsOpen"
     :doc="doc"
-    @apply="emit('mapProps', $event)"
+    @apply="(props, relations) => emit('mapProps', props, relations)"
     @strip="emit('stripUpdate', $event)"
     @export="emit('mapPropsExport')"
     @close="emit('closeMapProps')"

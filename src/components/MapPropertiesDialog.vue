@@ -4,8 +4,15 @@
  * без карточек и связей.
  */
 import { onBeforeUnmount, ref, watch } from "vue";
+import LinkStylesEditor from "@/components/LinkStylesEditor.vue";
 import StripBuilder from "@/components/StripBuilder.vue";
-import type { PowerMapDoc } from "@/core/model/doc";
+import {
+  addLinkStyle,
+  removeLinkStyle,
+  uniqueLinkStyleName,
+  updateLinkStyle,
+} from "@/core/edit/ops";
+import type { LinkStyleDef, PowerMapDoc, Relation } from "@/core/model/doc";
 import { parseMapProps, type MapProps } from "@/core/model/mapProps";
 import type { Strip } from "@/core/model/strip";
 import type { ThemeName } from "@/core/theme";
@@ -29,7 +36,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  apply: [props: MapProps];
+  apply: [props: MapProps, relations?: Relation[]];
   strip: [strip: Strip];
   export: [];
   close: [];
@@ -49,6 +56,7 @@ interface Draft {
 }
 
 const draft = ref<Draft>(readDraft(props.doc));
+const stylesDoc = ref(props.doc);
 const importError = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
 const stripRef = ref<{ flush: () => void; isDirty: () => boolean } | null>(null);
@@ -91,7 +99,15 @@ function toProps(value: Draft = draft.value, withTitle = true): MapProps {
 
 function syncFromDoc(): void {
   draft.value = readDraft(props.doc);
+  stylesDoc.value = props.doc;
   importError.value = "";
+}
+
+function stylesDirty(): boolean {
+  return (
+    JSON.stringify(stylesDoc.value.linkStyles) !== JSON.stringify(props.doc.linkStyles) ||
+    JSON.stringify(stylesDoc.value.relations) !== JSON.stringify(props.doc.relations)
+  );
 }
 
 function draftDirty(): boolean {
@@ -100,12 +116,36 @@ function draftDirty(): boolean {
 
 function dirty(): boolean {
   void stripTick.value;
-  return draftDirty() || (stripRef.value?.isDirty() ?? false);
+  return draftDirty() || stylesDirty() || (stripRef.value?.isDirty() ?? false);
+}
+
+function onAddLink(): void {
+  const name = uniqueLinkStyleName(stylesDoc.value, "link");
+  const res = addLinkStyle(stylesDoc.value, { name, label: name });
+  if (!res) return;
+  stylesDoc.value = res.doc;
+}
+
+function onPatchLink(name: string, patch: Partial<LinkStyleDef>): void {
+  const next = updateLinkStyle(stylesDoc.value, name, patch);
+  if (!next || next === stylesDoc.value) return;
+  stylesDoc.value = next;
+}
+
+function onRemoveLink(name: string): void {
+  const next = removeLinkStyle(stylesDoc.value, name);
+  if (next === stylesDoc.value) return;
+  stylesDoc.value = next;
 }
 
 function save(): void {
   const title = draft.value.title.trim();
-  if (draftDirty()) emit("apply", toProps(draft.value, title !== ""));
+  const stylesChanged = stylesDirty();
+  if (draftDirty() || stylesChanged) {
+    const payload = toProps(draft.value, title !== "");
+    if (stylesChanged) payload.linkStyles = stylesDoc.value.linkStyles;
+    emit("apply", payload, stylesChanged ? stylesDoc.value.relations : undefined);
+  }
   if (stripRef.value?.isDirty()) stripRef.value.flush();
   leaveAsk.value = false;
 }
@@ -292,6 +332,14 @@ function check(key: "legendOn" | "comms", event: Event): void {
           <input type="checkbox" :checked="draft.comms" @change="check('comms', $event)" />
           <span>Показывать коммуникации</span>
         </label>
+
+        <LinkStylesEditor
+          plain
+          :doc="stylesDoc"
+          @add="onAddLink"
+          @update="onPatchLink"
+          @remove="onRemoveLink"
+        />
 
         <h3>Полоса свойств</h3>
         <StripBuilder

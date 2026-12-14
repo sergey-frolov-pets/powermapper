@@ -15,7 +15,7 @@ function tip(key: string): string {
   return tt(key, locale.value);
 }
 
-const props = defineProps<{ doc: PowerMapDoc }>();
+const props = defineProps<{ doc: PowerMapDoc; plain?: boolean }>();
 const emit = defineEmits<{
   (e: "add"): void;
   (e: "update", name: string, patch: Partial<LinkStyleDef>): void;
@@ -82,8 +82,9 @@ function onRemove(name: string): void {
 </script>
 
 <template>
-  <details class="link-styles">
-    <summary>Типы связей</summary>
+  <component :is="plain ? 'section' : 'details'" class="link-styles" :class="{ plain }">
+    <h3 v-if="plain">Типы связей</h3>
+    <summary v-else>Типы связей</summary>
     <p class="hint">Цвет, штрих и подпись для стрелок влияния. Имя — id в `.mmd` (`link mentor …`).</p>
 
     <article v-for="link in model" :key="link.name" class="section">
@@ -161,31 +162,36 @@ function onRemove(name: string): void {
     </article>
 
     <p v-if="!model.length" class="hint">Типов пока нет — встроенные supporter/enemy работают без объявления.</p>
-    <SidebarIconButton name="plus" size="sm" :label="tip('sidebar.link.add')" @click="emit('add')" />
-  </details>
+    <SidebarIconButton name="plus" size="sm" test-id="link-style-add" :label="tip('sidebar.link.add')" @click="emit('add')" />
+  </component>
 </template>
 
 <style scoped>
-.link-styles {
-  border-top: 1px solid var(--pm-card-stroke, #d0d7de);
+.link-styles:not(.plain) {
+  border-top: 1px solid var(--ui-border);
   margin-top: 10px;
   padding-top: 8px;
+}
+.plain h3 {
+  margin: var(--ui-s3) 0 var(--ui-s2);
+  font-size: var(--ui-text-sm);
+  color: var(--ui-ink);
 }
 summary {
   cursor: pointer;
   font-weight: 600;
   font-size: 12px;
-  color: var(--pm-ink-muted, #57606a);
+  color: var(--ui-ink-2);
   margin-bottom: 8px;
 }
 .hint {
   font-size: 11px;
-  color: var(--pm-ink-muted, #57606a);
+  color: var(--ui-ink-2);
   margin: 0 0 6px;
 }
 .section {
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
-  border-radius: 6px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-r-sm);
   padding: 6px;
   margin-bottom: 6px;
 }
@@ -200,7 +206,7 @@ summary {
   width: 12px;
   height: 12px;
   border-radius: 2px;
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border: 1px solid var(--ui-border);
 }
 .spacer {
   flex: 1;
@@ -220,7 +226,7 @@ summary {
   flex-direction: column;
   gap: 2px;
   font-size: 10px;
-  color: var(--pm-ink-muted, #57606a);
+  color: var(--ui-ink-2);
   margin-bottom: 4px;
 }
 .f input,
@@ -232,14 +238,11 @@ summary {
   font-size: 11px;
   padding: 2px 6px;
 }
-.mini.danger {
-  color: #cf222e;
-}
 input[type="color"] {
   width: 28px;
   height: 22px;
   padding: 0;
-  border: 1px solid var(--pm-card-stroke, #d0d7de);
+  border: 1px solid var(--ui-border);
   background: none;
 }
 </style>
