@@ -36,6 +36,7 @@ export const PRESENTATION_MESSAGES: Record<string, string> = {
   "presentation.bubble.rectangle": "Прямоугольник",
   "presentation.bubbleShape": "Форма облачка",
   "presentation.capture": "Снять кадр",
+  "presentation.close": "Закрыть презентацию",
   "presentation.collapse": "Свернуть презентацию",
   "presentation.copySuffix": "копия",
   "presentation.cornerRadius": "Скругление",

@@ -32,11 +32,13 @@ import {
   type Side,
 } from "@/core/layout";
 import { backgroundIntent, elementIntent, loadLock, saveLock } from "@/core/edit/gestures";
+import { isTypingTarget } from "@/core/shortcuts";
 import type { PowerMapDoc } from "@/core/model/doc";
 import type { PanelSpec } from "@/core/edit/panel";
 import {
   emptySelection,
   hitTest,
+  plainCardClick,
   normalizeRect,
   targetsInRect,
   type EdgeGeometry,
@@ -310,12 +312,6 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeyDown);
   window.removeEventListener("keyup", onKeyUp);
 });
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el || !el.tagName) return false;
-  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
-}
 
 /** Esc: бросаем предпросмотр, документ не менялся — карточка остаётся на месте. */
 function cancelDrag(): void {
@@ -713,20 +709,32 @@ function dragItems(card: { id: string; x: number; y: number; person: { team?: st
   return out.length ? out : [{ id: card.id, x: card.x, y: card.y }];
 }
 
+function selectedCardDrag(id: string): { id: string; x: number; y: number }[] | null {
+  const ids = selection.value.cards;
+  if (ids.length < 2 || !ids.includes(id)) return null;
+  const out: { id: string; x: number; y: number }[] = [];
+  for (const cardId of ids) {
+    const card = props.layout.cards.find((item) => item.id === cardId);
+    if (card) out.push({ id: card.id, x: card.x, y: card.y });
+  }
+  return out.length ? out : null;
+}
+
 function onCardDown(e: PointerEvent, id: string): void {
+  const keepGroup = !isAdditive(e) && plainCardClick(selection.value, id) === "keep";
   if (e.button === 2) {
     // Linux/Windows и тачпад: панель по правой кнопке — сразу, не ждём contextmenu.
     e.stopPropagation();
-    emit("pick", { kind: "card", id }, false);
+    if (!keepGroup) emit("pick", { kind: "card", id }, false);
     openContext({ kind: "card", id }, e);
     return;
   }
   suppressNativeDrag(e);
   if (e.button !== 0) return;
   e.stopPropagation();
-  const additive = isAdditive(e);
+  const additive = isAdditive(e) || plainCardClick(selection.value, id) === "add";
   const direct = isDirectPointer(e);
-  emit("pick", { kind: "card", id }, additive);
+  if (!keepGroup) emit("pick", { kind: "card", id }, additive);
   const intent = elementIntent(elementGesture(e, additive));
   if (intent === "pan") {
     // Замок / «несколько» / пробел: карточка стоит, протяжка уводит холст.
@@ -740,7 +748,7 @@ function onCardDown(e: PointerEvent, id: string): void {
   if (intent === "none") return;
   const card = props.layout.cards.find((c) => c.id === id);
   if (!card) return;
-  startDrag(e, dragItems(card));
+  startDrag(e, selectedCardDrag(id) ?? dragItems(card));
   if (!direct) return;
   // Тач: драг уже начался; ждём отпускания, чтобы отличить тап от перетаскивания,
   // и параллельно держим таймер меню — сдвиг его отменяет.

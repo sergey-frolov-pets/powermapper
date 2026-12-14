@@ -8,6 +8,7 @@ import {
   emptySelection,
   filterCardsByTeam,
   isSelectionEmpty,
+  plainCardClick,
   setSingle,
   toggleTarget,
   type Selection,
@@ -63,7 +64,17 @@ export function useEditorSelection(options: {
       pickedWaypoint.value = null;
     }
     const d = options.doc.value;
-    if (!d || !additive || !target) {
+    if (
+      d &&
+      !additive &&
+      target?.kind === "card" &&
+      plainCardClick(selection.value, target.id) === "keep"
+    ) {
+      return;
+    }
+    const addCard =
+      Boolean(d && !additive && target?.kind === "card" && plainCardClick(selection.value, target.id) === "add");
+    if (!d || (!additive && !addCard) || !target) {
       selection.value = setSingle(target);
       return;
     }

@@ -11,6 +11,7 @@ import {
   type PresentationDocument,
 } from "@/core/present";
 import { renderSvg } from "@/core/render/svg";
+import { isTypingEvent } from "@/core/shortcuts";
 import type { Theme } from "@/core/theme";
 import type { CardView } from "@/core/layout";
 import {
@@ -173,10 +174,7 @@ export function usePresentationMode(deps: {
   }
 
   function stop(): void {
-    session.playback.pause();
-    session.open.value = false;
-    session.panelOpen.value = false;
-    deps.getTarget()?.setPresentationLock?.(false);
+    session.close();
   }
 
   /** Открыть презентацию в режиме редактирования сцен (без автозапуска). */
@@ -222,6 +220,8 @@ export function usePresentationMode(deps: {
 
   function handlePlayerKey(e: KeyboardEvent): boolean {
     if (!session.open.value) return false;
+    // Пока курсор в поле, пробел, стрелки и F остаются текстом, а не плеером.
+    if (isTypingEvent(e)) return false;
     if (e.key === " " || e.code === "Space") {
       e.preventDefault();
       session.playback.togglePlay();

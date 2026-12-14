@@ -48,6 +48,7 @@ function mountPanel(options: { mode: "view" | "edit"; tracks: PresentationTrack[
   document.body.appendChild(host);
   const mode = ref(options.mode);
   const onDuplicateTrack = vi.fn();
+  const onClose = vi.fn();
   const documentRef = ref<PresentationDocument>({
     version: 1,
     activeTrackId: options.tracks[0]?.id ?? "",
@@ -98,6 +99,7 @@ function mountPanel(options: { mode: "view" | "edit"; tracks: PresentationTrack[
     onExportGif: vi.fn(),
     exportingHtml: ref(false),
     onExportHtml: vi.fn(),
+    close: onClose,
     repeat: ref(false),
     barMode,
     canUndo: computed(() => true),
@@ -128,6 +130,7 @@ function mountPanel(options: { mode: "view" | "edit"; tracks: PresentationTrack[
     barMode,
     onUndo,
     onDuplicateTrack,
+    onClose,
     unmount() {
       app.unmount();
       host.remove();
@@ -215,5 +218,17 @@ describe("presentation track duplicate button", () => {
     expect(panel.host.querySelector("[aria-label='presentation.first']")).toBeNull();
     undo?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(panel.onUndo).toHaveBeenCalledOnce();
+  });
+
+  it("closes the presentation from the cross on the dock", async () => {
+    const panel = mountPanel({ mode: "view", tracks: [track("Обход")] });
+    mounted.push(panel);
+    await nextTick();
+
+    const button = panel.host.querySelector("[data-testid='presentation-close']");
+    expect(button).toBeInstanceOf(HTMLButtonElement);
+    expect(button?.getAttribute("aria-label")).toBe("presentation.close");
+    button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(panel.onClose).toHaveBeenCalledOnce();
   });
 });

@@ -29,7 +29,7 @@ export function backgroundIntent(g: BackgroundGesture): GestureIntent {
 
 export interface ElementGesture {
   locked: boolean;
-  /** Режим «несколько»: тап добавляет/снимает выделение, протяжка — панорама. */
+  /** Режим «несколько»: тап добавляет карточку, протяжка карточку не двигает. */
   multiSelect: boolean;
   button: number;
   space: boolean;
@@ -40,8 +40,8 @@ export interface ElementGesture {
 export function elementIntent(g: ElementGesture): GestureIntent {
   if (g.button !== 0) return "none";
   if (g.space) return "pan";
-  // Режим «несколько»: карточки не ездят, жест уходит в панораму (как замок).
-  if (g.multiSelect) return "pan";
+  // Режим «несколько»: только выделение, холст и карточка стоят.
+  if (g.multiSelect) return "none";
   // Shift/Ctrl/Cmd — только выделение: элемент не двигается и холст не едет.
   if (g.additive) return "none";
   return g.locked ? "pan" : "drag";

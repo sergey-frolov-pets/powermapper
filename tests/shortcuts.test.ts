@@ -78,6 +78,17 @@ describe("ShortcutRegistry", () => {
     }
   });
 
+  it("буква и Backspace в поле не запускают команду карты", () => {
+    const reg = new ShortcutRegistry();
+    let hits = 0;
+    reg.register({ id: "relayout", label: "Выровнять", combo: "L", run: () => (hits += 1) });
+    reg.register({ id: "delete-backspace", label: "Удалить", combo: "Backspace", run: () => (hits += 1) });
+    const input = el("INPUT");
+    expect(reg.handle(key({ key: "l", target: input }))).toBe(false);
+    expect(reg.handle(key({ key: "Backspace", target: input }))).toBe(false);
+    expect(hits).toBe(0);
+  });
+
   it("в поле ввода работает только allowInInput", () => {
     const reg = new ShortcutRegistry();
     let plain = 0;
@@ -108,5 +119,10 @@ describe("ShortcutRegistry", () => {
     expect(isTypingTarget({ tagName: "DIV", isContentEditable: true } as unknown as EventTarget)).toBe(true);
     expect(isTypingTarget(el("DIV"))).toBe(false);
     expect(isTypingTarget(null)).toBe(false);
+    const nested = {
+      tagName: "SPAN",
+      closest: () => ({ tagName: "TEXTAREA" }),
+    } as unknown as EventTarget;
+    expect(isTypingTarget(nested)).toBe(true);
   });
 });

@@ -97,6 +97,7 @@ const {
   exportingHtml,
   onExportHtml,
   repeat,
+  close,
 } = session;
 const { playing, viewpointIndex, togglePlay, step, pause, goToViewpoint } = session.playback;
 const barMode = session.barMode ?? ref<"play" | "arrange">("play");
@@ -605,6 +606,15 @@ function arrowHeadLabel(head: PresentationArrowHead): LocaleKey {
               :spin="exportingHtml"
             />
           </IconButton>
+          <div class="presentation-dock__close">
+            <IconButton
+              :label="t('presentation.close')"
+              data-testid="presentation-close"
+              @click="close()"
+            >
+              <PresentationGlyph name="cross" />
+            </IconButton>
+          </div>
         </div>
         <label
           v-if="track && (mode === 'edit' || barMode === 'play')"
@@ -676,8 +686,8 @@ function arrowHeadLabel(head: PresentationArrowHead): LocaleKey {
               :disabled="!canRedo"
               @click="session.onRedo?.()"
             >
-              <ActionIcon name="redo" />
-            </IconButton>
+            <ActionIcon name="redo" />
+          </IconButton>
           </template>
           <IconButton
             :label="t('presentation.overlaysShow')"
@@ -1340,6 +1350,14 @@ function arrowHeadLabel(head: PresentationArrowHead): LocaleKey {
 
 .presentation-dock__row:has(.presentation-field) {
   align-items: flex-end;
+}
+
+.presentation-dock__title {
+  flex: 1 0 100%;
+}
+
+.presentation-dock__close {
+  margin-inline-start: auto;
 }
 
 .presentation-dock__grip {

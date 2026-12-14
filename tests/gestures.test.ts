@@ -53,9 +53,9 @@ describe("elementIntent — нажатие по карточке, рамке и�
     expect(elementIntent({ ...element, locked: true, additive: true })).toBe("none");
   });
 
-  it("режим «несколько»: карточка не едет, жест — панорама", () => {
-    expect(elementIntent({ ...element, multiSelect: true })).toBe("pan");
-    expect(elementIntent({ ...element, multiSelect: true, locked: true })).toBe("pan");
+  it("режим «несколько»: карточка не едет и холст стоит", () => {
+    expect(elementIntent({ ...element, multiSelect: true })).toBe("none");
+    expect(elementIntent({ ...element, multiSelect: true, locked: true })).toBe("none");
   });
 
   it("пробел — панорама даже без замка", () => {

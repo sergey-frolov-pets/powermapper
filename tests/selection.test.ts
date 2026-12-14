@@ -10,6 +10,7 @@ import {
   normalizeRect,
   polylineIntersectsRect,
   selectionSize,
+  plainCardClick,
   setSingle,
   targetsInRect,
   toggleTarget,
@@ -147,6 +148,14 @@ describe("модель выделения", () => {
       { cards: ["a", "b"], edges: ["r1"], teams: [] },
     );
     expect(merged).toEqual({ cards: ["a", "b"], edges: ["r1"], teams: [] });
+  });
+
+  it("повторный клик добавляет карточку и не сбрасывает группу", () => {
+    const one = { cards: ["a"], edges: [], teams: [] };
+    expect(plainCardClick(one, "b")).toBe("add");
+    expect(plainCardClick({ cards: ["a", "b"], edges: [], teams: [] }, "a")).toBe("keep");
+    expect(plainCardClick(one, "a")).toBe("replace");
+    expect(plainCardClick({ cards: ["a"], edges: ["r"], teams: [] }, "b")).toBe("replace");
   });
 
   it("null очищает выделение", () => {

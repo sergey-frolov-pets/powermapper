@@ -62,6 +62,17 @@ export function isSelectionEmpty(selection: Selection): boolean {
   return selectionSize(selection) === 0;
 }
 
+/**
+ * Обычный клик по карточке, когда модификатора нет.
+ * Уже выбранные карточки копятся: новый id добавляется, повторный клик по группе
+ * группу не сбрасывает. Пустое выделение и клик по связи или рамке — как раньше.
+ */
+export function plainCardClick(selection: Selection, id: string): "add" | "keep" | "replace" {
+  if (selection.edges.length || selection.teams.length || !selection.cards.length) return "replace";
+  if (selection.cards.includes(id)) return selection.cards.length > 1 ? "keep" : "replace";
+  return "add";
+}
+
 /** Одиночное выделение: одно попадание, остальное снято. */
 export function setSingle(target: Target | null): Selection {
   const next = emptySelection();

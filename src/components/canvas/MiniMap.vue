@@ -99,10 +99,11 @@ function onUp(): void {
       class="minimap-open"
       :aria-label="ttT('minimap.show')"
       :title="ttT('minimap.show')"
-      @click="toggleCollapsed"
+      @pointerdown.stop
+      @click.stop="toggleCollapsed"
     >
       <Map class="minimap-open-icon" :size="14" aria-hidden="true" />
-      <span>Обзор</span>
+      <span>{{ ttT("minimap.label") }}</span>
     </button>
 
     <div v-else class="minimap-panel">
@@ -121,7 +122,7 @@ function onUp(): void {
         :height="height"
         :viewBox="`0 0 ${width} ${height}`"
         role="img"
-        aria-label="Обзор карты"
+        :aria-label="ttT('minimap.aria')"
         @pointerdown="onDown"
         @pointermove="onMove"
         @pointerup="onUp"
@@ -181,6 +182,10 @@ function onUp(): void {
   cursor: crosshair;
   touch-action: none;
   border-radius: 6px;
+  width: 100%;
+  max-width: 148px;
+  height: auto;
+  max-height: min(200px, 32vh);
 }
 .minimap-collapse {
   position: absolute;
