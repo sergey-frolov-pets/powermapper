@@ -32,6 +32,7 @@ import {
   type Side,
 } from "@/core/layout";
 import { backgroundIntent, elementIntent, loadLock, saveLock } from "@/core/edit/gestures";
+import { isTypingTarget } from "@/core/shortcuts";
 import type { PowerMapDoc } from "@/core/model/doc";
 import type { PanelSpec } from "@/core/edit/panel";
 import {
@@ -310,12 +311,6 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeyDown);
   window.removeEventListener("keyup", onKeyUp);
 });
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el || !el.tagName) return false;
-  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
-}
 
 /** Esc: бросаем предпросмотр, документ не менялся — карточка остаётся на месте. */
 function cancelDrag(): void {
