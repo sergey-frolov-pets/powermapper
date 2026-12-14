@@ -54,7 +54,7 @@ Gespeicherte Karten unter dem Block Karte. Im Bild ist das der Block Library.
 - Ein Klick wählt aus. Ein zusätzlicher Klick (oder Mehrfachauswahl unten rechts) bildet eine Gruppe.
 - Ein Rahmen wählt mehrere Karten.
 - Doppelklick oder der Inspektor öffnet das Eigenschaftenfeld: Person, Foto, Verbindung, Punkt auf der Linie.
-- Rechtsklick oder langes Drücken öffnet das Aktionsfeld: neue Karte, Gruppe, Einfügen, Verbindung. Ein kurzes Tippen wählt nur aus.
+- Schaltflächenleiste: Rechtsklick auf eine Karte, eine Verbindung oder die leere Fläche. Auf dem Touchscreen langes Drücken. Ein kurzes Tippen wählt nur aus. Die sechs Punkte oben sind der Griff, daran zieht man die Leiste. Darin: neue Karte, Gruppe, Einfügen, Verbindung und Eigenschaften der Auswahl.
 - Eine Verbindung wird von Karte zu Karte gezogen. Die Linie lässt sich biegen, die Beschriftung verschieben, Punkte setzen und entfernen. Der Linientyp steht unter Werkzeuge.
 - Das Rad zoomt. Leertaste und linke Taste oder die mittlere Taste verschieben die Ansicht. Pfeile rücken um 8 px, mit Shift um 40 px.
 - Leiste unten rechts: Sperre, Mehrfachauswahl, Karte einpassen, Zoom in Prozent, Minikarte. Die Übersicht öffnet eine kleine Karte; die Beschriftung folgt der Sprache der Oberfläche.

@@ -54,7 +54,7 @@ Mapas guardados sob o bloco Mapa. Na imagem é o bloco Library.
 - Um clique seleciona. Um clique a acrescentar (ou o modo vários em baixo à direita) forma um grupo.
 - Uma moldura do rato seleciona vários cartões.
 - Duplo clique ou o inspetor abre o painel: pessoa, foto, ligação, ponto na linha.
-- Clique direito ou toque longo abre o painel de ações: cartão novo, grupo, colar, ligação. Um toque curto só seleciona.
+- Painel de botões: clique direito num cartão, numa ligação ou na tela vazia. No ecrã tátil, toque longo. Um toque curto só seleciona. Os seis pontos no topo são a pega: por eles se arrasta o painel. Nele: cartão novo, grupo, colar, ligação e propriedades da seleção.
 - A ligação arrasta-se de cartão a cartão. A linha dobra-se, a legenda move-se, pontos entram e saem. O tipo de linha está em Ferramentas.
 - A roda faz zoom. Espaço e o botão esquerdo, ou o botão do meio, deslocam. Setas movem 8 px; com Shift, 40 px.
 - Barra em baixo à direita: cadeado, seleção múltipla, encaixar o mapa, zoom em percentagem, minimapa. O botão de vista abre um mapa pequeno; o texto segue o idioma da interface.

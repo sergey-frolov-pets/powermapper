@@ -54,7 +54,7 @@ Mapas guardados bajo el bloque Mapa. En la captura es el bloque Library.
 - Un clic selecciona. Un clic que añade (o el modo varios abajo a la derecha) forma un grupo.
 - Un marco del ratón selecciona varias tarjetas.
 - Doble clic o el inspector abre el panel de propiedades: persona, foto, vínculo, punto de la línea.
-- Clic derecho o pulsación larga abre el panel de acciones: tarjeta nueva, grupo, pegar, vínculo. Un toque corto solo selecciona.
+- Panel de botones: clic derecho en una tarjeta, un vínculo o el lienzo vacío. En pantalla táctil, pulsación larga. Un toque corto solo selecciona. Los seis puntos de arriba son el asa: por ellos se arrastra el panel. Ofrece tarjeta nueva, grupo, pegar, vínculo y propiedades de lo seleccionado.
 - El vínculo se arrastra de tarjeta a tarjeta. Se puede curvar, mover la etiqueta y añadir o quitar puntos. El tipo de línea está en Herramientas.
 - La rueda hace zoom. Espacio y el botón izquierdo, o el botón central, desplazan. Las flechas mueven 8 px; con Shift, 40 px.
 - Barra inferior derecha: candado, selección múltiple, encajar el mapa, zoom en porcentaje, minimapa. El botón de vista abre un mapa pequeño; el texto sigue el idioma de la interfaz.

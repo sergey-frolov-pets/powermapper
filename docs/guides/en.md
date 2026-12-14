@@ -54,7 +54,7 @@ Saved maps under the Map block. On the sidebar screenshot this is the Library bl
 - A click selects. A click that adds (or multi-select on the bottom-right bar) builds a group.
 - A mouse frame selects several cards.
 - Double-click or the inspector command opens the property panel: person fields, photo, link, a point on the line.
-- Right-click or a long press opens the action panel at the gesture: new card, group, paste, link. A short tap only selects.
+- Button panel: right-click a card, a link, or empty canvas. On a touch screen, use a long press. A short tap only selects. The six dots on top are the handle: drag the panel by them. The panel offers a new card, a group, paste, a link, and properties of the selection.
 - A link is dragged from card to card. Bend the line, move the label, add and remove points. The line type is set in Tools.
 - Wheel zooms. Space and the left button, or the middle button, pans. Arrows nudge selected cards by 8 px, with Shift by 40 px.
 - The bottom-right bar: a lock against accidental moves, multi-select, fit the map, zoom percent, minimap. The overview button opens a small map; its label follows the shell language.
