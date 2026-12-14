@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath, URL } from "node:url";
-import { renderGuidePage } from "./src/core/docs/guide-html";
+import { renderGuidePage, type GuideSource } from "./src/core/docs/guide-html";
 import { resolveBuildVersion, type BuildVersion } from "./scripts/version";
 
 const version = resolveBuildVersion(fileURLToPath(new URL(".", import.meta.url)));
@@ -20,8 +20,35 @@ const PROD_CSP =
   "script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
   "font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'";
 
+const GUIDE_LOCALES: { lang: string; file: string; dir: "ltr" | "rtl"; title: string }[] = [
+  { lang: "en", file: "docs/guides/en.md", dir: "ltr", title: "PowerMap Studio — guide" },
+  { lang: "ru", file: "docs/guide.md", dir: "ltr", title: "PowerMap Studio — руководство" },
+  { lang: "es", file: "docs/guides/es.md", dir: "ltr", title: "PowerMap Studio — guía" },
+  { lang: "zh", file: "docs/guides/zh.md", dir: "ltr", title: "PowerMap Studio — 指南" },
+  { lang: "ja", file: "docs/guides/ja.md", dir: "ltr", title: "PowerMap Studio — ガイド" },
+  { lang: "hi", file: "docs/guides/hi.md", dir: "ltr", title: "PowerMap Studio — गाइड" },
+  { lang: "pt", file: "docs/guides/pt.md", dir: "ltr", title: "PowerMap Studio — guia" },
+  { lang: "de", file: "docs/guides/de.md", dir: "ltr", title: "PowerMap Studio — Anleitung" },
+  { lang: "ar", file: "docs/guides/ar.md", dir: "rtl", title: "PowerMap Studio — الدليل" },
+];
+
+function loadGuides(root: string): GuideSource[] {
+  const pages = GUIDE_LOCALES.flatMap((item) => {
+    const path = resolve(root, item.file);
+    if (!existsSync(path)) return [];
+    return [{ lang: item.lang, dir: item.dir, title: item.title, markdown: readFileSync(path, "utf8") }];
+  });
+  if (pages.length > 0) return pages;
+  return [{
+    lang: "ru",
+    dir: "ltr",
+    title: "PowerMap Studio — руководство",
+    markdown: readFileSync(resolve(root, "docs/guide.md"), "utf8"),
+  }];
+}
+
 function guidePagePlugin(root: string): Plugin {
-  const source = () => readFileSync(resolve(root, "docs/guide.md"), "utf8");
+  const source = () => loadGuides(root);
   const send = (res: { setHeader: (k: string, v: string) => void; end: (b: string) => void }): void => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.end(renderGuidePage(source()));

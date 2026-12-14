@@ -7,6 +7,7 @@ import InspectorPanel from "@/components/InspectorPanel.vue";
 import { presentationSessionKey } from "@/components/presentation/presentation-session";
 import { useAppLocale } from "@/composables/useAppLocale";
 import { usePresentationFullscreen } from "@/composables/usePresentationFullscreen";
+import ActionIcon from "@/components/icons/ActionIcon.vue";
 import { tt } from "@/constants/tooltipMessages";
 import { translatePresentation } from "@/core/present/locale";
 import type { PanZoomSnapshot } from "@/core/present/pan-zoom-snapshot";
@@ -40,6 +41,10 @@ const props = defineProps<{
   presentSession: PresentationSession;
   /** Библиотека без сохранённых карт — вместо «Из библиотеки» показать пример. */
   libraryEmpty?: boolean;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  undoTitle?: string;
+  redoTitle?: string;
 }>();
 
 const emit = defineEmits<{
@@ -88,6 +93,8 @@ const emit = defineEmits<{
   closeInspector: [];
   presentStop: [];
   presentRegenerate: [];
+  undo: [];
+  redo: [];
 }>();
 
 const { locale } = useAppLocale();
@@ -178,6 +185,28 @@ defineExpose({
       :class="{ 'is-fullscreen': fullscreen.active.value }"
       @pointerdown="presentSession?.revealChrome($event)"
     >
+      <div v-if="doc && !presentOpen" class="canvas-history" role="toolbar" :aria-label="t('sidebar.undo')">
+        <button
+          type="button"
+          data-testid="canvas-undo"
+          :title="undoTitle || t('sidebar.undo')"
+          :aria-label="undoTitle || t('sidebar.undo')"
+          :disabled="!canUndo"
+          @click="emit('undo')"
+        >
+          <ActionIcon name="undo" />
+        </button>
+        <button
+          type="button"
+          data-testid="canvas-redo"
+          :title="redoTitle || t('sidebar.redo')"
+          :aria-label="redoTitle || t('sidebar.redo')"
+          :disabled="!canRedo"
+          @click="emit('redo')"
+        >
+          <ActionIcon name="redo" />
+        </button>
+      </div>
       <PowerCanvas
         v-if="doc && layout"
         ref="canvasRef"

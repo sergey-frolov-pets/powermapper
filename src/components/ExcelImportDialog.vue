@@ -5,6 +5,7 @@
 import { computed, ref, watch } from "vue";
 import {
   FIELD_OPTIONS,
+  propertyFieldOptions,
   IMPORT_STRATEGIES,
   applyImportStrategy,
   buildDocFromMapping,
@@ -52,6 +53,10 @@ const pendingDoc = ref<PowerMapDoc | null>(null);
 const strategyOptions = computed(() =>
   IMPORT_STRATEGIES.filter((s) => props.currentDoc || s.id === "replace"),
 );
+
+const stripSections = computed(() => props.currentDoc?.strip?.sections ?? []);
+
+const fieldOptions = computed(() => [...FIELD_OPTIONS, ...propertyFieldOptions(stripSections.value)]);
 
 const diff = computed<ImportDiff | null>(() => {
   if (!pendingDoc.value) return null;
@@ -111,7 +116,7 @@ watch(header, (cols) => {
   }
   // Не затираем ручной маппинг, если длина совпала.
   if (mapping.value.length === cols.length) return;
-  mapping.value = suggestMapping(cols);
+  mapping.value = suggestMapping(cols, stripSections.value);
 });
 
 function pickFile(): void {
@@ -163,7 +168,7 @@ function setMapping(index: number, value: string): void {
 function goMap(): void {
   if (!preview.value?.rows.length) return;
   if (mapping.value.length !== header.value.length) {
-    mapping.value = suggestMapping(header.value);
+    mapping.value = suggestMapping(header.value, stripSections.value);
   }
   step.value = "map";
 }
@@ -301,7 +306,7 @@ function apply(): void {
               :data-testid="`excel-map-${pair.index}`"
               @change="setMapping(pair.index, ($event.target as HTMLSelectElement).value)"
             >
-              <option v-for="opt in FIELD_OPTIONS" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
+              <option v-for="opt in fieldOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
               <option
                 v-if="String(pair.target).startsWith('extra:')"
                 :value="pair.target"

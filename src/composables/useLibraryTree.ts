@@ -46,6 +46,7 @@ export interface LibraryTreeApi {
   removeMap: (docId: string) => Promise<boolean>;
   removeMaps: (docIds: string[]) => Promise<string[]>;
   renameMap: (doc: PowerMapDoc, title: string) => Promise<PowerMapDoc | null>;
+  lockFolder: (id: string) => void;
   unlockFolder: (id: string, password: string) => Promise<boolean>;
   isFolderUnlocked: (id: string) => boolean;
 }
@@ -218,6 +219,10 @@ export function useLibraryTree(
     return next;
   }
 
+  function lockFolder(id: string): void {
+    unlockedFolderIds.value = unlockedFolderIds.value.filter((x) => x !== id);
+  }
+
   async function unlockFolder(id: string, password: string): Promise<boolean> {
     const folder = folders.value.find((f) => f.id === id);
     if (!folder) return false;
@@ -254,6 +259,7 @@ export function useLibraryTree(
     removeMap,
     removeMaps,
     renameMap,
+    lockFolder,
     unlockFolder,
     isFolderUnlocked,
   };

@@ -7,6 +7,7 @@ import { useAppLocale } from "@/composables/useAppLocale";
 import { LOCALE_LABELS, SUPPORTED_LOCALES, isAppLocale } from "@/constants/i18n";
 import { tt } from "@/constants/tooltipMessages";
 import { THEME_NAMES, type ThemeName } from "@/core/theme";
+import ActionIcon from "@/components/icons/ActionIcon.vue";
 import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
 
 withDefaults(defineProps<{
@@ -51,6 +52,7 @@ function themeLabel(name: ThemeName): string {
   <div class="header-prefs-wrap">
   <div class="header-prefs">
     <label class="locale-field">
+      <ActionIcon v-if="testPrefix === 'sidebar'" class="locale-globe" name="globe" size="sm" />
       <span class="sr-only">{{ ttT("sidebar.language") }}</span>
       <select
         class="locale-select"

@@ -3,6 +3,7 @@
  * Коды ролей/влияния — как в модели документа и code2graph.
  */
 import type { Person } from "@/core/model/doc";
+import type { StripSection } from "@/core/model/strip";
 
 /** Колонки шаблона (plan.md M3). */
 export const TEMPLATE_FIELDS = [
@@ -125,19 +126,59 @@ const HEADER_ALIASES: Record<string, TemplateField> = {
   comment: "notes",
 };
 
-export function suggestField(header: string): MappingTarget {
+function isTemplateField(value: string): value is TemplateField {
+  return (TEMPLATE_FIELDS as readonly string[]).includes(value);
+}
+
+/**
+ * Колонка свойства: заголовок совпадает с id секции или с её подписью
+ * (а также с полем карточки). Значение пишется в поле секции.
+ */
+export function matchPropertyColumn(header: string, sections: readonly StripSection[]): MappingTarget | null {
+  const key = normalizeHeader(header);
+  if (!key) return null;
+  for (const section of sections) {
+    const names = [section.id, section.label, section.field].map((name) => normalizeHeader(name));
+    if (!names.includes(key)) continue;
+    if (isTemplateField(section.field)) return section.field;
+    return `extra:${section.field}`;
+  }
+  return null;
+}
+
+export function suggestField(header: string, sections: readonly StripSection[] = []): MappingTarget {
   const key = normalizeHeader(header);
   if (!key) return "ignore";
   const hit = HEADER_ALIASES[key];
   if (hit) return hit;
-  // Неизвестная колонка — в extra, чтобы не терять данные.
+  const property = matchPropertyColumn(header, sections);
+  if (property) return property;
   return `extra:${key}`;
 }
 
-export function suggestMapping(headers: string[]): MappingTarget[] {
+/** Пункты маппинга для свойств текущей карты: «id / подпись». */
+export function propertyFieldOptions(sections: readonly StripSection[]): FieldOption[] {
+  const seen = new Set<string>();
+  const options: FieldOption[] = [];
+  for (const section of sections) {
+    const id: MappingTarget = isTemplateField(section.field) ? section.field : `extra:${section.field}`;
+    if (seen.has(id) || isTemplateField(section.field)) continue;
+    seen.add(id);
+    const caption = section.label.trim();
+    options.push({
+      id,
+      label: caption && normalizeHeader(caption) !== normalizeHeader(section.id)
+        ? `${section.id} / ${caption}`
+        : section.id,
+    });
+  }
+  return options;
+}
+
+export function suggestMapping(headers: string[], sections: readonly StripSection[] = []): MappingTarget[] {
   const used = new Set<TemplateField>();
   return headers.map((h): MappingTarget => {
-    const suggested = suggestField(h);
+    const suggested = suggestField(h, sections);
     if (suggested === "ignore" || suggested.startsWith("extra:")) return suggested;
     const field = suggested as TemplateField;
     if (used.has(field)) return `extra:${normalizeHeader(h) || field}`;
