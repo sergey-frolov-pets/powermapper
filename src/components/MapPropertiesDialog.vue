@@ -3,14 +3,12 @@
  * Свойства карты: мета, вид и полоса. Экспорт и импорт — файл настроек,
  * без карточек и связей.
  */
-import { ref, watch } from "vue";
+import { onBeforeUnmount, ref, watch } from "vue";
 import StripBuilder from "@/components/StripBuilder.vue";
 import type { PowerMapDoc } from "@/core/model/doc";
 import { parseMapProps, type MapProps } from "@/core/model/mapProps";
 import type { Strip } from "@/core/model/strip";
 import type { ThemeName } from "@/core/theme";
-
-const SAVE_DEBOUNCE_MS = 250;
 
 const STROKES = [
   { id: "solid", label: "сплошная" },
@@ -53,9 +51,9 @@ interface Draft {
 const draft = ref<Draft>(readDraft(props.doc));
 const importError = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
-const stripRef = ref<{ flush: () => void } | null>(null);
-const titleFocused = ref(false);
-let timer: ReturnType<typeof setTimeout> | undefined;
+const stripRef = ref<{ flush: () => void; isDirty: () => boolean } | null>(null);
+const leaveAsk = ref(false);
+const stripTick = ref(0);
 
 function readDraft(doc: PowerMapDoc): Draft {
   return {
@@ -91,74 +89,87 @@ function toProps(value: Draft = draft.value, withTitle = true): MapProps {
   };
 }
 
-function flush(): void {
-  const titleDirty = draft.value.title !== props.doc.meta.title;
-  const pending = Boolean(timer) || titleFocused.value || titleDirty;
-  if (timer) {
-    clearTimeout(timer);
-    timer = undefined;
-  }
-  if (!pending) return;
-  titleFocused.value = false;
-  emit("apply", toProps());
-}
-
-function commit(): void {
-  if (timer) clearTimeout(timer);
-  timer = setTimeout(() => {
-    timer = undefined;
-    emit("apply", toProps(draft.value, false));
-  }, SAVE_DEBOUNCE_MS);
-}
-
-function commitTitle(): void {
-  titleFocused.value = false;
-  if (draft.value.title === props.doc.meta.title) return;
-  emit("apply", toProps());
-}
-
 function syncFromDoc(): void {
   draft.value = readDraft(props.doc);
   importError.value = "";
 }
 
+function draftDirty(): boolean {
+  return JSON.stringify(draft.value) !== JSON.stringify(readDraft(props.doc));
+}
+
+function dirty(): boolean {
+  void stripTick.value;
+  return draftDirty() || (stripRef.value?.isDirty() ?? false);
+}
+
+function save(): void {
+  const title = draft.value.title.trim();
+  if (draftDirty()) emit("apply", toProps(draft.value, title !== ""));
+  if (stripRef.value?.isDirty()) stripRef.value.flush();
+  leaveAsk.value = false;
+}
+
 watch(
   () => props.open,
   (open) => {
-    if (open) {
-      if (timer) {
-        clearTimeout(timer);
-        timer = undefined;
-      }
-      syncFromDoc();
-      return;
-    }
-    flush();
-    stripRef.value?.flush();
+    if (!open) return;
+    leaveAsk.value = false;
+    syncFromDoc();
   },
 );
 
 watch(
   () => JSON.stringify(readDraft(props.doc)),
   () => {
-    if (!props.open || timer) return;
-    const next = readDraft(props.doc);
-    // Пока название правят, не подставлять имя из документа: пустая строка
-    // при автосохранении становится «Карта» и затирала ввод.
-    if (titleFocused.value) next.title = draft.value.title;
-    draft.value = next;
+    if (!props.open || dirty()) return;
+    syncFromDoc();
   },
 );
 
 function close(): void {
-  flush();
-  stripRef.value?.flush();
+  if (dirty()) {
+    leaveAsk.value = true;
+    return;
+  }
   emit("close");
 }
 
+function discard(): void {
+  leaveAsk.value = false;
+  syncFromDoc();
+  emit("close");
+}
+
+function saveAndClose(): void {
+  save();
+  emit("close");
+}
+
+function onKey(event: KeyboardEvent): void {
+  if (!props.open || event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (leaveAsk.value) {
+    leaveAsk.value = false;
+    return;
+  }
+  close();
+}
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) window.addEventListener("keydown", onKey, true);
+    else window.removeEventListener("keydown", onKey, true);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
+
 function onExport(): void {
-  flush();
-  stripRef.value?.flush();
+  save();
   emit("export");
 }
 
@@ -195,13 +206,11 @@ function onTitle(event: Event): void {
 function field(key: keyof Draft, event: Event): void {
   const value = (event.target as HTMLInputElement).value;
   draft.value = { ...draft.value, [key]: value } as Draft;
-  commit();
 }
 
 function check(key: "legendOn" | "comms", event: Event): void {
   const value = (event.target as HTMLInputElement).checked;
   draft.value = { ...draft.value, [key]: value };
-  commit();
 }
 </script>
 
@@ -210,8 +219,19 @@ function check(key: "legendOn" | "comms", event: Event): void {
     <div class="dialog">
       <header class="head">
         <h2 id="map-props-title">Свойства карты</h2>
+        <button type="button" class="save" data-testid="map-props-save" :disabled="!dirty()" @click="save">
+          Сохранить
+        </button>
         <button type="button" class="icon" aria-label="Закрыть" @click="close">×</button>
       </header>
+      <div v-if="leaveAsk" class="leave" role="alertdialog" aria-label="Сохранить изменения">
+        <p>Сохранить изменения?</p>
+        <div class="leave-actions">
+          <button type="button" class="save" data-testid="map-props-save-leave" @click="saveAndClose">Сохранить</button>
+          <button type="button" data-testid="map-props-discard" @click="discard">Не сохранять</button>
+          <button type="button" data-testid="map-props-stay" @click="leaveAsk = false">Отмена</button>
+        </div>
+      </div>
       <div class="body">
         <div class="row">
           <button type="button" class="mini" @click="onExport">Экспорт свойств карты…</button>
@@ -226,9 +246,7 @@ function check(key: "legendOn" | "comms", event: Event): void {
             <span>Название</span>
             <input
               :value="draft.title"
-              @focus="titleFocused = true"
               @input="onTitle"
-              @blur="commitTitle"
             />
           </label>
           <label class="f">
@@ -282,6 +300,7 @@ function check(key: "legendOn" | "comms", event: Event): void {
           :open="open"
           :doc="doc"
           @update="emit('strip', $event)"
+          @touch="stripTick += 1"
         />
       </div>
     </div>
@@ -323,6 +342,51 @@ function check(key: "legendOn" | "comms", event: Event): void {
   margin: 0;
   flex: 1;
   font-size: var(--ui-text-md);
+}
+.save {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-accent);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  font: 500 12px var(--ui-font);
+  cursor: pointer;
+}
+.save:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s2);
+  padding: var(--ui-s2) var(--ui-s4);
+  background: var(--ui-warn-soft);
+  border-bottom: 1px solid var(--ui-border);
+}
+.leave p {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  font-weight: 650;
+}
+.leave-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.leave-actions button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: 500 12px var(--ui-font);
+  cursor: pointer;
 }
 .icon {
   width: 32px;
