@@ -49,11 +49,41 @@ export function comboOf(e: KeyboardEvent): string {
   return [...mods, key].join("+");
 }
 
+function typingElement(node: EventTarget | null): boolean {
+  const el = node as HTMLElement | null;
+  if (!el || typeof el.tagName !== "string") return false;
+  const tag = el.tagName.toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (el.isContentEditable) return true;
+  const role = el.getAttribute?.("role");
+  return role === "textbox" || role === "searchbox";
+}
+
+/** Фокус в поле ввода: сам элемент, предок или роль textbox. */
 export function isTypingTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el) return false;
-  const tag = el.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable === true;
+  if (typingElement(el)) return true;
+  const host = el.closest?.(
+    "input, textarea, select, [contenteditable=''], [contenteditable='true'], [contenteditable='plaintext-only'], [role='textbox'], [role='searchbox']",
+  );
+  return Boolean(host);
+}
+
+/**
+ * Событие клавиатуры пришло из поля ввода.
+ * Смотрим путь события и document.activeElement: у window-слушателя
+ * цель иногда не сам input.
+ */
+export function isTypingEvent(e: KeyboardEvent): boolean {
+  if (typeof e.composedPath === "function") {
+    for (const node of e.composedPath()) {
+      if (typingElement(node)) return true;
+    }
+  }
+  if (isTypingTarget(e.target)) return true;
+  if (typeof document !== "undefined" && isTypingTarget(document.activeElement)) return true;
+  return false;
 }
 
 export class ShortcutRegistry {
@@ -77,7 +107,7 @@ export class ShortcutRegistry {
 
   /** Обработчик keydown: находит команду и выполняет её. true — событие занято. */
   handle(e: KeyboardEvent): boolean {
-    if (isTypingTarget(e.target)) {
+    if (isTypingEvent(e)) {
       const combo = comboOf(e);
       const typed = this.find(combo);
       if (!typed?.allowInInput) return false;
