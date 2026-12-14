@@ -259,9 +259,11 @@ export function useContextActions(deps: ContextActionsDeps) {
       };
     }
     if (!spec) return null;
-    // Панель — только по жесту (ПКМ / долгий тап): левая кнопка оставлена
-    // под драг карточки и панораму, на selection панель не показываем.
-    if (!pressPanel.value) return null;
+    const cards = deps.selection.value;
+    const multiCards = cards.cards.length > 1 && !cards.edges.length && !cards.teams.length;
+    // Несколько карточек: копировать, группа, удалить сразу. Одна карточка —
+    // панель только по жесту, левая кнопка остаётся под драг.
+    if (!pressPanel.value && !multiCards) return null;
     return { ...spec, key: selectionKey.value };
   });
 
