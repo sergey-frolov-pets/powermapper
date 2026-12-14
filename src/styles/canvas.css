@@ -104,6 +104,8 @@ svg.grab {
   opacity: 0.72;
   transition: opacity 140ms ease, background-color 140ms ease;
   backdrop-filter: blur(4px);
+  max-height: calc(100% - 20px);
+  overflow: auto;
 }
 .tools:hover,
 .tools:focus-within {

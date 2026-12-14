@@ -118,6 +118,11 @@ function ttT(key: string, vars?: Record<string, string | number>): string {
           <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
           <GuideLink test-id="sidebar-guide" />
         </div>
+        <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">
+          <ActionIcon name="close" />
+        </button>
+      </div>
+      <div class="brand-prefs">
         <HeaderPrefs
           :theme="theme"
           :show-install="showInstall"
@@ -126,9 +131,6 @@ function ttT(key: string, vars?: Record<string, string | number>): string {
           @install="emit('installPwa')"
           @dismiss-ios-tip="emit('dismissIosTip')"
         />
-        <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">
-          <ActionIcon name="close" />
-        </button>
       </div>
       <div class="brand-text">
         <h1 class="map-title">

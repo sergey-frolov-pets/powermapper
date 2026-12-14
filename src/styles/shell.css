@@ -223,6 +223,22 @@ body.pm-library-modal .library-tree {
   min-width: 0;
   flex: 1 1 auto;
 }
+.brand-prefs {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  min-width: 0;
+}
+.brand-prefs .header-prefs-wrap,
+.brand-prefs .header-prefs {
+  width: 100%;
+  margin-left: 0;
+  max-width: 100%;
+}
+.brand-prefs .locale-field {
+  flex: 1 1 0;
+  max-width: none;
+}
 .header-prefs-wrap {
   display: flex;
   flex-direction: column;
@@ -251,6 +267,7 @@ body.pm-library-modal .library-tree {
 }
 .locale-select {
   width: 100%;
+  min-width: 0;
   max-width: 100%;
   font: var(--ui-text-sm) / 1.3 var(--ui-font);
   padding: 4px 6px;
