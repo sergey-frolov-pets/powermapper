@@ -197,6 +197,9 @@ function copyPng(): void {
     size: imageSize.override.value,
   });
 }
+function downloadComms(): void {
+  mapExport.exportCommsXlsx(locale.value);
+}
 const exportSizeOpen = ref(false);
 function openExportSize(): void {
   if (!doc.value) return;
@@ -501,6 +504,7 @@ function onMapPropsExport(): void {
           @download-svg="downloadSvg"
           @download-png="downloadPng"
           @copy-png="copyPng"
+          @download-comms="downloadComms"
           @open-size="openExportSize"
         />
       </div>
@@ -521,7 +525,7 @@ function onMapPropsExport(): void {
       @sidebar-act="onSidebarAct" @close-drawer="drawerOpen = false" @start-new="startNew"
       @toggle-import="toggleImport" @open-excel="openExcel" @open-photos="openPhotosUi"
       @download-svg="downloadSvg" @download-png="downloadPng"
-      @copy-png="copyPng" @open-export-size="openExportSize"
+      @copy-png="copyPng" @download-comms="downloadComms" @open-export-size="openExportSize"
       :active-size="imageSize.activeSize.value" :size-custom="imageSize.isCustom.value" :size-transparent="imageSize.transparent.value"
       @export-size-width="setExportSizeWidth" @export-size-height="setExportSizeHeight"
       @export-size-transparent="setExportSizeTransparent" @export-size-reset="resetExportSize"
