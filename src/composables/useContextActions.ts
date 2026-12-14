@@ -183,13 +183,14 @@ export function useContextActions(deps: ContextActionsDeps) {
       const relation = d.relations.find((r) => r.id === edgeId);
       if (!link || !relation) return null;
       const hasLabel = Boolean(relation.label?.trim());
-      const actions: PanelAction[] = [];
+      const actions: PanelAction[] = [
+        { id: "props", title: tt("act.edgeProps", locale.value), icon: "props" },
+      ];
       if (hasLabel) {
         actions.push({ id: "edge-move-label", title: tt("act.edgeMoveLabel", locale.value), icon: "text-move" });
       }
       actions.push(
         { id: "edge-redraw", title: tt("act.edgeRedraw", locale.value), icon: "redraw" },
-        { id: "props", title: tt("act.edgeProps", locale.value), icon: "props" },
         { id: "edge-delete", title: tt("act.edgeDelete", locale.value), icon: "trash", danger: true },
       );
       const otherPaths = l.links
@@ -209,6 +210,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     const actions: PanelAction[] = [];
     if (single) {
       actions.push(
+        { id: "props", title: tt("act.props", locale.value), icon: "props" },
         { id: "boss", title: tt("act.boss", locale.value), icon: "boss" },
         { id: "colleague", title: tt("act.colleague", locale.value), icon: "colleague" },
         { id: "subordinate", title: tt("act.subordinate", locale.value), icon: "subordinate" },
@@ -220,7 +222,6 @@ export function useContextActions(deps: ContextActionsDeps) {
       { id: "group", title: tt("act.group", locale.value), icon: "group" },
       { id: "delete", title: tt("act.delete", locale.value), icon: "trash", danger: true },
     );
-    if (single) actions.push({ id: "props", title: tt("act.props", locale.value), icon: "props" });
     return {
       at: single
         ? { x: first.x + first.width, y: first.y + first.height / 2 }
