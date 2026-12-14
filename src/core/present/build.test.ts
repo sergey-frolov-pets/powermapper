@@ -4,7 +4,6 @@ import { newDoc } from "@/core/model/doc";
 import { buildPresentation } from "@/core/present/build";
 import { worldToNorm } from "@/core/present/layout-camera";
 import { activeTrack, sanitizePresentationDocument } from "@/core/present/model";
-import { overlayTextFontSizeForBox } from "@/core/present/overlay-text";
 import { THEMES } from "@/core/theme";
 
 function sampleDoc() {
