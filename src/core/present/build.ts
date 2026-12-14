@@ -3,8 +3,9 @@ import type { PowerMapDoc } from "@/core/model/doc";
 import {
   PRESENTATION_DEFAULT_DWELL_MS,
   PRESENTATION_DEFAULT_TRANSITION_MS,
+  PRESENTATION_OVERLAY_TEXT_LINE_HEIGHT,
 } from "@/core/present/constants";
-import { cameraForOverview, cameraForRect } from "@/core/present/layout-camera";
+import { cameraForOverview, cameraForRect, worldToNorm, type LayoutBounds, type WorldRect } from "@/core/present/layout-camera";
 import {
   createPresentation,
   createPresentationId,
@@ -12,6 +13,7 @@ import {
 } from "@/core/present/model";
 import type {
   CameraFrame,
+  PresentationArrowDirection,
   PresentationDocument,
   PresentationOverlay,
   PresentationTransition,
@@ -60,24 +62,168 @@ function viewpointFromFrame(frame: CameraFrame, dwellMs: number): Viewpoint {
   };
 }
 
-function noteOverlay(ownerId: string, text: string, x: number, y: number): PresentationOverlay {
+const NOTE_FONT_PX = 16;
+const NOTE_CHAR_EM = 0.58;
+const NOTE_BOX_PAD = 0.78;
+
+interface NormBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function visibleNorm(
+  frame: CameraFrame,
+  layout: LayoutBounds,
+  viewport: { width: number; height: number },
+): NormBox {
+  const width = viewport.width / (Math.max(1, layout.width) * frame.scale);
+  const height = viewport.height / (Math.max(1, layout.height) * frame.scale);
+  return {
+    x: frame.anchorX - width / 2,
+    y: frame.anchorY - height / 2,
+    width,
+    height,
+  };
+}
+
+function normOf(rect: WorldRect, layout: LayoutBounds): NormBox {
+  const origin = worldToNorm(rect.x, rect.y, layout);
+  const far = worldToNorm(rect.x + rect.width, rect.y + rect.height, layout);
+  return {
+    x: origin.x,
+    y: origin.y,
+    width: Math.max(0.01, far.x - origin.x),
+    height: Math.max(0.01, far.y - origin.y),
+  };
+}
+
+/** Размер облачка в долях карты: под длину текста и не шире половины кадра. */
+function noteSize(
+  text: string,
+  frame: CameraFrame,
+  layout: LayoutBounds,
+  viewport: { width: number; height: number },
+): { width: number; height: number } {
+  const lines = text.split("\n");
+  const longest = Math.max(1, ...lines.map((line) => [...line].length));
+  const screenW = (longest * NOTE_CHAR_EM * NOTE_FONT_PX) / NOTE_BOX_PAD;
+  const screenH = (lines.length * NOTE_FONT_PX * PRESENTATION_OVERLAY_TEXT_LINE_HEIGHT) / NOTE_BOX_PAD;
+  const vis = visibleNorm(frame, layout, viewport);
+  const width = Math.min(vis.width * 0.5, screenW / (Math.max(1, layout.width) * frame.scale));
+  const height = Math.min(vis.height * 0.36, screenH / (Math.max(1, layout.height) * frame.scale));
+  return {
+    width: Math.max(width, Math.min(vis.width * 0.28, vis.width * 0.5)),
+    height: Math.max(height, Math.min(vis.height * 0.12, vis.height * 0.36)),
+  };
+}
+
+function placeBeside(
+  subject: NormBox,
+  bubble: { width: number; height: number },
+  view: NormBox,
+): { x: number; y: number } {
+  const gap = Math.min(view.width, view.height) * 0.03;
+  const cx = subject.x + subject.width / 2;
+  const cy = subject.y + subject.height / 2;
+  const spots = [
+    {
+      free: subject.y - view.y,
+      need: bubble.height + gap,
+      x: cx - bubble.width / 2,
+      y: subject.y - gap - bubble.height,
+    },
+    {
+      free: view.y + view.height - (subject.y + subject.height),
+      need: bubble.height + gap,
+      x: cx - bubble.width / 2,
+      y: subject.y + subject.height + gap,
+    },
+    {
+      free: subject.x - view.x,
+      need: bubble.width + gap,
+      x: subject.x - gap - bubble.width,
+      y: cy - bubble.height / 2,
+    },
+    {
+      free: view.x + view.width - (subject.x + subject.width),
+      need: bubble.width + gap,
+      x: subject.x + subject.width + gap,
+      y: cy - bubble.height / 2,
+    },
+  ];
+  const inside = (x: number, y: number): boolean =>
+    x >= view.x - 0.001
+    && y >= view.y - 0.001
+    && x + bubble.width <= view.x + view.width + 0.001
+    && y + bubble.height <= view.y + view.height + 0.001;
+  const fit = spots
+    .filter((spot) => spot.free >= spot.need && inside(spot.x, spot.y))
+    .sort((a, b) => b.free - a.free)[0];
+  const chosen = fit ?? [...spots].sort((a, b) => b.free - a.free)[0]!;
+  const maxX = view.x + view.width - bubble.width;
+  const maxY = view.y + view.height - bubble.height;
+  return {
+    x: Math.min(Math.max(chosen.x, view.x), Math.max(view.x, maxX)),
+    y: Math.min(Math.max(chosen.y, view.y), Math.max(view.y, maxY)),
+  };
+}
+
+function tailToward(
+  bubble: NormBox,
+  targetX: number,
+  targetY: number,
+): { tailX: number; tailY: number; arrowDirection: PresentationArrowDirection } {
+  const tx = (targetX - bubble.x) / bubble.width;
+  const ty = (targetY - bubble.y) / bubble.height;
+  const dx = tx - 0.5;
+  const dy = ty - 0.5;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    return {
+      tailX: dx > 0 ? 1.18 : -0.18,
+      tailY: Math.min(0.82, Math.max(0.18, ty)),
+      arrowDirection: dx > 0 ? "right" : "left",
+    };
+  }
+  return {
+    tailX: Math.min(0.82, Math.max(0.18, tx)),
+    tailY: dy > 0 ? 1.18 : -0.18,
+    arrowDirection: dy > 0 ? "down" : "up",
+  };
+}
+
+function noteOverlay(
+  ownerId: string,
+  text: string,
+  subject: WorldRect,
+  frame: CameraFrame,
+  layout: LayoutBounds,
+  viewport: { width: number; height: number },
+): PresentationOverlay {
+  const area = normOf(subject, layout);
+  const size = noteSize(text, frame, layout, viewport);
+  const view = visibleNorm(frame, layout, viewport);
+  const at = placeBeside(area, size, view);
+  const box: NormBox = { x: at.x, y: at.y, width: size.width, height: size.height };
+  const tail = tailToward(box, area.x + area.width / 2, area.y + area.height / 2);
   return {
     id: createPresentationId("ov"),
     owner: { kind: "viewpoint", id: ownerId },
     shape: "text",
-    x,
-    y,
-    width: 0.28,
-    height: 0.1,
+    x: box.x,
+    y: box.y,
+    width: box.width,
+    height: box.height,
     text,
     backing: "bubble",
     bubbleShape: "rectangle",
     cornerRadius: 0.35,
-    tailX: 0.08,
-    tailY: 1.15,
+    tailX: tail.tailX,
+    tailY: tail.tailY,
     arrowKind: "straight",
     arrowForm: "line",
-    arrowDirection: "down",
+    arrowDirection: tail.arrowDirection,
     rotation: 0,
     mark: "warning",
     arrowHead: "end",
@@ -134,19 +280,32 @@ export function buildPresentation(
   const viewpoints: Viewpoint[] = [];
   const overlays: PresentationOverlay[] = [];
 
-  const overview = viewpointFromFrame(cameraForOverview(bounds, viewport), dwellMs + 500);
+  const overviewFrame = cameraForOverview(bounds, viewport);
+  const overview = viewpointFromFrame(overviewFrame, dwellMs + 500);
   viewpoints.push(overview);
-  overlays.push(noteOverlay(overview.id, doc.meta.title || "Карта влияния", 0.36, 0.04));
+  overlays.push(noteOverlay(
+    overview.id,
+    doc.meta.title || "Карта влияния",
+    { x: bounds.origin.x, y: bounds.origin.y, width: bounds.width, height: bounds.height },
+    overviewFrame,
+    bounds,
+    viewport,
+  ));
 
   const frames = [...layout.frames].sort((a, b) => a.label.localeCompare(b.label, "ru"));
   for (const frame of frames) {
-    const vp = viewpointFromFrame(
-      cameraForRect(padRect(frame.x, frame.y, frame.width, frame.height, 24), bounds, viewport, 0.88),
-      dwellMs,
-    );
+    const shot = cameraForRect(padRect(frame.x, frame.y, frame.width, frame.height, 24), bounds, viewport, 0.88);
+    const vp = viewpointFromFrame(shot, dwellMs);
     viewpoints.push(vp);
     const label = frame.label || teamLabel(doc, frame) || "Команда";
-    overlays.push(noteOverlay(vp.id, label, 0.36, 0.06));
+    overlays.push(noteOverlay(
+      vp.id,
+      label,
+      { x: frame.x, y: frame.y, width: frame.width, height: frame.height },
+      shot,
+      bounds,
+      viewport,
+    ));
   }
 
   const ranked = [...layout.cards]
@@ -156,25 +315,33 @@ export function buildPresentation(
     .slice(0, maxPeople);
 
   for (const { card } of ranked) {
-    const vp = viewpointFromFrame(
-      cameraForRect(padRect(card.x, card.y, card.width, card.height, 40), bounds, viewport, 0.7),
-      dwellMs,
-    );
+    const shot = cameraForRect(padRect(card.x, card.y, card.width, card.height, 40), bounds, viewport, 0.7);
+    const vp = viewpointFromFrame(shot, dwellMs);
     viewpoints.push(vp);
     const subtitle = [card.person.title, card.person.role].filter(Boolean).join(" · ");
-    overlays.push(
-      noteOverlay(vp.id, subtitle ? `${card.person.name}\n${subtitle}` : card.person.name, 0.36, 0.78),
-    );
+    overlays.push(noteOverlay(
+      vp.id,
+      subtitle ? `${card.person.name}\n${subtitle}` : card.person.name,
+      { x: card.x, y: card.y, width: card.width, height: card.height },
+      shot,
+      bounds,
+      viewport,
+    ));
   }
 
   const linkScenes = pickLinkScenes(doc, layout, ranked.map((r) => r.card.id), 6);
   for (const scene of linkScenes) {
-    const vp = viewpointFromFrame(
-      cameraForRect(padRect(scene.x, scene.y, scene.width, scene.height, 48), bounds, viewport, 0.75),
-      dwellMs,
-    );
+    const shot = cameraForRect(padRect(scene.x, scene.y, scene.width, scene.height, 48), bounds, viewport, 0.75);
+    const vp = viewpointFromFrame(shot, dwellMs);
     viewpoints.push(vp);
-    overlays.push(noteOverlay(vp.id, scene.label, 0.36, 0.06));
+    overlays.push(noteOverlay(
+      vp.id,
+      scene.label,
+      { x: scene.x, y: scene.y, width: scene.width, height: scene.height },
+      shot,
+      bounds,
+      viewport,
+    ));
   }
 
   if (viewpoints.length === 1) {

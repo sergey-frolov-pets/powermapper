@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { computeLayout } from "@/core/layout";
 import { newDoc } from "@/core/model/doc";
 import { buildPresentation } from "@/core/present/build";
+import { worldToNorm } from "@/core/present/layout-camera";
 import { activeTrack, sanitizePresentationDocument } from "@/core/present/model";
 import { THEMES } from "@/core/theme";
 
@@ -37,6 +38,24 @@ describe("buildPresentation", () => {
     expect(track!.transitions.length).toBe(track!.viewpoints.length);
     expect(track!.overlays.length).toBe(track!.viewpoints.length);
     expect(sanitizePresentationDocument(presentation)).not.toBeNull();
+  });
+
+  it("ставит облачко рядом с человеком, а не в одной точке карты", () => {
+    const doc = sampleDoc();
+    const layout = computeLayout(doc, THEMES.light);
+    const presentation = buildPresentation(doc, layout, { maxPeople: 3 });
+    const track = activeTrack(presentation);
+    const note = track?.overlays.find((item) => item.text.startsWith("Анна"));
+    const card = layout.cards.find((item) => item.person.name === "Анна");
+    expect(note).toBeTruthy();
+    expect(card).toBeTruthy();
+    const bounds = { width: layout.width, height: layout.height, origin: layout.origin };
+    const center = worldToNorm(card!.x + card!.width / 2, card!.y + card!.height / 2, bounds);
+    const noteCenter = { x: note!.x + note!.width / 2, y: note!.y + note!.height / 2 };
+    const distance = Math.hypot(noteCenter.x - center.x, noteCenter.y - center.y);
+    expect(distance).toBeGreaterThan(0.02);
+    expect(distance).toBeLessThan(0.45);
+    expect(note!.x).not.toBeCloseTo(0.36, 2);
   });
 
   it("на пустой карте оставляет один обзорный кадр", () => {

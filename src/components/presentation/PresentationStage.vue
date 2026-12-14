@@ -13,7 +13,7 @@ import {
 } from "@/core/present/glyph-art";
 import { overlayCssColor } from "@/core/present/overlay-color";
 import {
-  overlayTextFontSize,
+  overlayTextFontSizeForBox,
   overlayTextLinePlacements,
 } from "@/core/present/overlay-text";
 import type { OverlayTextLine } from "@/core/present/overlay-text";
@@ -477,7 +477,8 @@ function tailScreen(overlay: PresentationOverlay): NormPoint {
 }
 
 function overlayTextSize(overlay: PresentationOverlay): number {
-  return overlayTextFontSize(screenBox(overlay).height);
+  const box = screenBox(overlay);
+  return overlayTextFontSizeForBox(box.width, box.height, overlay.text);
 }
 
 function overlayLabelLines(overlay: PresentationOverlay): OverlayTextLine[] {

@@ -40,7 +40,7 @@ import {
   type OverlayBox,
 } from "@/core/present/overlay-geometry";
 import {
-  overlayTextFontSize,
+  overlayTextFontSizeForBox,
   overlayTextLinePlacements,
 } from "@/core/present/overlay-text";
 import type { PresentationGifTheme } from "@/core/present/gif-export";
@@ -449,7 +449,7 @@ function textMarkup(overlay: PresentationOverlay, box: OverlayBox): string {
     return "";
   }
   const placed = positiveBox(box);
-  const fontSize = overlayTextFontSize(placed.height);
+  const fontSize = overlayTextFontSizeForBox(placed.width, placed.height, overlay.text);
   const centerX = placed.x + placed.width / 2;
   const centerY = placed.y + placed.height / 2;
   const color = overlayCssColor(overlay.textColor, OVERLAY_TEXT_FALLBACK);
