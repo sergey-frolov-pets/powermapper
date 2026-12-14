@@ -106,7 +106,7 @@ function ttT(key: string, vars?: Record<string, string | number>): string {
 </script>
 
 <template>
-  <aside class="sidebar" :class="{ 'has-map': !!doc }" @click="emit('sidebarAct', $event)">
+  <aside class="sidebar" @click="emit('sidebarAct', $event)">
     <header class="brand">
       <div class="brand-head">
         <img class="logo" src="/icons/icon.svg" alt="" width="40" height="40" />
