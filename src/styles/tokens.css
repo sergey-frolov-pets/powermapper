@@ -21,6 +21,8 @@
   --ui-ink-2: #5b6470;
   --ui-ink-3: #8b949e;
   --ui-accent: #2f6feb;
+  /* Тёмно-синий фон иконки (нижний цвет градиента). */
+  --ui-brand: #1f1c4d;
   --ui-accent-hover: #1f5fd8;
   --ui-accent-ink: #ffffff;
   --ui-accent-soft: #eaf1fe;
@@ -92,6 +94,8 @@
   --ui-ink-2: #a4aebc;
   --ui-ink-3: #7d8794;
   --ui-accent: #4c8dff;
+  /* Верхний цвет градиента иконки — читается на тёмном фоне. */
+  --ui-brand: #4c44dd;
   --ui-accent-hover: #6ba1ff;
   --ui-accent-ink: #0b1220;
   --ui-accent-soft: rgba(76, 141, 255, 0.16);
@@ -118,6 +122,7 @@
   --ui-ink-2: #5c5c5c;
   --ui-ink-3: #8c8c8c;
   --ui-accent: #3d3d3d;
+  --ui-brand: var(--ui-ink);
   --ui-accent-hover: #242424;
   --ui-accent-ink: #ffffff;
   --ui-accent-soft: #ececec;
