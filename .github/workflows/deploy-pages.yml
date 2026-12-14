@@ -45,7 +45,7 @@ jobs:
         run: npm run test
 
       - name: Build static site
-        # Бейдж vX.Y.Z: X.Y из package.json, Z = run_number − versionBuildBase.
+        # Бейдж — version из package.json. APP_BUILD только в подсказке и version.json.
         env:
           APP_BUILD: ${{ github.run_number }}
         run: npm run build

@@ -1,17 +1,15 @@
 // Версия сборки для бейджа в интерфейсе и для проверки заливки на Pages.
 //
-// Формат метки — semver X.Y.Z:
-//   X.Y — из package.json (патч там-заглушка, на метку не влияет);
-//   Z   — номер сборки (APP_BUILD / GITHUB_RUN_NUMBER, локально — число коммитов),
-//         минус versionBuildBase (сброс серии при смене X.Y).
-// Пример: version 0.2.0 + versionBuildBase 41 + APP_BUILD 42 → v0.2.1
-// Хеш и дата — в подсказку и /version.json.
+// Метка в интерфейсе — semver целиком из package.json (`0.3.1` → `v0.3.1`).
+// Номер сборки (APP_BUILD / GITHUB_RUN_NUMBER минус versionBuildBase) остаётся
+// в подсказке и в /version.json, чтобы отличить заливку.
+// Пример: version 0.3.1 + versionBuildBase 41 + APP_BUILD 150 → v0.3.1, сборка 109.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 export interface BuildVersion {
-  /** Короткая метка для интерфейса: `v0.2.1` (Z = номер сборки) */
+  /** Короткая метка для интерфейса: `v0.3.1` из package.json */
   label: string;
   /** Расшифровка для подсказки: `сборка 1 · коммит 0deef1c · 05.12.2026 20:40` */
   title: string;
@@ -60,14 +58,14 @@ function moscowStamp(now: Date = new Date()): string {
   return `${get("day")}.${get("month")}.${get("year")} ${get("hour")}:${get("minute")}`;
 }
 
-function parseXY(version: string | undefined): { x: string; y: string } {
+function parseSemver(version: string | undefined): { x: string; y: string; z: string } {
   const parts = (version ?? "0.0.0").split(".");
-  return { x: parts[0] || "0", y: parts[1] || "0" };
+  return { x: parts[0] || "0", y: parts[1] || "0", z: parts[2] || "0" };
 }
 
 export function resolveBuildVersion(root: string = process.cwd()): BuildVersion {
   const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")) as PackageVersionFields;
-  const { x, y } = parseXY(pkg.version);
+  const { x, y, z: patch } = parseSemver(pkg.version);
   const base = `v${x}.${y}`;
   const sha =
     process.env.GITHUB_SHA?.slice(0, 7) || git(root, ["rev-parse", "--short=7", "HEAD"]) || "local";
@@ -80,7 +78,7 @@ export function resolveBuildVersion(root: string = process.cwd()): BuildVersion 
   const z = Math.max(0, Number(rawBuild) - offset);
   const build = String(Number.isFinite(z) ? z : 0);
   const date = moscowStamp();
-  const label = `${base}.${build}`;
+  const label = `${base}.${patch}`;
   const full = `${label}+${sha}`;
   return {
     label,

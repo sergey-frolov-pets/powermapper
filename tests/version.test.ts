@@ -29,40 +29,41 @@ function fakeRepo(pkg: unknown): string {
 }
 
 describe("resolveBuildVersion", () => {
-  it("метка X.Y.Z: X.Y из package.json, Z — номер сборки", () => {
+  it("метка берётся из package.json целиком, номер сборки — отдельно", () => {
     process.env.APP_BUILD = "39";
-    const v = resolveBuildVersion(fakeRepo({ version: "0.1.0" }));
-    expect(v.base).toBe("v0.1");
+    const v = resolveBuildVersion(fakeRepo({ version: "0.3.1" }));
+    expect(v.base).toBe("v0.3");
     expect(v.build).toBe("39");
-    expect(v.label).toBe("v0.1.39");
+    expect(v.label).toBe("v0.3.1");
     expect(v.sha).toBe("local");
   });
 
-  it("меняет Z при смене номера сборки CI", () => {
-    const dir = fakeRepo({ version: "0.2.0", versionBuildBase: 41 });
+  it("номер сборки меняется, метка остаётся", () => {
+    const dir = fakeRepo({ version: "0.3.1", versionBuildBase: 41 });
     process.env.APP_BUILD = "42";
     const first = resolveBuildVersion(dir);
     process.env.APP_BUILD = "43";
     const second = resolveBuildVersion(dir);
-    expect(first.label).toBe("v0.2.1");
-    expect(second.label).toBe("v0.2.2");
-    expect(first.label).not.toBe(second.label);
+    expect(first.label).toBe("v0.3.1");
+    expect(second.label).toBe("v0.3.1");
+    expect(first.build).toBe("1");
+    expect(second.build).toBe("2");
   });
 
   it("падает обратно на GITHUB_RUN_NUMBER, если APP_BUILD не задан", () => {
     process.env.GITHUB_RUN_NUMBER = "512";
-    const v = resolveBuildVersion(fakeRepo({ version: "0.2.0" }));
+    const v = resolveBuildVersion(fakeRepo({ version: "0.3.1" }));
     expect(v.build).toBe("512");
-    expect(v.label).toBe("v0.2.512");
+    expect(v.label).toBe("v0.3.1");
   });
 
   it("собирает полную версию и подсказку из сборки, коммита и даты", () => {
     process.env.APP_BUILD = "77";
     process.env.GITHUB_SHA = "0deef1c9a8b7c6d5e4f3";
-    const v = resolveBuildVersion(fakeRepo({ version: "0.2.0", versionBuildBase: 76 }));
+    const v = resolveBuildVersion(fakeRepo({ version: "0.3.1", versionBuildBase: 76 }));
     expect(v.sha).toBe("0deef1c");
-    expect(v.label).toBe("v0.2.1");
-    expect(v.full).toBe("v0.2.1+0deef1c");
+    expect(v.label).toBe("v0.3.1");
+    expect(v.full).toBe("v0.3.1+0deef1c");
     expect(v.title).toContain("сборка 1");
     expect(v.title).toContain("коммит 0deef1c");
     expect(v.date).toMatch(/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/);
