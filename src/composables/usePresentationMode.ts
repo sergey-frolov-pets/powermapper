@@ -173,10 +173,7 @@ export function usePresentationMode(deps: {
   }
 
   function stop(): void {
-    session.playback.pause();
-    session.open.value = false;
-    session.panelOpen.value = false;
-    deps.getTarget()?.setPresentationLock?.(false);
+    session.close();
   }
 
   /** Открыть презентацию в режиме редактирования сцен (без автозапуска). */

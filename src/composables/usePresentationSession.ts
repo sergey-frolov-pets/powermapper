@@ -207,6 +207,13 @@ export function usePresentationSession(options: {
     panelOpen.value = !panelOpen.value;
   }
 
+  function close(): void {
+    playback.pause();
+    open.value = false;
+    panelOpen.value = false;
+    options.setLocked(false);
+  }
+
   function onCreateTrack(name: string): void {
     if (!options.canEdit.value) {
       return;
@@ -671,6 +678,7 @@ export function usePresentationSession(options: {
     revealChrome,
     toggleOpen,
     togglePanel,
+    close,
     onCreateTrack,
     onRenameTrack,
     onDeleteTrack,
