@@ -524,10 +524,41 @@ export interface CardBox {
 
 const RELATIVE_GAP = 48;
 
+function boxesOverlap(a: CardBox, b: CardBox, pad: number): boolean {
+  return a.x < b.x + b.width + pad
+    && a.x + a.width + pad > b.x
+    && a.y < b.y + b.height + pad
+    && a.y + a.height + pad > b.y;
+}
+
+/**
+ * Сдвигает прямоугольник вдоль шага, пока он не перестанет пересекать занятые карточки.
+ * Пустой шаг или свободное место — исходная точка.
+ */
+export function placeClear(
+  preferred: Point,
+  size: { width: number; height: number },
+  obstacles: readonly CardBox[],
+  step: Point,
+  pad = 16,
+): Point {
+  const limit = 40;
+  let at = { ...preferred };
+  for (let i = 0; i < limit; i += 1) {
+    const box = { x: at.x, y: at.y, width: size.width, height: size.height };
+    const hit = obstacles.some((other) => boxesOverlap(box, other, pad));
+    if (!hit) return at;
+    if (step.x === 0 && step.y === 0) return at;
+    at = { x: at.x + step.x, y: at.y + step.y };
+  }
+  return at;
+}
+
 /**
  * Новая карточка рядом с текущей и связь `reports` по смыслу:
  * начальник — над (и встаёт между прежним руководителем и карточкой),
- * коллега — справа (к тому же руководителю), подчинённый — под.
+ * коллега — справа, связь от того же начальника к новой карточке,
+ * подчинённый — под, связь от текущей карточки вниз.
  */
 export function addRelative(
   doc: PowerMapDoc,
@@ -535,16 +566,24 @@ export function addRelative(
   kind: RelativeKind,
   box: CardBox,
   name = "Новая карточка",
+  obstacles: readonly CardBox[] = [],
 ): { doc: PowerMapDoc; id: string } | null {
   const source = doc.people.find((p) => p.id === id);
   if (!source) return null;
 
-  const at: Point =
+  const preferred: Point =
     kind === "boss"
       ? { x: box.x, y: box.y - box.height - RELATIVE_GAP }
       : kind === "colleague"
         ? { x: box.x + box.width + RELATIVE_GAP, y: box.y }
         : { x: box.x, y: box.y + box.height + RELATIVE_GAP };
+  const step: Point =
+    kind === "boss"
+      ? { x: 0, y: -(box.height + RELATIVE_GAP) }
+      : kind === "colleague"
+        ? { x: box.width + RELATIVE_GAP, y: 0 }
+        : { x: 0, y: box.height + RELATIVE_GAP };
+  const at = placeClear(preferred, { width: box.width, height: box.height }, obstacles, step);
 
   const added = addPerson(doc, { name, at, team: source.team });
   let next = added.doc;
@@ -558,7 +597,7 @@ export function addRelative(
     next = addRelation(next, { from: added.id, to: id, kind: "reports" })?.doc ?? next;
   }
   if (kind === "colleague" && managers.length === 1) {
-    next = addRelation(next, { from: added.id, to: managers[0].from, kind: "reports" })?.doc ?? next;
+    next = addRelation(next, { from: managers[0].from, to: added.id, kind: "reports" })?.doc ?? next;
   }
   if (kind === "subordinate") {
     next = addRelation(next, { from: id, to: added.id, kind: "reports" })?.doc ?? next;

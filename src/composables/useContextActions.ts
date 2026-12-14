@@ -9,6 +9,7 @@ import {
   addPerson,
   addRelation,
   addRelative,
+  placeClear,
   assignTeam,
   copySelection,
   copyTeam,
@@ -402,9 +403,27 @@ export function useContextActions(deps: ContextActionsDeps) {
     deps.setSelection({ ...deps.selection.value, edges: [] });
   }
 
+  function cardBoxes(): { x: number; y: number; width: number; height: number }[] {
+    return (deps.layout.value?.cards ?? []).map((card) => ({
+      x: card.x,
+      y: card.y,
+      width: card.width,
+      height: card.height,
+    }));
+  }
+
+  function clearPoint(point: { x: number; y: number }): { x: number; y: number } {
+    const boxes = cardBoxes();
+    const sample = boxes[0];
+    const size = sample
+      ? { width: sample.width, height: sample.height }
+      : { width: 160, height: 88 };
+    return placeClear(point, size, boxes, { x: size.width + 24, y: 0 });
+  }
+
   async function createAt(point: { x: number; y: number }, team?: string): Promise<void> {
     if (!deps.doc.value) return;
-    const res = addPerson(deps.doc.value, { name: "Новая карточка", at: point, team });
+    const res = addPerson(deps.doc.value, { name: "Новая карточка", at: clearPoint(point), team });
     deps.applyDoc(res.doc, "новая карточка");
     deps.setSelection({ cards: [res.id], edges: [], teams: [] });
     await nextTick();
@@ -489,7 +508,7 @@ export function useContextActions(deps: ContextActionsDeps) {
       y: card.y,
       width: card.width,
       height: card.height,
-    });
+    }, "Новая карточка", cardBoxes());
     if (!res) return;
     deps.applyDoc(res.doc, `новый ${RELATIVE_TITLES[kind]}`);
     deps.setSelection({ cards: [res.id], edges: [], teams: [] });
@@ -595,7 +614,7 @@ export function useContextActions(deps: ContextActionsDeps) {
     const d = deps.doc.value;
     if (!d) return;
     const team = createTeam(d, {});
-    const card = addPerson(team.doc, { name: "Новая карточка", at, team: team.id });
+    const card = addPerson(team.doc, { name: "Новая карточка", at: clearPoint(at), team: team.id });
     deps.applyDoc(card.doc, "новая группа");
     deps.setSelection({ cards: [], edges: [], teams: [team.id] });
     await nextTick();
