@@ -20,9 +20,11 @@ function escapeHtml(text: string): string {
 function inline(text: string): string {
   const escaped = escapeHtml(text);
   return escaped
+    .replace(/!\[([^\]]*)\]\((\/guide\/btn-[a-z0-9-]+\.png)\)/g, '<img class="icon" src="$2" alt="$1">')
+    .replace(/!\[([^\]]*)\]\((\/guide\/[a-z0-9-]+\.png)\)/g, '<img src="$2" alt="$1">')
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+    .replace(/(^|[^!])\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1<a href="$3">$2</a>');
 }
 
 function isTableRow(line: string): boolean {
@@ -150,6 +152,8 @@ export function renderGuidePage(markdown: string): string {
   h3 { font-size: 1.05rem; margin-top: 1.4rem; }
   a { color: #1f4fd8; }
   code { font-family: ui-monospace, monospace; font-size: 0.9em; }
+  img { max-width: 100%; height: auto; border: 1px solid #d0d7de; border-radius: 8px; margin: 0.6rem 0; }
+  img.icon { width: 36px; height: 36px; margin: 0 0.4rem 0 0; vertical-align: -10px; }
   table { border-collapse: collapse; width: 100%; margin: 0.75rem 0 1rem; }
   th, td { border: 1px solid #d0d7de; padding: 0.4rem 0.55rem; text-align: left; vertical-align: top; }
   th { background: #eef1f4; }
@@ -160,6 +164,7 @@ export function renderGuidePage(markdown: string): string {
     th, td { border-color: #30363d; }
     th { background: #1c2430; }
     hr { border-top-color: #30363d; }
+    img { border-color: #30363d; }
   }
 </style>
 </head>

@@ -20,9 +20,19 @@ describe("страница руководства", () => {
     expect(html).not.toContain("<script>");
   });
 
-  it("текущее руководство покрывает шапку, библиотеку и презентацию", () => {
+  it("рисует только картинки из /guide и не берёт чужой адрес", () => {
+    const html = renderGuideBody("![Новая карта](/guide/btn-new.png)\n\n![Схема](/guide/canvas.png)\n\n![чужое](https://evil.example/a.png)\n");
+    expect(html).toContain('<img class="icon" src="/guide/btn-new.png" alt="Новая карта">');
+    expect(html).toContain('<img src="/guide/canvas.png" alt="Схема">');
+    expect(html).not.toContain('href="https://evil.example/a.png"');
+    expect(html.match(/<img /g)).toHaveLength(2);
+  });
+
+  it("текущее руководство покрывает карту, библиотеку и презентацию", () => {
     const page = renderGuidePage(guide);
-    expect(page).toContain("<h2>Шапка</h2>");
+    expect(page).not.toContain("<h2>Шапка</h2>");
+    expect(page).toContain("<h2>Карта</h2>");
+    expect(page).toContain('src="/guide/sidebar.png"');
     expect(page).toContain("<h2>Библиотека</h2>");
     expect(page).toContain("<h2>Презентация</h2>");
     expect(page).toContain("<h2>Горячие клавиши</h2>");
