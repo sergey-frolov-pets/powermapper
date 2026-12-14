@@ -1,0 +1,75 @@
+<script setup lang="ts">
+/**
+ * Язык оболочки и тема холста в шапке.
+ * Список языков — тот же, что у code2graph (SUPPORTED_LOCALES).
+ */
+import { useAppLocale } from "@/composables/useAppLocale";
+import { LOCALE_LABELS, SUPPORTED_LOCALES, isAppLocale } from "@/constants/i18n";
+import { tt } from "@/constants/tooltipMessages";
+import { THEME_NAMES, type ThemeName } from "@/core/theme";
+import SidebarIconButton from "@/components/shell/SidebarIconButton.vue";
+
+withDefaults(defineProps<{
+  theme: ThemeName;
+  /** Разные data-testid, когда шапка есть и в сайдбаре, и на узком экране. */
+  testPrefix?: string;
+}>(), { testPrefix: "sidebar" });
+
+const emit = defineEmits<{
+  "update:theme": [name: ThemeName];
+}>();
+
+const { locale, setLocale } = useAppLocale();
+
+function ttT(key: string): string {
+  return tt(key, locale.value);
+}
+
+function onLocale(event: Event): void {
+  const value = (event.target as HTMLSelectElement).value;
+  if (isAppLocale(value)) setLocale(value);
+}
+
+function themeIcon(name: ThemeName): "sun" | "moon" | "contrast" {
+  if (name === "light") return "sun";
+  if (name === "dark") return "moon";
+  return "contrast";
+}
+
+function themeLabel(name: ThemeName): string {
+  if (name === "light") return ttT("sidebar.theme.light");
+  if (name === "dark") return ttT("sidebar.theme.dark");
+  return ttT("sidebar.theme.mono");
+}
+</script>
+
+<template>
+  <div class="header-prefs">
+    <label class="locale-field">
+      <span class="sr-only">{{ ttT("sidebar.language") }}</span>
+      <select
+        class="locale-select"
+        :data-testid="`${testPrefix}-locale`"
+        :value="locale"
+        :aria-label="ttT('sidebar.language')"
+        @change="onLocale"
+      >
+        <option v-for="code in SUPPORTED_LOCALES" :key="code" :value="code">
+          {{ LOCALE_LABELS[code] }}
+        </option>
+      </select>
+    </label>
+    <div class="icon-row header-themes" role="group" :aria-label="ttT('sidebar.theme')">
+      <SidebarIconButton
+        v-for="name in THEME_NAMES"
+        :key="name"
+        size="sm"
+        :name="themeIcon(name)"
+        :pressed="theme === name"
+        :label="themeLabel(name)"
+        :test-id="`${testPrefix}-theme-${name}`"
+        @click="emit('update:theme', name)"
+      />
+    </div>
+  </div>
+</template>

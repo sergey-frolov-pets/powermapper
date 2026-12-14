@@ -12,7 +12,8 @@ import { CARD_VIEWS, type CardView } from "@/core/layout";
 import type { FolderSavePayload } from "@/composables/useLibraryTree";
 import type { LibraryFolder, LibraryTreeNode } from "@/core/library/folders";
 import type { LinkStyleDef, PowerMapDoc } from "@/core/model/doc";
-import { THEME_NAMES, type ThemeName } from "@/core/theme";
+import type { ThemeName } from "@/core/theme";
+import HeaderPrefs from "@/components/shell/HeaderPrefs.vue";
 import type { SaveState } from "@/composables/useDocumentSession";
 import type { ImageSize } from "@/composables/useImageSize";
 import type { DocListItem } from "@/data/idb/store";
@@ -134,6 +135,7 @@ function ttT(key: string): string {
       <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">
         <ActionIcon name="close" />
       </button>
+      <HeaderPrefs :theme="theme" @update:theme="emit('update:theme', $event)" />
     </header>
 
     <!-- Primary: карта и обмен файлами -->
@@ -280,20 +282,6 @@ function ttT(key: string): string {
 
     <section class="panel">
       <h2 class="panel-title">Вид</h2>
-      <div class="field">
-        <span class="field-label">Тема</span>
-        <div class="icon-row" role="group" aria-label="Тема холста">
-          <SidebarIconButton
-            v-for="name in THEME_NAMES"
-            :key="name"
-            :name="name === 'light' ? 'sun' : name === 'dark' ? 'moon' : 'contrast'"
-            :pressed="theme === name"
-            :label="name === 'light' ? ttT('sidebar.theme.light') : name === 'dark' ? ttT('sidebar.theme.dark') : ttT('sidebar.theme.mono')"
-            :test-id="`sidebar-theme-${name}`"
-            @click="emit('update:theme', name)"
-          />
-        </div>
-      </div>
       <div class="field">
         <span class="field-label">Карточки</span>
         <div class="icon-row" role="group" aria-label="Вид карточек">

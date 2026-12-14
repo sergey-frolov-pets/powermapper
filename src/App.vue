@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from "vue";
 import AppSidebar from "@/components/shell/AppSidebar.vue";
 import ExportSizeDialog from "@/components/shell/ExportSizeDialog.vue";
+import HeaderPrefs from "@/components/shell/HeaderPrefs.vue";
 import MapExportShortcuts from "@/components/shell/MapExportShortcuts.vue";
 import TooltipHost from "@/components/TooltipHost.vue";
 import { useAppLocale } from "@/composables/useAppLocale";
@@ -416,6 +417,7 @@ function onMapPropsExport(): void {
         <button type="button" class="mb-btn" aria-label="Отменить" :disabled="!canUndo" @click="undo">↶</button>
         <button type="button" class="mb-btn" aria-label="Повторить" :disabled="!canRedo" @click="redo">↷</button>
         <span class="icon-split" aria-hidden="true" />
+        <HeaderPrefs test-prefix="mobile" :theme="theme" @update:theme="theme = $event" />
         <MapExportShortcuts
           :disabled="!doc"
           @download-svg="downloadSvg"
