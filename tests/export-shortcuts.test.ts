@@ -51,6 +51,7 @@ function mountSidebar(on: Record<string, () => void>) {
         onDownloadSvg: on.svg,
         onDownloadPng: on.png,
         onCopyPng: on.copy,
+        onDownloadComms: on.comms,
         onOpenExportSize: on.size,
       });
     },
@@ -61,30 +62,34 @@ function mountSidebar(on: Record<string, () => void>) {
 }
 
 describe("быстрый экспорт рядом с undo/redo", () => {
-  it("в ряду карты есть SVG, PNG, буфер и размер", () => {
+  it("в ряду карты есть SVG, PNG, буфер, Excel коммуникаций и размер", () => {
     useAppLocale().setLocale("ru");
     const hits: string[] = [];
     const { host, app } = mountSidebar({
       svg: () => hits.push("svg"),
       png: () => hits.push("png"),
       copy: () => hits.push("copy"),
+      comms: () => hits.push("comms"),
       size: () => hits.push("size"),
     });
     const undo = host.querySelector("[aria-label='Отменить']");
     const svg = host.querySelector("[data-testid='quick-svg']");
     const png = host.querySelector("[data-testid='quick-png']");
     const copy = host.querySelector("[data-testid='quick-copy']");
+    const comms = host.querySelector("[data-testid='quick-comms']");
     const size = host.querySelector("[data-testid='quick-size']");
     expect(svg?.getAttribute("aria-label")).toBe("Скачать SVG");
     expect(png?.getAttribute("aria-label")).toBe("Скачать PNG");
     expect(copy?.getAttribute("aria-label")).toBe("Копировать PNG в буфер");
+    expect(comms?.getAttribute("aria-label")).toBe("Скачать таблицу коммуникаций (Excel)");
     expect(size?.getAttribute("aria-label")).toBe("Размер и прозрачность");
-    if (!undo || !svg || !png || !copy || !size) throw new Error("кнопки экспорта не найдены");
+    if (!undo || !svg || !png || !copy || !comms || !size) throw new Error("кнопки экспорта не найдены");
+    expect(copy.compareDocumentPosition(comms) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(undo.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const button of [svg, png, copy, size]) {
+    for (const button of [svg, png, copy, comms, size]) {
       button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     }
-    expect(hits).toEqual(["svg", "png", "copy", "size"]);
+    expect(hits).toEqual(["svg", "png", "copy", "comms", "size"]);
     app.unmount();
     host.remove();
   });

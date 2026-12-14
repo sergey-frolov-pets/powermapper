@@ -601,6 +601,17 @@ export const SIDEBAR_MESSAGES: Record<string, Record<AppLocale, string>> = {
     "Bildgröße manuell",
     "حجم الصورة يدويًا",
   ),
+  "sidebar.export.commsXlsx": m(
+    "Download communications table (Excel)",
+    "Скачать таблицу коммуникаций (Excel)",
+    "Descargar la tabla de comunicaciones (Excel)",
+    "下载沟通表 (Excel)",
+    "コミュニケーション表をダウンロード (Excel)",
+    "संचार तालिका डाउनलोड करें (Excel)",
+    "Baixar a tabela de comunicações (Excel)",
+    "Kommunikationstabelle herunterladen (Excel)",
+    "تنزيل جدول التواصل (Excel)",
+  ),
   "sidebar.export.copyPng": m(
     "Copy PNG to clipboard",
     "Копировать PNG в буфер",

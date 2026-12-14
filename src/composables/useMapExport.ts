@@ -5,7 +5,9 @@ import type { Theme } from "@/core/theme";
 import { renderSvg } from "@/core/render/svg";
 import { rasterizeSvgToPng, resizeSvgExport, scaleSvgExport } from "@/core/export/raster";
 import { EXPORT_PADDING, EXPORT_PIXEL_SCALE } from "@/core/export/size";
-import { downloadText, safeFileBase, saveTextFile } from "@/core/files";
+import type { AppLocale } from "@/constants/i18n";
+import { commsWorkbook } from "@/core/export/comms-xlsx";
+import { downloadBlob as saveBlob, downloadText, safeFileBase, saveTextFile } from "@/core/files";
 
 function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
@@ -107,5 +109,23 @@ export function useMapExport(deps: {
     }
   }
 
-  return { exportSvg, exportPng, copyPng };
+  function exportCommsXlsx(locale: AppLocale): void {
+    const doc = deps.doc.value;
+    const layout = deps.layout.value;
+    if (!doc || !layout) {
+      deps.say("Нет карты для таблицы");
+      return;
+    }
+    const bytes = commsWorkbook(doc, layout, locale);
+    if (!bytes) {
+      deps.say("Нет людей для таблицы коммуникаций");
+      return;
+    }
+    const name = `${safeFileBase(doc.meta.title, "powermap")}-comms.xlsx`;
+    const copy = bytes.slice();
+    saveBlob(new Blob([copy], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name);
+    deps.say(`Скачано: ${name}`);
+  }
+
+  return { exportSvg, exportPng, copyPng, exportCommsXlsx };
 }

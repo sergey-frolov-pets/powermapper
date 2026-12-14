@@ -15,6 +15,7 @@ const emit = defineEmits<{
   downloadSvg: [];
   downloadPng: [];
   copyPng: [];
+  downloadComms: [];
   openSize: [];
 }>();
 
@@ -46,6 +47,13 @@ function tip(key: string): string {
       :disabled="disabled"
       test-id="quick-copy"
       @click="emit('copyPng')"
+    />
+    <SidebarIconButton
+      name="sheet"
+      :label="tip('sidebar.export.commsXlsx')"
+      :disabled="disabled"
+      test-id="quick-comms"
+      @click="emit('downloadComms')"
     />
     <SidebarIconButton
       name="resize"

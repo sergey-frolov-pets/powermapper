@@ -30,6 +30,10 @@ const COLUMN: Record<string, Phrase> = {
   links: p("Links", "Связи", "Vínculos", "关系", "関係", "संबंध", "Ligações", "Verbindungen", "الروابط"),
   teamless: p("No team", "Без команды", "Sin equipo", "无团队", "チームなし", "टीम नहीं", "Sem equipe", "Kein Team", "بدون فريق"),
   company: p("Company", "Компания", "Empresa", "公司", "会社", "कंपनी", "Empresa", "Unternehmen", "الشركة"),
+  roleColumn: p("Role", "Роль", "Rol", "角色", "役割", "भूमिका", "Papel", "Rolle", "الدور"),
+  comments: p("Comments", "Комментарии", "Comentarios", "备注", "コメント", "टिप्पणियाँ", "Comentários", "Kommentare", "تعليقات"),
+  legend: p("Legend", "Легенда", "Leyenda", "图例", "凡例", "संकेत", "Legenda", "Legende", "وسيلة الإيضاح"),
+  sheetComms: p("Communications", "Коммуникации", "Comunicaciones", "沟通", "コミュニケーション", "संचार", "Comunicações", "Kommunikation", "التواصل"),
 };
 
 const CODE: Record<string, Phrase> = {
@@ -67,6 +71,29 @@ export function legendTitle(locale: string | undefined, key: string, fallback: s
   const code = localeOf(locale);
   if (!code) return fallback;
   return COLUMN[key]?.[code] ?? fallback;
+}
+
+/** Подпись на языке интерфейса, включая русский (холст для ru оставляет fallback). */
+export function legendPhrase(locale: string | undefined, key: string, fallback: string): string {
+  if (!locale || !isAppLocale(locale)) return fallback;
+  return COLUMN[key]?.[locale] ?? fallback;
+}
+
+/** Расшифровка кода шкалы на языке интерфейса, включая русский. */
+export function legendCodePhrase(
+  locale: string | undefined,
+  axis: string,
+  code: string,
+  fallback: string,
+): string {
+  if (!locale || !isAppLocale(locale)) return fallback;
+  return CODE[`${axis}:${code}`]?.[locale] ?? fallback;
+}
+
+/** Заголовки таблицы коммуникаций на языке интерфейса. */
+export function commsHeadersFor(locale: string | undefined): string[] {
+  if (!locale || !isAppLocale(locale)) return COMMS.map((row) => row.ru);
+  return COMMS.map((row) => row[locale]);
 }
 
 export function legendCodeName(

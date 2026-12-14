@@ -58,6 +58,7 @@ const emit = defineEmits<{
   downloadSvg: [];
   downloadPng: [];
   copyPng: [];
+  downloadComms: [];
   openExportSize: [];
   exportSizeWidth: [value: number];
   exportSizeHeight: [value: number];
@@ -190,6 +191,7 @@ function ttT(key: string, vars?: Record<string, string | number>): string {
             <div class="menu-icons" role="menu">
               <SidebarIconButton name="file-image" :label="ttT('sidebar.export.svg')" :disabled="!doc" @click="emit('downloadSvg'); close()" />
               <SidebarIconButton name="image-down" :label="ttT('sidebar.export.png')" test-id="download-png" :disabled="!doc" @click="emit('downloadPng'); close()" />
+              <SidebarIconButton name="sheet" :label="ttT('sidebar.export.commsXlsx')" test-id="download-comms" :disabled="!doc" @click="emit('downloadComms'); close()" />
               <SidebarIconButton name="file-text" :label="ttT('sidebar.export.mmd')" test-id="save-mmd" :disabled="!doc" @click="emit('saveMmd'); close()" />
               <SidebarIconButton name="code" :label="ttT('sidebar.export.json')" test-id="save-json" :disabled="!doc" @click="emit('saveJson'); close()" />
               <SidebarIconButton name="archive" :label="ttT('sidebar.export.zip')" test-id="backup-zip" @click="emit('backupZip'); close()" />
@@ -229,6 +231,7 @@ function ttT(key: string, vars?: Record<string, string | number>): string {
           @download-svg="emit('downloadSvg')"
           @download-png="emit('downloadPng')"
           @copy-png="emit('copyPng')"
+          @download-comms="emit('downloadComms')"
           @open-size="emit('openExportSize')"
         />
       </div>
