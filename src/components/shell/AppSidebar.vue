@@ -110,9 +110,25 @@ function ttT(key: string): string {
 <template>
   <aside class="sidebar" @click="emit('sidebarAct', $event)">
     <header class="brand">
-      <img class="logo" src="/icons/icon.svg" alt="" width="40" height="40" />
+      <div class="brand-head">
+        <img class="logo" src="/icons/icon.svg" alt="" width="40" height="40" />
+        <div class="brand-id">
+          <p class="brand-name">PowerMap Studio</p>
+          <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
+        </div>
+        <HeaderPrefs
+          :theme="theme"
+          :show-install="showInstall"
+          :ios-tip-open="iosTipOpen"
+          @update:theme="emit('update:theme', $event)"
+          @install="emit('installPwa')"
+          @dismiss-ios-tip="emit('dismissIosTip')"
+        />
+        <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">
+          <ActionIcon name="close" />
+        </button>
+      </div>
       <div class="brand-text">
-        <p class="brand-name">PowerMap Studio</p>
         <h1 class="map-title">
           <template v-if="doc">{{ doc.meta.title || "Карта" }}</template>
           <template v-else>Карта не открыта</template>
@@ -132,17 +148,6 @@ function ttT(key: string): string {
           />
         </p>
       </div>
-      <button type="button" class="drawer-close" :aria-label="ttT('sidebar.closeMenu')" @click="emit('closeDrawer')">
-        <ActionIcon name="close" />
-      </button>
-      <HeaderPrefs
-        :theme="theme"
-        :show-install="showInstall"
-        :ios-tip-open="iosTipOpen"
-        @update:theme="emit('update:theme', $event)"
-        @install="emit('installPwa')"
-        @dismiss-ios-tip="emit('dismissIosTip')"
-      />
     </header>
 
     <!-- Primary: карта и обмен файлами -->
@@ -362,7 +367,6 @@ function ttT(key: string): string {
           </template>
         </dl>
       </details>
-      <p class="app-ver-line" :title="appVersionTitle">{{ appVersion }}</p>
     </div>
   </aside>
 </template>
