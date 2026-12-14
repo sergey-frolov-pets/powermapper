@@ -148,14 +148,14 @@ const ICONS: Record<PanelIcon, string[]> = {
 }
 /* Грип: за него панель тащат; тач не должен уходить в панораму холста.
    Плашка не задаёт ширину — тянется по ширине панели, панель держится
-   по кнопкам. Видимая часть — шесть точек 3×2, честная grid-сетка,
-   центрируется автоматически. */
+   по кнопкам. Видимая часть — шесть точек 3×2 по центру плашки. */
 .grip {
   /* Глобальный .grip::before (инспектор, «ручка шторки») создаёт grid-элемент
      и сдвигает точки — отключаем (см. inspector.css:426). */
   align-self: stretch;
   display: grid;
-  place-items: center;
+  justify-content: center;
+  align-content: center;
   grid-template-columns: repeat(3, 3px);
   column-gap: 3px;
   row-gap: 3px;
