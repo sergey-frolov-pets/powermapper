@@ -9,6 +9,8 @@ export {
   parseGender,
   parseInfluence,
   parseRole,
+  matchPropertyColumn,
+  propertyFieldOptions,
   suggestField,
   suggestMapping,
   type FieldOption,

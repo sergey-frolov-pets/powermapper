@@ -48,6 +48,7 @@ const emit = defineEmits<{
   renameDoc: [docId: string, title: string];
   deleteDoc: [docId: string];
   deleteDocs: [docIds: string[]];
+  lockFolder: [id: string];
 }>();
 
 const openFolders = ref<Record<string, boolean>>({});
@@ -122,6 +123,7 @@ function requestToggle(id: string): void {
   selectedDocId.value = null;
   if (isOpen(id)) {
     openFolders.value = { ...openFolders.value, [id]: false };
+    if (folderHasPassword(folder)) emit("lockFolder", id);
     return;
   }
   if (!isUnlocked(folder)) {

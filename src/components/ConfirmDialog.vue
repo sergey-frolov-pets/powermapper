@@ -1,8 +1,11 @@
 <script setup lang="ts">
 /**
  * Подтверждение опасного действия (удаление карты/папки).
+ * Enter подтверждает, Esc отменяет.
  */
-defineProps<{
+import { onBeforeUnmount, watch } from "vue";
+
+const props = defineProps<{
   open: boolean;
   title: string;
   message: string;
@@ -15,6 +18,26 @@ const emit = defineEmits<{
   confirm: [];
   close: [];
 }>();
+
+function onKey(event: KeyboardEvent): void {
+  if (!props.open) return;
+  if (event.key !== "Enter" && event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.key === "Enter") emit("confirm");
+  else emit("close");
+}
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) window.addEventListener("keydown", onKey, true);
+    else window.removeEventListener("keydown", onKey, true);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 </script>
 
 <template>

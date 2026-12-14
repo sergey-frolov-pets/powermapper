@@ -32,7 +32,7 @@ import { updatePerson } from "@/core/edit/ops";
 import { switchCardView } from "@/core/edit/view-layout";
 import { processPhoto } from "@/core/photo/process";
 import { loadDoc, putAsset } from "@/data/idb/store";
-import { ShortcutRegistry } from "@/core/shortcuts";
+import { ShortcutRegistry, isTypingEvent } from "@/core/shortcuts";
 import { emptySelection } from "@/core/selection";
 import { registerNudgeShortcuts } from "@/composables/useCanvasNudge";
 import { docHasPresentationTracks } from "@/core/library/presentation-flag";
@@ -161,6 +161,7 @@ const {
   removeMap,
   removeMaps,
   renameMap,
+  lockFolder,
   unlockFolder,
   refresh: refreshLibrary,
 } = libraryTreeApi;
@@ -427,6 +428,11 @@ const shortcutItems = computed(() =>
 
 function onKeyDown(e: KeyboardEvent): void {
   if (present.handlePlayerKey(e)) return;
+  if (e.key === "Enter" && pendingDelete.value && !isTypingEvent(e)) {
+    e.preventDefault();
+    doDelete();
+    return;
+  }
   shortcuts.handle(e);
 }
 onMounted(() => window.addEventListener("keydown", onKeyDown));
@@ -469,10 +475,11 @@ function onMapPropsExport(): void {
     <header class="mobile-bar">
       <div class="mb-main">
         <button type="button" class="mb-btn" :aria-label="tt('shell.menu', locale)" @click="drawerOpen = true">☰</button>
-        <span class="mb-title">
-          {{ doc ? doc.meta.title || tt("sidebar.mapFallback", locale) : "PowerMap Studio" }}
-          <span class="app-ver" :title="appVersionTitle">{{ appVersion }}</span>
-        </span>
+        <div class="mb-brand">
+          <span class="mb-brand-name">PowerMap Studio</span>
+          <span class="mb-ver" :title="appVersionTitle">{{ appVersion }}</span>
+        </div>
+        <span v-if="doc" class="mb-title">{{ doc.meta.title || tt("sidebar.mapFallback", locale) }}</span>
         <GuideLink test-id="mobile-guide" />
         <HeaderPrefs
           test-prefix="mobile"
@@ -534,6 +541,7 @@ function onMapPropsExport(): void {
       @save-folder="saveFolder" @delete-folder="removeFolder"
       @move-folder="moveFolderItem" @move-doc="moveMap" @move-docs="moveMaps"
       @rename-doc="onRenameDoc" @delete-doc="removeMap" @delete-docs="removeMaps"
+      @lock-folder="lockFolder"
       @install-pwa="installPwa" @dismiss-ios-tip="dismissIosTip"
     />
 
@@ -545,6 +553,7 @@ function onMapPropsExport(): void {
       :photo-error="photoError" :pending-delete="pendingDelete"
       :present-open="present.open.value || present.panelOpen.value" :present-session="present.session"
       :library-empty="docs.length === 0"
+      :can-undo="canUndo" :can-redo="canRedo" :undo-title="undoTitle" :redo-title="redoTitle"
       @panel-action="onPanelAction" @spot-menu="onSpotMenu" @move="onMove" @move-many="onMoveMany"
       @expand-team="expandTeam" @pick="onCanvasPick" @inspect="onCanvasInspect" @marquee="onMarquee"
       @context="onContext" @link="(from, to) => addLink(from, to, 'influence')" @route="onRoute"
@@ -561,6 +570,7 @@ function onMapPropsExport(): void {
       @unpin="unpin" @add-relation="addLink" @photo-upload="uploadPhoto" @photo-reset="resetPhoto"
       @close-inspector="closeInspector"
       @present-stop="present.stop()" @present-regenerate="present.regenerate()"
+      @undo="undo" @redo="redo"
     />
 
     <ExportSizeDialog

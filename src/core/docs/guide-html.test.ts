@@ -37,5 +37,14 @@ describe("страница руководства", () => {
     expect(page).toContain("<h2>Презентация</h2>");
     expect(page).toContain("<h2>Горячие клавиши</h2>");
     expect(page).toContain("lang=\"ru\"");
+    expect(page).toContain("guide-warn");
+    expect(page).toContain("Очистка данных сайта стирает библиотеку");
+  });
+
+  it("строка !! становится жирным предупреждением", () => {
+    const html = renderGuideBody("!! Держите ZIP снаружи.\n");
+    expect(html).toContain('class="guide-warn"');
+    expect(html).toContain("Держите ZIP снаружи.");
+    expect(html).toContain("guide-warn-icon");
   });
 });
