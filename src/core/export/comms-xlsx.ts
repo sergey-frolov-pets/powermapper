@@ -1,8 +1,10 @@
 /**
- * Лист Excel таблицы коммуникаций: свойства слева, комментарии справа, легенда снизу.
+ * Лист Excel таблицы коммуникаций: свойства слева кодами и их цветом,
+ * комментарии справа, легенда полосы снизу.
  * Язык — выбранный язык приложения, не locale документа.
  */
 import type { AppLocale } from "@/constants/i18n";
+import { contrastInk } from "@/core/layout/card";
 import type { LayoutResult } from "@/core/layout/layout";
 import type { Person, PowerMapDoc } from "@/core/model/doc";
 import {
@@ -23,7 +25,17 @@ import {
   legendCodePhrase,
   legendPhrase,
 } from "@/core/render/legend-locale";
-import { buildXlsx, type XlsxSheet } from "@/core/export/xlsx";
+import { COUNTERPART_COLOR } from "@/core/render/legend";
+import { buildXlsx, xlsxCol, type XlsxCell, type XlsxSheet, type XlsxValue } from "@/core/export/xlsx";
+
+const HEADER_FILL = "#1f2328";
+const HEADER_INK = "#ffffff";
+const TEAM_FILL = "#e7eef8";
+const SECTION_FILL = "#f3f6f8";
+const INK = "#1f2328";
+const TITLE_SIZE = 16;
+const BANNER_HEIGHT = 22;
+const HEADER_HEIGHT = 20;
 
 const FIELD_TITLE: Record<string, string> = {
   role: "roleColumn",
@@ -32,67 +44,97 @@ const FIELD_TITLE: Record<string, string> = {
   attitude: "attitude",
 };
 
-const AXIS_CODES: Record<string, { axis: string; codes: StripCode[] }> = {
-  role: { axis: "role", codes: ROLE_CODES },
-  influence: { axis: "influence", codes: INFLUENCE_CODES },
-  action: { axis: "action", codes: ACTION_CODES },
-  attitude: { axis: "attitude", codes: ATTITUDE_CODES },
+const AXIS_CODES: Record<string, StripCode[]> = {
+  role: ROLE_CODES,
+  influence: INFLUENCE_CODES,
+  action: ACTION_CODES,
+  attitude: ATTITUDE_CODES,
 };
 
 function joinLines(lines: string[]): string {
   return lines.join("\n");
 }
 
+function defaultLabel(field: string): string | undefined {
+  return defaultStripSections().find((section) => section.field === field)?.label;
+}
+
 function propertyHeader(section: StripSection, locale: AppLocale): string {
   const key = FIELD_TITLE[section.field];
-  if (key) return legendPhrase(locale, key, section.label || section.field);
+  const stock = defaultLabel(section.field);
+  if (key && stock && section.label === stock) return legendPhrase(locale, key, section.label || section.field);
   return section.label?.trim() || section.field;
 }
 
-function propertyValue(person: Person, section: StripSection, locale: AppLocale): string {
+function codeCaption(section: StripSection, item: StripCode, locale: AppLocale): string {
+  const builtin = AXIS_CODES[section.field]?.find((code) => code.code === item.code);
+  const fallback = item.label?.trim() || item.code;
+  if (builtin && item.label === builtin.label) return legendCodePhrase(locale, section.field, item.code, fallback);
+  return fallback;
+}
+
+function paint(text: string, fill: string, extra: Partial<XlsxCell> = {}): XlsxCell {
+  return {
+    text,
+    fill,
+    color: contrastInk(fill),
+    bold: true,
+    align: "center",
+    valign: "center",
+    border: true,
+    ...extra,
+  };
+}
+
+function banner(text: string, width: number, fill: string, color: string, size = 11): XlsxValue[] {
+  return Array.from({ length: width }, (_, index) => ({
+    text: index === 0 ? text : "",
+    fill,
+    color,
+    bold: true,
+    size,
+    border: false,
+    valign: "center" as const,
+  }));
+}
+
+function propertyCell(person: Person, section: StripSection): XlsxValue {
   const chip = stripChip(person, section);
   if (!chip) return "";
-  const known = AXIS_CODES[section.field];
-  if (known && section.kind === "codes") {
-    return legendCodePhrase(locale, known.axis, chip.code, chip.label || chip.code);
+  return paint(chip.code, chip.color);
+}
+
+function legendRows(doc: PowerMapDoc, locale: AppLocale, width: number): XlsxValue[][] {
+  const rows: XlsxValue[][] = [];
+  const sections = doc.strip?.sections ?? defaultStripSections();
+  for (const section of sections) {
+    rows.push(banner(propertyHeader(section, locale), width, SECTION_FILL, INK));
+    if (section.kind === "number") {
+      const stops = [...section.stops].sort((a, b) => a.at - b.at);
+      const range = `${formatNumber(section.min, section.digits)}–${formatNumber(section.max, section.digits)}`;
+      rows.push([range]);
+      for (const stop of stops) {
+        rows.push([paint(formatNumber(stop.at, section.digits), stop.color)]);
+      }
+      continue;
+    }
+    for (const item of section.codes) {
+      rows.push([paint(item.code, item.color), codeCaption(section, item, locale)]);
+    }
   }
-  if (section.kind === "number") return chip.code;
-  return chip.label || chip.code;
-}
-
-function codeLine(locale: AppLocale, axis: string, item: StripCode): string {
-  const name = legendCodePhrase(locale, axis, item.code, item.label || item.code);
-  return `${item.code} — ${name}`;
-}
-
-function legendRows(doc: PowerMapDoc, locale: AppLocale): string[][] {
-  const rows: string[][] = [
-    [legendPhrase(locale, "roles", "Роли"), ...ROLE_CODES.map((item) => codeLine(locale, "role", item))],
-    [legendPhrase(locale, "influence", "Влияние"), ...INFLUENCE_CODES.map((item) => codeLine(locale, "influence", item))],
-    [legendPhrase(locale, "action", "Действие"), ...ACTION_CODES.map((item) => codeLine(locale, "action", item))],
-    [legendPhrase(locale, "attitude", "Отношение"), ...ATTITUDE_CODES.map((item) => codeLine(locale, "attitude", item))],
-  ];
   if (doc.strip?.counterpart !== false) {
+    rows.push(banner(legendPhrase(locale, "counterpart", "Визави"), width, SECTION_FILL, INK));
     rows.push([
-      legendPhrase(locale, "counterpart", "Визави"),
+      paint(" ", COUNTERPART_COLOR),
       legendPhrase(locale, "otherCompany", "Другая компания"),
     ]);
   }
-  const links = doc.linkStyles.map((link) => link.label?.trim() || link.name).filter(Boolean);
-  if (links.length) rows.push([legendPhrase(locale, "links", "Связи"), ...links]);
-  const extra = (doc.strip?.sections ?? []).filter((section) => !AXIS_CODES[section.field]);
-  for (const section of extra) {
-    if (section.kind === "number") {
-      const stops = [...section.stops]
-        .sort((a, b) => a.at - b.at)
-        .map((stop) => `${formatNumber(stop.at, section.digits)} ${stop.color}`);
-      rows.push([propertyHeader(section, locale), `${section.min}–${section.max}`, ...stops]);
-      continue;
+  if (doc.linkStyles.length) {
+    rows.push(banner(legendPhrase(locale, "links", "Связи"), width, SECTION_FILL, INK));
+    for (const link of doc.linkStyles) {
+      const label = link.label?.trim() || link.name;
+      rows.push([paint(link.name, link.color), label]);
     }
-    rows.push([
-      propertyHeader(section, locale),
-      ...section.codes.map((item) => `${item.code} — ${item.label?.trim() || item.code}`),
-    ]);
   }
   return rows;
 }
@@ -117,6 +159,7 @@ export function buildCommsSheet(doc: PowerMapDoc, layout: LayoutResult, locale: 
     legendPhrase(locale, "comments", "Комментарии"),
   ];
   const nameColumn = sections.length;
+  const width = headers.length;
 
   const byTeam = new Map<string, CommsRow[]>();
   const free: CommsRow[] = [];
@@ -142,33 +185,67 @@ export function buildCommsSheet(doc: PowerMapDoc, layout: LayoutResult, locale: 
   const companyWord = legendPhrase(locale, "company", "Компания");
   const company = doc.meta.company?.trim();
   const title = company ? `${companyWord} ${company}` : companyWord;
-  const grid: string[][] = [[title]];
-  const bold = new Set<number>([1]);
+  const grid: XlsxValue[][] = [];
+  const merges: string[] = [];
+  const rowHeights: Record<number, number> = {};
+  const spanRows: number[] = [];
+
+  const pushSpan = (line: XlsxValue[], height: number): void => {
+    grid.push(line);
+    const at = grid.length;
+    merges.push(`A${at}:${xlsxCol(width - 1)}${at}`);
+    rowHeights[at] = height;
+    spanRows.push(at);
+  };
+
+  pushSpan(banner(title, width, HEADER_FILL, HEADER_INK, TITLE_SIZE), 26);
+
+  const headerLine: XlsxValue[] = headers.map((header) =>
+    paint(header, HEADER_FILL, { color: HEADER_INK, align: "center", size: 11 }),
+  );
 
   for (const group of groups) {
-    grid.push([group.caption]);
-    bold.add(grid.length);
-    grid.push(headers);
-    bold.add(grid.length);
+    pushSpan(banner(group.caption, width, TEAM_FILL, INK), BANNER_HEIGHT);
+    grid.push(headerLine);
+    rowHeights[grid.length] = HEADER_HEIGHT;
     for (const row of group.rows) {
       const person = people.get(row.id);
-      const props = person ? sections.map((section) => propertyValue(person, section, locale)) : sections.map(() => "");
+      const props = person ? sections.map((section) => propertyCell(person, section)) : sections.map(() => "");
       const notes = person ? personField(person, "notes") ?? "" : "";
-      grid.push([...props, row.name, joinLines(row.manager), joinLines(row.contacts), joinLines(row.links), notes]);
+      const name: XlsxCell = { text: row.name, bold: true, border: true, valign: "center" };
+      grid.push([
+        ...props,
+        name,
+        joinLines(row.manager),
+        joinLines(row.contacts),
+        joinLines(row.links),
+        notes,
+      ]);
     }
   }
 
   grid.push([]);
-  grid.push([legendPhrase(locale, "legend", "Легенда")]);
-  bold.add(grid.length);
-  for (const line of legendRows(doc, locale)) grid.push(line);
+  pushSpan(banner(legendPhrase(locale, "legend", "Легенда"), width, HEADER_FILL, HEADER_INK, 13), BANNER_HEIGHT);
+  for (const line of legendRows(doc, locale, width)) {
+    grid.push(line);
+    const at = grid.length;
+    const first = line[0];
+    const spanned = typeof first !== "string" && first.fill === SECTION_FILL && line.length === width;
+    if (spanned) {
+      merges.push(`A${at}:${xlsxCol(width - 1)}${at}`);
+      spanRows.push(at);
+      rowHeights[at] = HEADER_HEIGHT;
+    }
+  }
 
   return {
     nameColumn,
     sheet: {
       name: legendPhrase(locale, "sheetComms", "Коммуникации"),
       rows: grid,
-      boldRows: [...bold],
+      merges,
+      rowHeights,
+      spanRows,
     },
   };
 }

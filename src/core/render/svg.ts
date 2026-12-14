@@ -359,20 +359,23 @@ export function renderComms(block: CommsBlock | null, theme: Theme): string {
   if (!block) return "";
   const out: string[] = ['<g data-comms="powermap">'];
   out.push(
-    `<text x="0" y="14" font-size="13" font-weight="700" fill="${theme.ink}">${escapeXml(block.title)}</text>`,
+    `<text class="comms-title" x="0" y="14" font-size="14" font-weight="700" fill="${theme.ink}">${escapeXml(block.title)}</text>`,
   );
   let y = 24;
   for (const group of block.groups) {
     const { table } = group;
     out.push(
-      `<text x="0" y="${n(y + 13)}" font-size="11" font-weight="600" fill="${theme.inkMuted}">${escapeXml(group.caption)}</text>`,
+      `<text class="comms-caption" x="0" y="${n(y + 13)}" font-size="11" font-weight="650" fill="${theme.ink}">${escapeXml(group.caption)}</text>`,
     );
     y += 20;
     out.push(
-      `<rect x="0" y="${n(y)}" width="${n(table.width)}" height="${n(table.height)}" rx="4" fill="${theme.cardFill}" stroke="${theme.cardStroke}" stroke-width="1"/>`,
+      `<rect x="0" y="${n(y)}" width="${n(table.width)}" height="${n(table.height)}" rx="8" fill="${theme.cardFill}" stroke="${theme.cardStroke}" stroke-width="1"/>`,
     );
     out.push(
-      `<rect x="1" y="${n(y + 1)}" width="${n(Math.max(0, table.width - 2))}" height="${n(table.headerHeight - 1)}" rx="3" fill="${theme.commsHead}"/>`,
+      `<rect x="1" y="${n(y + 1)}" width="${n(Math.max(0, table.width - 2))}" height="${n(table.headerHeight)}" rx="7" fill="${theme.commsHead}"/>`,
+    );
+    out.push(
+      `<rect x="1" y="${n(y + table.headerHeight / 2)}" width="${n(Math.max(0, table.width - 2))}" height="${n(table.headerHeight / 2 + 1)}" fill="${theme.commsHead}"/>`,
     );
     let x = 0;
     table.headers.forEach((header, index) => {
@@ -390,15 +393,21 @@ export function renderComms(block: CommsBlock | null, theme: Theme): string {
     }
     let rowY = y + table.headerHeight;
     out.push(
-      `<line x1="0" y1="${n(rowY)}" x2="${n(table.width)}" y2="${n(rowY)}" stroke="${theme.cardStroke}" stroke-width="1"/>`,
+      `<line x1="1" y1="${n(rowY)}" x2="${n(table.width - 1)}" y2="${n(rowY)}" stroke="${theme.selection}" stroke-width="1.5"/>`,
     );
     table.rows.forEach((row, rowIndex) => {
+      if (rowIndex % 2 === 1) {
+        out.push(
+          `<rect x="1" y="${n(rowY)}" width="${n(Math.max(0, table.width - 2))}" height="${n(table.rowHeights[rowIndex])}" fill="${theme.ink}" fill-opacity="0.045"/>`,
+        );
+      }
       const cells = [[row.name], row.manager, row.contacts, row.links];
       let cellX = 0;
       cells.forEach((lines, index) => {
         lines.forEach((line, lineIndex) => {
+          const weight = index === 0 ? ` font-weight="650"` : "";
           out.push(
-            `<text x="${n(cellX + table.pads[index])}" y="${n(rowY + COMMS_PAD_Y + 11 + lineIndex * COMMS_LINE)}" font-size="${COMMS_FONT}" fill="${theme.ink}">${escapeXml(line)}</text>`,
+            `<text x="${n(cellX + table.pads[index])}" y="${n(rowY + COMMS_PAD_Y + 11 + lineIndex * COMMS_LINE)}" font-size="${COMMS_FONT}" fill="${theme.ink}"${weight}>${escapeXml(line)}</text>`,
           );
         });
         cellX += table.columns[index];

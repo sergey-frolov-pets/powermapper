@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parseZip } from "@/core/files/zip";
 import { computeLayout } from "@/core/layout/layout";
+import { DEFAULT_STOPS, type Strip } from "@/core/model/strip";
 import { parseMermaid } from "@/core/parse/adapter";
 import { buildCommsSheet, commsWorkbook } from "@/core/export/comms-xlsx";
+import { xlsxText, type XlsxValue } from "@/core/export/xlsx";
 import type { PowerMapDoc } from "@/core/model/doc";
 
 const SRC = `
@@ -26,50 +28,106 @@ function docOf(): PowerMapDoc {
   return doc;
 }
 
-function sheetXml(bytes: Uint8Array): string {
+function zipXml(bytes: Uint8Array, path: string): string {
   const buffer = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(buffer).set(bytes);
   const entries = parseZip(buffer);
-  const sheet = entries.find((entry) => entry.path === "xl/worksheets/sheet1.xml");
-  if (!sheet) throw new Error("нет листа");
-  return new TextDecoder().decode(sheet.data);
+  const file = entries.find((entry) => entry.path === path);
+  if (!file) throw new Error(`нет ${path}`);
+  return new TextDecoder().decode(file.data);
+}
+
+function texts(row: XlsxValue[] | undefined): string[] {
+  return (row ?? []).map((cell) => xlsxText(cell));
 }
 
 describe("экспорт таблицы коммуникаций в Excel", () => {
-  it("ставит свойства слева, комментарии справа и легенду под таблицей на языке приложения", () => {
+  it("ставит коды свойств слева, комментарии справа и цветную легенду на языке приложения", () => {
     const doc = docOf();
     const layout = computeLayout(doc);
     const model = buildCommsSheet(doc, layout, "en")!;
-    const headers = model.sheet.rows.find((row) => row.includes("Employee"))!;
-    expect(headers.slice(0, model.nameColumn)).toEqual(["Role", "Influence", "Action", "Attitude"]);
-    expect(headers.slice(model.nameColumn)).toEqual(["Employee", "Manager", "Contacts", "Links", "Comments"]);
-    const anna = model.sheet.rows.find((row) => row[model.nameColumn] === "Анна Петрова")!;
-    expect(anna[0]).toBe("Endorser");
-    expect(anna.at(-1)).toBe("ждёт решения");
-    const legendAt = model.sheet.rows.findIndex((row) => row[0] === "Legend");
-    expect(legendAt).toBeGreaterThan(model.sheet.rows.findIndex((row) => row.includes("Анна Петрова")));
-    expect(model.sheet.rows[legendAt + 1]?.[0]).toBe("Roles");
-    expect(model.sheet.rows[legendAt + 1]).toContain("E — Endorser");
-    expect(model.sheet.rows.some((row) => row[0] === "Links" && row.includes("сторонник"))).toBe(true);
+    const headers = model.sheet.rows.find((row) => texts(row).includes("Employee"))!;
+    expect(texts(headers).slice(0, model.nameColumn)).toEqual(["Role", "Influence", "Action", "Attitude"]);
+    expect(texts(headers).slice(model.nameColumn)).toEqual(["Employee", "Manager", "Contacts", "Links", "Comments"]);
+    const anna = model.sheet.rows.find((row) => xlsxText(row[model.nameColumn]) === "Анна Петрова")!;
+    expect(anna[0]).toMatchObject({ text: "E", fill: "#e5534b" });
+    expect(xlsxText(anna.at(-1))).toBe("ждёт решения");
+    const legendAt = model.sheet.rows.findIndex((row) => xlsxText(row[0]) === "Legend");
+    expect(legendAt).toBeGreaterThan(model.sheet.rows.findIndex((row) => texts(row).includes("Анна Петрова")));
+    expect(xlsxText(model.sheet.rows[legendAt + 1]?.[0])).toBe("Role");
+    const endorser = model.sheet.rows.find((row) => xlsxText(row[0]) === "E" && xlsxText(row[1]) === "Endorser");
+    expect(endorser?.[0]).toMatchObject({ fill: "#e5534b" });
+    const supporter = model.sheet.rows.find((row) => xlsxText(row[1]) === "сторонник");
+    expect(supporter?.[0]).toMatchObject({ text: "supporter", fill: "#1a7f37" });
     expect(model.sheet.name).toBe("Communications");
-    expect(model.sheet.rows[0]?.[0]).toBe("Company Ромашка");
+    expect(xlsxText(model.sheet.rows[0]?.[0])).toBe("Company Ромашка");
+    expect(model.sheet.merges?.length).toBeGreaterThan(0);
   });
 
   it("пишет русские заголовки, когда выбран русский", () => {
     const doc = docOf();
     const model = buildCommsSheet(doc, computeLayout(doc), "ru")!;
-    const headers = model.sheet.rows.find((row) => row.includes("Сотрудник"))!;
-    expect(headers[0]).toBe("Роль");
-    expect(headers.at(-1)).toBe("Комментарии");
-    expect(model.sheet.rows.some((row) => row[0] === "Легенда")).toBe(true);
-    expect(model.sheet.rows.some((row) => row[0] === "Без команды")).toBe(true);
+    const headers = model.sheet.rows.find((row) => texts(row).includes("Сотрудник"))!;
+    expect(xlsxText(headers[0])).toBe("Роль");
+    expect(xlsxText(headers.at(-1))).toBe("Комментарии");
+    expect(model.sheet.rows.some((row) => xlsxText(row[0]) === "Легенда")).toBe(true);
+    expect(model.sheet.rows.some((row) => xlsxText(row[0]) === "Без команды")).toBe(true);
   });
 
   it("кладёт лист в xlsx, даже если таблица на холсте выключена", () => {
     const bytes = commsWorkbook(docOf(), computeLayout(docOf()), "de")!;
-    const xml = sheetXml(bytes);
+    const xml = zipXml(bytes, "xl/worksheets/sheet1.xml");
+    const styles = zipXml(bytes, "xl/styles.xml");
     expect(xml).toContain("Kommentare");
     expect(xml).toContain("ждёт решения");
     expect(xml).toContain("Legende");
+    expect(xml).toContain(">E<");
+    expect(styles).toContain("FFE5534B");
+  });
+
+  it("берёт код и цвет из полосы, а не вшитую палитру", () => {
+    const doc = docOf();
+    const role = doc.strip.sections.find((section) => section.field === "role")!;
+    const code = role.codes.find((item) => item.code === "E")!;
+    code.color = "#123456";
+    code.label = "Заказчик";
+    const layout = computeLayout(doc);
+    const model = buildCommsSheet(doc, layout, "ru")!;
+    const anna = model.sheet.rows.find((row) => xlsxText(row[model.nameColumn]) === "Анна Петрова")!;
+    expect(anna[0]).toMatchObject({ text: "E", fill: "#123456" });
+    const legend = model.sheet.rows.find((row) => xlsxText(row[0]) === "E" && xlsxText(row[1]) === "Заказчик");
+    expect(legend?.[0]).toMatchObject({ fill: "#123456" });
+    const styles = zipXml(commsWorkbook(doc, layout, "ru")!, "xl/styles.xml");
+    expect(styles).toContain("FF123456");
+  });
+
+  it("числовая секция в легенде показывает стопы шкалы своим цветом", () => {
+    const strip: Strip = {
+      counterpart: false,
+      sections: [
+        {
+          id: "score",
+          kind: "number",
+          label: "Влияние, 0–100",
+          field: "influenceScore",
+          codes: [],
+          min: 0,
+          max: 100,
+          stops: DEFAULT_STOPS.map((stop) => ({ ...stop })),
+        },
+      ],
+    };
+    const doc = docOf();
+    doc.strip = strip;
+    doc.people[0] = { ...doc.people[0]!, fields: { influenceScore: "80" } };
+    const model = buildCommsSheet(doc, computeLayout(doc), "ru")!;
+    const headers = model.sheet.rows.find((row) => texts(row).includes("Сотрудник"))!;
+    expect(xlsxText(headers[0])).toBe("Влияние, 0–100");
+    const anna = model.sheet.rows.find((row) => xlsxText(row[model.nameColumn]) === "Анна Петрова")!;
+    expect(xlsxText(anna[0])).toBe("80");
+    expect(anna[0]).toMatchObject({ fill: expect.stringMatching(/^#[0-9a-f]{6}$/) });
+    expect(model.sheet.rows.some((row) => xlsxText(row[1]) === "Endorser")).toBe(false);
+    const zero = model.sheet.rows.find((row) => xlsxText(row[0]) === "0");
+    expect(zero?.[0]).toMatchObject({ fill: DEFAULT_STOPS[0]!.color });
   });
 });

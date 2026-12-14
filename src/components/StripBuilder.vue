@@ -152,6 +152,7 @@ function rename(section: StripSection, patch: Partial<StripSection>): void {
 }
 
 function changeKind(section: StripSection, kind: StripSection["kind"]): void {
+  if (section.kind === kind) return;
   section.kind = kind;
   if (kind === "number" && section.stops.length === 0) {
     section.stops = DEFAULT_STOPS.map((s) => ({ ...s }));
@@ -286,14 +287,27 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
         <article v-for="(section, index) in model.sections" :key="index" class="section">
           <header class="section-head">
             <strong>{{ section.label || section.id || "секция" }}</strong>
-            <button
-              type="button"
-              class="kind-toggle"
-              :aria-pressed="section.kind === 'number'"
-              @click="changeKind(section, section.kind === 'codes' ? 'number' : 'codes')"
-            >
-              {{ section.kind === "codes" ? "коды" : "число" }}
-            </button>
+            <div class="kind-switch" role="group" aria-label="Вид секции">
+              <span class="kind-thumb" :data-kind="section.kind" aria-hidden="true" />
+              <button
+                type="button"
+                class="kind-side"
+                :class="{ on: section.kind === 'codes' }"
+                :aria-pressed="section.kind === 'codes'"
+                @click="changeKind(section, 'codes')"
+              >
+                коды
+              </button>
+              <button
+                type="button"
+                class="kind-side"
+                :class="{ on: section.kind === 'number' }"
+                :aria-pressed="section.kind === 'number'"
+                @click="changeKind(section, 'number')"
+              >
+                число
+              </button>
+            </div>
             <div class="spacer" />
             <button type="button" class="mini" :title="ttT('strip.up')" :disabled="index === 0" @click="moveSection(index, -1)">↑</button>
             <button
@@ -590,21 +604,44 @@ const valid = computed(() => stripSchema.safeParse(model.value).success);
   margin-bottom: 6px;
   font-size: var(--ui-text-xs);
 }
-.kind-toggle {
+.kind-switch {
+  position: relative;
+  display: inline-grid;
   flex: none;
-  height: 22px;
-  padding: 0 8px;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 2px;
   border: 1px solid var(--ui-border-strong);
   border-radius: 999px;
   background: var(--ui-surface);
+}
+.kind-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 999px;
+  background: var(--ui-accent);
+  transition: transform 0.16s ease;
+}
+.kind-thumb[data-kind="number"] {
+  transform: translateX(100%);
+}
+.kind-side {
+  position: relative;
+  z-index: 1;
+  height: 20px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
   color: var(--ui-ink-2);
   font: 600 10px var(--ui-font);
   cursor: pointer;
 }
-.kind-toggle[aria-pressed="true"] {
-  background: var(--ui-accent-soft);
-  border-color: var(--ui-accent);
-  color: var(--ui-accent);
+.kind-side.on {
+  color: var(--ui-accent-ink);
 }
 .spacer {
   flex: 1;

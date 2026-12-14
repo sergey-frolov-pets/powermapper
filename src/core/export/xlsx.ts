@@ -3,11 +3,40 @@
  * CRC обязателен: Excel не открывает архив с нулевой контрольной суммой.
  */
 
+/** Ячейка с заливкой и выравниванием. Строка без оформления остаётся `string`. */
+export interface XlsxCell {
+  text: string;
+  /** Заливка `#rrggbb`. */
+  fill?: string;
+  /** Цвет текста `#rrggbb`. Пусто — цвет темы Excel. */
+  color?: string;
+  bold?: boolean;
+  /** Кегль. Пусто — 11. */
+  size?: number;
+  align?: "left" | "center";
+  valign?: "top" | "center";
+  /** Рамка. Пусто — с рамкой, как у обычной ячейки таблицы. */
+  border?: boolean;
+}
+
+export type XlsxValue = string | XlsxCell;
+
 export interface XlsxSheet {
   name: string;
-  rows: string[][];
+  rows: XlsxValue[][];
   /** Номера строк (с 1), которые рисуются жирным. */
   boldRows?: number[];
+  /** Объединения вида `A1:G1`. */
+  merges?: string[];
+  /** Высота строки в пунктах, номер с 1. */
+  rowHeights?: Record<number, number>;
+  /** Строки (с 1), чей текст растянут и не должен раздувать колонки. */
+  spanRows?: number[];
+}
+
+export function xlsxText(value: XlsxValue | undefined): string {
+  if (!value) return "";
+  return typeof value === "string" ? value : value.text;
 }
 
 const CRC_TABLE = new Uint32Array(256);
@@ -48,50 +77,151 @@ function colName(index: number): string {
   return name;
 }
 
+interface CellStyle {
+  bold: boolean;
+  size: number;
+  /** RRGGBB без альфы. Пусто — цвет по умолчанию. */
+  fontRgb: string;
+  fillRgb: string;
+  align: "left" | "center";
+  valign: "top" | "center";
+  border: boolean;
+}
+
+const PLAIN: CellStyle = {
+  bold: false,
+  size: 11,
+  fontRgb: "",
+  fillRgb: "",
+  align: "left",
+  valign: "top",
+  border: true,
+};
+
+const BOLD: CellStyle = { ...PLAIN, bold: true };
+
+function rgbOf(hex: string | undefined): string {
+  if (!hex) return "";
+  const raw = hex.trim().replace(/^#/, "");
+  if (/^[0-9a-f]{3}$/i.test(raw)) return raw.split("").map((c) => c + c).join("").toUpperCase();
+  if (/^[0-9a-f]{6}$/i.test(raw)) return raw.toUpperCase();
+  return "";
+}
+
+function styleKey(style: CellStyle): string {
+  return [style.bold, style.size, style.fontRgb, style.fillRgb, style.align, style.valign, style.border].join("|");
+}
+
+function styleFromCell(cell: XlsxCell): CellStyle {
+  return {
+    bold: cell.bold === true,
+    size: cell.size && cell.size > 0 ? cell.size : 11,
+    fontRgb: rgbOf(cell.color),
+    fillRgb: rgbOf(cell.fill),
+    align: cell.align ?? "left",
+    valign: cell.valign ?? (cell.fill ? "center" : "top"),
+    border: cell.border !== false,
+  };
+}
+
+function stylesOf(sheet: XlsxSheet): { styles: CellStyle[]; index: number[][] } {
+  const styles: CellStyle[] = [PLAIN, BOLD];
+  const known = new Map<string, number>(styles.map((style, index) => [styleKey(style), index]));
+  const boldRows = new Set(sheet.boldRows ?? []);
+  const index = sheet.rows.map((row, rowIndex) =>
+    row.map((value) => {
+      const style = typeof value === "string"
+        ? (boldRows.has(rowIndex + 1) ? BOLD : PLAIN)
+        : styleFromCell(value);
+      const key = styleKey(style);
+      const found = known.get(key);
+      if (found !== undefined) return found;
+      const next = styles.length;
+      styles.push(style);
+      known.set(key, next);
+      return next;
+    }),
+  );
+  return { styles, index };
+}
+
+function stylesXml(styles: CellStyle[]): string {
+  const fonts: { bold: boolean; size: number; rgb: string }[] = [];
+  const fontId = (style: CellStyle): number => {
+    const hit = fonts.findIndex((font) => font.bold === style.bold && font.size === style.size && font.rgb === style.fontRgb);
+    if (hit >= 0) return hit;
+    fonts.push({ bold: style.bold, size: style.size, rgb: style.fontRgb });
+    return fonts.length - 1;
+  };
+  const fills: string[] = [];
+  const fillId = (rgb: string): number => {
+    if (!rgb) return 0;
+    const hit = fills.indexOf(rgb);
+    if (hit >= 0) return hit + 2;
+    fills.push(rgb);
+    return fills.length + 1;
+  };
+  const xfs = styles.map((style) => {
+    const font = fontId(style);
+    const fill = fillId(style.fillRgb);
+    const border = style.border ? 1 : 0;
+    return `<xf numFmtId="0" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment wrapText="1" horizontal="${style.align}" vertical="${style.valign}"/></xf>`;
+  });
+  const fontXml = fonts
+    .map((font) => `<font>${font.bold ? "<b/>" : ""}<sz val="${font.size}"/>${font.rgb ? `<color rgb="FF${font.rgb}"/>` : ""}<name val="Calibri"/></font>`)
+    .join("");
+  const fillXml = fills
+    .map((rgb) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor rgb="FF${rgb}"/></patternFill></fill>`)
+    .join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="${fonts.length}">${fontXml}</fonts>
+<fills count="${fills.length + 2}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fillXml}</fills>
+<borders count="2"><border/><border><left style="thin"><color rgb="FFD0D7DE"/></left><right style="thin"><color rgb="FFD0D7DE"/></right><top style="thin"><color rgb="FFD0D7DE"/></top><bottom style="thin"><color rgb="FFD0D7DE"/></bottom></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs>
+</styleSheet>`;
+}
+
 function sheetXml(sheet: XlsxSheet): string {
-  const bold = new Set(sheet.boldRows ?? []);
+  const span = new Set(sheet.spanRows ?? []);
+  const { index } = stylesOf(sheet);
   const width = Math.max(1, ...sheet.rows.map((row) => row.length));
-  const cols = Array.from({ length: width }, (_, index) => {
+  const cols = Array.from({ length: width }, (_, col) => {
     let chars = 12;
-    for (const row of sheet.rows) {
-      const cell = row[index] ?? "";
-      const longest = cell.split("\n").reduce((max, line) => Math.max(max, line.length), 0);
+    sheet.rows.forEach((row, rowIndex) => {
+      if (span.has(rowIndex + 1)) return;
+      const longest = xlsxText(row[col]).split("\n").reduce((max, line) => Math.max(max, line.length), 0);
       chars = Math.max(chars, Math.min(48, longest + 2));
-    }
-    return `<col min="${index + 1}" max="${index + 1}" width="${chars}" customWidth="1"/>`;
+    });
+    return `<col min="${col + 1}" max="${col + 1}" width="${chars}" customWidth="1"/>`;
   }).join("");
   const rows = sheet.rows
     .map((row, rowIndex) => {
       const r = rowIndex + 1;
+      const height = sheet.rowHeights?.[r];
       const cells = row
         .map((value, col) => {
+          const text = xlsxText(value);
           const ref = `${colName(col)}${r}`;
-          const style = bold.has(r) ? ` s="1"` : "";
-          const preserve = value.includes("\n") || value.startsWith(" ") || value.endsWith(" ") ? ` xml:space="preserve"` : "";
-          return `<c r="${ref}" t="inlineStr"${style}><is><t${preserve}>${xmlText(value)}</t></is></c>`;
+          const preserve = text.includes("\n") || text.startsWith(" ") || text.endsWith(" ") ? ` xml:space="preserve"` : "";
+          return `<c r="${ref}" t="inlineStr" s="${index[rowIndex]![col]}"><is><t${preserve}>${xmlText(text)}</t></is></c>`;
         })
         .join("");
-      return `<row r="${r}">${cells}</row>`;
+      const ht = height ? ` ht="${height}" customHeight="1"` : "";
+      return `<row r="${r}"${ht}>${cells}</row>`;
     })
     .join("");
+  const merges = sheet.merges?.length
+    ? `<mergeCells count="${sheet.merges.length}">${sheet.merges.map((ref) => `<mergeCell ref="${xmlText(ref)}"/>`).join("")}</mergeCells>`
+    : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <cols>${cols}</cols>
 <sheetData>${rows}</sheetData>
+${merges}
 </worksheet>`;
 }
-
-const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
-<fills count="1"><fill><patternFill patternType="none"/></fill></fills>
-<borders count="1"><border/></borders>
-<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="2">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
-<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
-</cellXfs>
-</styleSheet>`;
 
 function workbookXml(name: string): string {
   const safe = xmlText(name).slice(0, 31) || "Sheet1";
@@ -188,8 +318,13 @@ export function buildXlsx(sheet: XlsxSheet): Uint8Array {
     { path: "_rels/.rels", data: utf8(ROOT_RELS) },
     { path: "xl/workbook.xml", data: utf8(workbookXml(sheet.name)) },
     { path: "xl/_rels/workbook.xml.rels", data: utf8(WORKBOOK_RELS) },
-    { path: "xl/styles.xml", data: utf8(STYLES) },
+    { path: "xl/styles.xml", data: utf8(stylesXml(stylesOf(sheet).styles)) },
     { path: "xl/worksheets/sheet1.xml", data: utf8(sheetXml(sheet)) },
   ];
   return zipStore(files);
+}
+
+/** Буква колонки Excel: 0 → A. */
+export function xlsxCol(index: number): string {
+  return colName(index);
 }
