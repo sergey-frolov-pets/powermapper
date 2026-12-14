@@ -89,6 +89,24 @@ export const linkStyleSchema = z.object({
   arrows: z.enum(["end", "both", "none"]).optional(),
 });
 
+const anchorSideSchema = z.enum(["top", "bottom", "left", "right"]);
+const pointSchema = z.object({ x: z.number(), y: z.number() });
+
+/** Ручная геометрия одного вида карточек: позиции, подписи и линии отдельно. */
+export const viewLayoutSchema = z.object({
+  positions: z.record(z.object({ x: z.number(), y: z.number(), pinned: z.boolean().optional() })),
+  relations: z.record(
+    z.object({
+      via: z.array(pointSchema).optional(),
+      labelAt: pointSchema.optional(),
+      fromSide: anchorSideSchema.optional(),
+      toSide: anchorSideSchema.optional(),
+      fromAlong: z.number().optional(),
+      toAlong: z.number().optional(),
+    }),
+  ),
+});
+
 export const metaSchema = z.object({
   id: z.string().min(1),
   title: z.string(),
@@ -129,6 +147,15 @@ export const docSchema = z
     positions: z
       .record(z.object({ x: z.number(), y: z.number(), pinned: z.boolean().optional() }))
       .default({}),
+    /** Снимки полного и компактного вида: карточки, подписи и связи не смешиваются. */
+    viewLayouts: z
+      .object({
+        full: viewLayoutSchema.optional(),
+        compact: viewLayoutSchema.optional(),
+      })
+      .optional(),
+    /** Вид, которому принадлежат текущие positions и геометрия связей. */
+    activeView: z.enum(["full", "compact"]).optional(),
     presentation: z.unknown().optional(),
     assets: z
       .record(

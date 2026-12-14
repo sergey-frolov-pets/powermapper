@@ -27,8 +27,9 @@ import { useMapExport } from "@/composables/useMapExport";
 import { parseMermaid } from "@/core/parse/adapter";
 import { needsSceneCoordinates } from "@/core/files/mmd-profile";
 import { exportMermaid, exportSceneMermaid } from "@/core/parse/mermaid-export";
-import { computeLayout } from "@/core/layout";
+import { computeLayout, type CardView } from "@/core/layout";
 import { updatePerson } from "@/core/edit/ops";
+import { switchCardView } from "@/core/edit/view-layout";
 import { processPhoto } from "@/core/photo/process";
 import { loadDoc, putAsset } from "@/data/idb/store";
 import { ShortcutRegistry } from "@/core/shortcuts";
@@ -55,6 +56,24 @@ const { showInstall, iosTipOpen, install: installPwa, dismissIosTip } = pwa;
 const stageRef = ref<InstanceType<typeof AppStage> | null>(null);
 const layout = computed(() =>
   doc.value ? computeLayout(doc.value, themeTokens.value, cardView.value) : null,
+);
+
+function onCardView(next: CardView): void {
+  if (next === cardView.value) return;
+  if (doc.value) {
+    applyDoc(
+      switchCardView(doc.value, cardView.value, next, layout.value?.cards ?? []),
+      "вид карточек",
+    );
+  }
+  cardView.value = next;
+}
+
+watch(
+  () => doc.value?.activeView,
+  (view) => {
+    if ((view === "full" || view === "compact") && view !== cardView.value) cardView.value = view;
+  },
 );
 
 const editor = useEditorSelection({ doc, layout, coarsePointer, say });
@@ -505,7 +524,7 @@ function onMapPropsExport(): void {
       @open-json="openPowermapJson(); drawerOpen = false"
       @backup-zip="backupLibraryZip()" @restore-zip="restoreLibraryZip().then(() => refreshLibrary())"
       @undo="undo" @redo="redo"
-      @update:theme="theme = $event" @update:card-view="cardView = $event"
+      @update:theme="theme = $event" @update:card-view="onCardView"
       @toggle-comms="toggleComms" @toggle-legend="toggleLegend"
       @open-strip-builder="stripBuilderOpen = true; drawerOpen = false"
       @open-map-props="mapPropsOpen = true; drawerOpen = false"
