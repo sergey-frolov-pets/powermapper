@@ -216,6 +216,14 @@ export async function listFolders(): Promise<LibraryFolder[]> {
     .sort((a, b) => a.name.localeCompare(b.name, "ru"));
 }
 
+export async function putFolders(folders: readonly LibraryFolder[]): Promise<void> {
+  if (!folders.length) return;
+  const db = await openDb();
+  const tx = db.transaction(FOLDERS, "readwrite");
+  for (const folder of folders) tx.objectStore(FOLDERS).put(folder);
+  await txDone(tx);
+}
+
 export async function createFolder(
   name: string,
   parentId: string | null = null,

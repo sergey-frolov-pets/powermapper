@@ -32,6 +32,8 @@ const emit = defineEmits<{
   editFolder: [folder: LibraryFolder];
   deleteFolder: [folder: LibraryFolder];
   moveFolder: [folder: LibraryFolder];
+  duplicateFolder: [folder: LibraryFolder];
+  duplicateDoc: [doc: DocListItem];
   renameDoc: [doc: DocListItem];
   moveDoc: [doc: DocListItem];
   deleteDoc: [doc: DocListItem];
@@ -78,6 +80,7 @@ function locked(folder: LibraryFolder): boolean {
       <div class="folder-acts">
         <SidebarIconButton name="folder-plus" size="sm" extra-class="act" :label="tip('sidebar.lib.subfolder')" @click.stop="emit('addFolder', node.folder.id)" />
         <SidebarIconButton name="settings" size="sm" extra-class="act" :label="tip('sidebar.lib.props')" @click.stop="emit('editFolder', node.folder)" />
+        <SidebarIconButton name="copy" size="sm" extra-class="act" :label="tip('sidebar.lib.duplicate')" test-id="library-folder-duplicate" @click.stop="emit('duplicateFolder', node.folder)" />
         <SidebarIconButton name="folder-input" size="sm" extra-class="act" :label="tip('sidebar.lib.moveOne')" @click.stop="emit('moveFolder', node.folder)" />
         <SidebarIconButton name="trash" size="sm" danger extra-class="act" :label="tip('sidebar.lib.deleteFolder')" @click.stop="emit('deleteFolder', node.folder)" />
       </div>
@@ -102,6 +105,8 @@ function locked(folder: LibraryFolder): boolean {
         @edit-folder="emit('editFolder', $event)"
         @delete-folder="emit('deleteFolder', $event)"
         @move-folder="emit('moveFolder', $event)"
+        @duplicate-folder="emit('duplicateFolder', $event)"
+        @duplicate-doc="emit('duplicateDoc', $event)"
         @rename-doc="emit('renameDoc', $event)"
         @move-doc="emit('moveDoc', $event)"
         @delete-doc="emit('deleteDoc', $event)"
@@ -148,6 +153,7 @@ function locked(folder: LibraryFolder): boolean {
             test-id="library-doc-open"
             @click.stop="emit('openDoc', d.id)"
           />
+          <SidebarIconButton name="copy" size="sm" extra-class="act" :label="tip('sidebar.lib.duplicate')" test-id="library-doc-duplicate" @click.stop="emit('duplicateDoc', d)" />
           <SidebarIconButton name="pencil" size="sm" extra-class="act" :label="tip('sidebar.lib.rename')" @click.stop="emit('renameDoc', d)" />
           <SidebarIconButton name="folder-input" size="sm" extra-class="act" :label="tip('sidebar.lib.moveOne')" @click.stop="emit('moveDoc', d)" />
           <SidebarIconButton

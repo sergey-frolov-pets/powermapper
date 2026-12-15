@@ -160,6 +160,8 @@ const {
   moveMaps,
   removeMap,
   removeMaps,
+  duplicateMaps,
+  duplicateFolder,
   renameMap,
   lockFolder,
   unlockFolder,
@@ -545,6 +547,7 @@ function onMapPropsExport(): void {
       @save-folder="saveFolder" @delete-folder="removeFolder"
       @move-folder="moveFolderItem" @move-doc="moveMap" @move-docs="moveMaps"
       @rename-doc="onRenameDoc" @delete-doc="removeMap" @delete-docs="removeMaps"
+      @duplicate-docs="duplicateMaps" @duplicate-folder="duplicateFolder"
       @lock-folder="lockFolder"
       @install-pwa="installPwa" @dismiss-ios-tip="dismissIosTip"
     />

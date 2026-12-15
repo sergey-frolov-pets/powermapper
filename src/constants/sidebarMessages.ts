@@ -645,6 +645,17 @@ export const SIDEBAR_MESSAGES: Record<string, Record<AppLocale, string>> = {
     "Neuer Ordner",
     "مجلد جديد",
   ),
+  "sidebar.lib.duplicate": m(
+    "Duplicate",
+    "Дублировать",
+    "Duplicar",
+    "复制",
+    "複製",
+    "डुप्लिकेट",
+    "Duplicar",
+    "Duplizieren",
+    "تكرار",
+  ),
   "sidebar.lib.move": m(
     "Move selected",
     "Переместить выделенные",
