@@ -48,7 +48,15 @@ describe("экспорт таблицы коммуникаций в Excel", () =
     const model = buildCommsSheet(doc, layout, "en")!;
     const headers = model.sheet.rows.find((row) => texts(row).includes("Employee"))!;
     expect(texts(headers).slice(0, model.nameColumn)).toEqual(["Role", "Influence", "Action", "Attitude"]);
-    expect(texts(headers).slice(model.nameColumn)).toEqual(["Employee", "Manager", "Contacts", "Links", "Comments"]);
+    expect(texts(headers).slice(model.nameColumn)).toEqual([
+      "Employee",
+      "Manager",
+      "Contacts",
+      "Links",
+      "Who contacts",
+      "When they contact",
+      "Comments",
+    ]);
     const anna = model.sheet.rows.find((row) => xlsxText(row[model.nameColumn]) === "Анна Петрова")!;
     expect(anna[0]).toMatchObject({ text: "E", fill: "#e5534b" });
     expect(xlsxText(anna.at(-1))).toBe("ждёт решения");
@@ -83,6 +91,28 @@ describe("экспорт таблицы коммуникаций в Excel", () =
     expect(xml).toContain("Legende");
     expect(xml).toContain(">E<");
     expect(styles).toContain("FFE5534B");
+    expect(styles).toContain('wrapText="1"');
+    expect(xml).toContain('width="64"');
+  });
+
+  it("даёт визави отдельную строку и колонки «кто» и «когда» перед комментариями", () => {
+    const doc = docOf();
+    doc.people[0]!.counterpart = "Иван, Мария";
+    const model = buildCommsSheet(doc, computeLayout(doc), "ru")!;
+    const headers = model.sheet.rows.find((row) => texts(row).includes("Сотрудник"))!;
+    const comments = texts(headers).indexOf("Комментарии");
+    expect(texts(headers).slice(comments - 2, comments + 1)).toEqual([
+      "Кто контактирует",
+      "Когда контактирует",
+      "Комментарии",
+    ]);
+    const anna = model.sheet.rows.filter((row) => xlsxText(row[model.nameColumn]) === "Анна Петрова");
+    expect(anna).toHaveLength(2);
+    expect(xlsxText(anna[0]![model.nameColumn + 2])).toBe("Иван");
+    expect(xlsxText(anna[1]![model.nameColumn + 2])).toBe("Мария");
+    expect(xlsxText(anna[0]!.at(-1))).toBe("ждёт решения");
+    expect(xlsxText(anna[0]![comments - 2])).toBe("");
+    expect(xlsxText(anna[0]![comments - 1])).toBe("");
   });
 
   it("берёт код и цвет из полосы, а не вшитую палитру", () => {

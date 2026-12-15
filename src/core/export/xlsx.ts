@@ -32,6 +32,8 @@ export interface XlsxSheet {
   rowHeights?: Record<number, number>;
   /** Строки (с 1), чей текст растянут и не должен раздувать колонки. */
   spanRows?: number[];
+  /** Минимальная ширина колонки (в символах Excel), индекс с 0. */
+  colMin?: Record<number, number>;
 }
 
 export function xlsxText(value: XlsxValue | undefined): string {
@@ -188,11 +190,12 @@ function sheetXml(sheet: XlsxSheet): string {
   const { index } = stylesOf(sheet);
   const width = Math.max(1, ...sheet.rows.map((row) => row.length));
   const cols = Array.from({ length: width }, (_, col) => {
-    let chars = 12;
+    let chars = Math.max(12, sheet.colMin?.[col] ?? 0);
+    const cap = Math.max(48, sheet.colMin?.[col] ?? 0);
     sheet.rows.forEach((row, rowIndex) => {
       if (span.has(rowIndex + 1)) return;
       const longest = xlsxText(row[col]).split("\n").reduce((max, line) => Math.max(max, line.length), 0);
-      chars = Math.max(chars, Math.min(48, longest + 2));
+      chars = Math.max(chars, Math.min(cap, longest + 2));
     });
     return `<col min="${col + 1}" max="${col + 1}" width="${chars}" customWidth="1"/>`;
   }).join("");
