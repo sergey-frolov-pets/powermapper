@@ -1,6 +1,6 @@
 /**
- * Полный и компактный вид держат свои позиции карточек, подписи и линии.
- * Переключение восстанавливает снимок, а не пересчитывает уже сдвинутое.
+ * Полный и компактный вид держат свои позиции карточек, подписи, линии,
+ * легенды и таблицы коммуникаций. Переключение восстанавливает снимок.
  */
 import type { CardView } from "@/core/layout";
 import type { PowerMapDoc, Relation } from "@/core/model/doc";
@@ -74,7 +74,22 @@ function capture(doc: PowerMapDoc, placed: readonly PlacedPoint[]) {
     const geom = cloneGeom(rel);
     if (geom) relations[rel.id] = geom;
   }
-  return { positions, relations };
+  const legend =
+    doc.legend.x !== undefined && doc.legend.y !== undefined
+      ? { x: doc.legend.x, y: doc.legend.y }
+      : undefined;
+  return {
+    positions,
+    relations,
+    ...(legend ? { legend } : {}),
+    ...(doc.commsAt ? { commsAt: { x: doc.commsAt.x, y: doc.commsAt.y } } : {}),
+  };
+}
+
+function legendOf(doc: PowerMapDoc, at: { x: number; y: number } | undefined): PowerMapDoc["legend"] {
+  const rest: PowerMapDoc["legend"] = { on: doc.legend.on };
+  if (!at) return rest;
+  return { ...rest, x: at.x, y: at.y };
 }
 
 /** Сменить вид: запомнить текущий снимок и вернуть снимок другого вида. */
@@ -98,6 +113,8 @@ export function switchCardView(
     activeView: to,
     positions,
     relations: doc.relations.map((rel) => applyGeom(rel, target?.relations[rel.id])),
+    legend: legendOf(doc, target?.legend),
+    commsAt: target?.commsAt ? { x: target.commsAt.x, y: target.commsAt.y } : undefined,
     viewLayouts,
   };
 }

@@ -60,4 +60,27 @@ describe("снимки полного и компактного вида", () =>
     expect(again.relations[0]?.labelAt).toEqual({ x: 3, y: 4 });
     expect(again.relations[0]?.label).toBe("бюджет");
   });
+
+  it("легенда и таблица коммуникаций помнятся у каждого вида отдельно", () => {
+    const full = map();
+    full.legend = { on: true, x: 40, y: 50 };
+    full.commsAt = { x: 80, y: 90 };
+    const compact = switchCardView(full, "full", "compact", []);
+    expect(compact.legend.x).toBeUndefined();
+    expect(compact.commsAt).toBeUndefined();
+    expect(compact.legend.on).toBe(true);
+
+    const placed: PowerMapDoc = {
+      ...compact,
+      legend: { on: true, x: 7, y: 8 },
+      commsAt: { x: 9, y: 11 },
+    };
+    const back = switchCardView(placed, "compact", "full", []);
+    expect(back.legend).toEqual({ on: true, x: 40, y: 50 });
+    expect(back.commsAt).toEqual({ x: 80, y: 90 });
+
+    const again = switchCardView(back, "full", "compact", []);
+    expect(again.legend).toEqual({ on: true, x: 7, y: 8 });
+    expect(again.commsAt).toEqual({ x: 9, y: 11 });
+  });
 });

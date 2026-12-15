@@ -92,7 +92,7 @@ export const linkStyleSchema = z.object({
 const anchorSideSchema = z.enum(["top", "bottom", "left", "right"]);
 const pointSchema = z.object({ x: z.number(), y: z.number() });
 
-/** Ручная геометрия одного вида карточек: позиции, подписи и линии отдельно. */
+/** Ручная геометрия одного вида карточек: позиции, подписи, линии, легенда и таблица. */
 export const viewLayoutSchema = z.object({
   positions: z.record(z.object({ x: z.number(), y: z.number(), pinned: z.boolean().optional() })),
   relations: z.record(
@@ -105,6 +105,10 @@ export const viewLayoutSchema = z.object({
       toAlong: z.number().optional(),
     }),
   ),
+  /** Своя точка легенды. Пусто — автоподстановка под картой. */
+  legend: pointSchema.optional(),
+  /** Своя точка таблицы коммуникаций. Пусто — автоподстановка. */
+  commsAt: pointSchema.optional(),
 });
 
 export const metaSchema = z.object({
@@ -147,7 +151,7 @@ export const docSchema = z
     positions: z
       .record(z.object({ x: z.number(), y: z.number(), pinned: z.boolean().optional() }))
       .default({}),
-    /** Снимки полного и компактного вида: карточки, подписи и связи не смешиваются. */
+    /** Снимки полного и компактного вида: карточки, линии, легенда и таблица не смешиваются. */
     viewLayouts: z
       .object({
         full: viewLayoutSchema.optional(),

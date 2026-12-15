@@ -32,6 +32,8 @@ const COLUMN: Record<string, Phrase> = {
   company: p("Company", "Компания", "Empresa", "公司", "会社", "कंपनी", "Empresa", "Unternehmen", "الشركة"),
   roleColumn: p("Role", "Роль", "Rol", "角色", "役割", "भूमिका", "Papel", "Rolle", "الدور"),
   comments: p("Comments", "Комментарии", "Comentarios", "备注", "コメント", "टिप्पणियाँ", "Comentários", "Kommentare", "تعليقات"),
+  whoContacts: p("Who contacts", "Кто контактирует", "Quién contacta", "谁来联系", "誰が連絡", "कौन संपर्क करता है", "Quem contacta", "Wer kontaktiert", "من يتواصل"),
+  whenContacts: p("When they contact", "Когда контактирует", "Cuándo contacta", "何时联系", "いつ連絡", "कब संपर्क करता है", "Quando contacta", "Wann Kontakt", "متى يتواصل"),
   legend: p("Legend", "Легенда", "Leyenda", "图例", "凡例", "संकेत", "Legenda", "Legende", "وسيلة الإيضاح"),
   sheetComms: p("Communications", "Коммуникации", "Comunicaciones", "沟通", "コミュニケーション", "संचार", "Comunicações", "Kommunikation", "التواصل"),
 };

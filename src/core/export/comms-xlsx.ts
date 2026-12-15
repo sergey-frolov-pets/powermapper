@@ -36,6 +36,9 @@ const INK = "#1f2328";
 const TITLE_SIZE = 16;
 const BANNER_HEIGHT = 22;
 const HEADER_HEIGHT = 20;
+/** Комментарии шире остальных колонок: текст переносится, а не сжимается в 48 символов. */
+const COMMENTS_COL_MIN = 64;
+const DATA_LINE = 15;
 
 const FIELD_TITLE: Record<string, string> = {
   role: "roleColumn",
@@ -53,6 +56,11 @@ const AXIS_CODES: Record<string, StripCode[]> = {
 
 function joinLines(lines: string[]): string {
   return lines.join("\n");
+}
+
+/** Сколько строк займёт текст при переносе по ширине колонки. */
+function wrappedLines(text: string, width: number): number {
+  return text.split("\n").reduce((sum, part) => sum + Math.max(1, Math.ceil(Math.max(part.length, 1) / width)), 0);
 }
 
 function defaultLabel(field: string): string | undefined {
@@ -156,10 +164,13 @@ export function buildCommsSheet(doc: PowerMapDoc, layout: LayoutResult, locale: 
   const headers = [
     ...sections.map((section) => propertyHeader(section, locale)),
     ...core,
+    legendPhrase(locale, "whoContacts", "Кто контактирует"),
+    legendPhrase(locale, "whenContacts", "Когда контактирует"),
     legendPhrase(locale, "comments", "Комментарии"),
   ];
   const nameColumn = sections.length;
   const width = headers.length;
+  const commentsColumn = width - 1;
 
   const byTeam = new Map<string, CommsRow[]>();
   const free: CommsRow[] = [];
@@ -213,14 +224,26 @@ export function buildCommsSheet(doc: PowerMapDoc, layout: LayoutResult, locale: 
       const props = person ? sections.map((section) => propertyCell(person, section)) : sections.map(() => "");
       const notes = person ? personField(person, "notes") ?? "" : "";
       const name: XlsxCell = { text: row.name, bold: true, border: true, valign: "center" };
-      grid.push([
-        ...props,
-        name,
-        joinLines(row.manager),
-        joinLines(row.contacts),
-        joinLines(row.links),
-        notes,
-      ]);
+      const contacts = row.contacts.length ? row.contacts : ["—"];
+      for (const contact of contacts) {
+        const line = [
+          ...props,
+          name,
+          joinLines(row.manager),
+          contact,
+          joinLines(row.links),
+          "",
+          "",
+          notes,
+        ];
+        grid.push(line);
+        const lines = line.reduce((max, cell, index) => {
+          const text = typeof cell === "string" ? cell : cell.text;
+          const col = index === commentsColumn ? COMMENTS_COL_MIN : 32;
+          return Math.max(max, wrappedLines(text, col));
+        }, 1);
+        rowHeights[grid.length] = Math.max(DATA_LINE, lines * DATA_LINE);
+      }
     }
   }
 
@@ -246,6 +269,7 @@ export function buildCommsSheet(doc: PowerMapDoc, layout: LayoutResult, locale: 
       merges,
       rowHeights,
       spanRows,
+      colMin: { [commentsColumn]: COMMENTS_COL_MIN },
     },
   };
 }
