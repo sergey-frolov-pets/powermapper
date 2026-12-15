@@ -48,6 +48,8 @@ const emit = defineEmits<{
   renameDoc: [docId: string, title: string];
   deleteDoc: [docId: string];
   deleteDocs: [docIds: string[]];
+  duplicateDocs: [docIds: string[]];
+  duplicateFolder: [folder: LibraryFolder];
   lockFolder: [id: string];
 }>();
 
@@ -302,6 +304,13 @@ function onConfirm(): void {
     >
       <span class="library-sel-count">{{ tip("sidebar.lib.selected", { count: selectedCount }) }}</span>
       <SidebarIconButton
+        name="copy"
+        size="sm"
+        :label="tip('sidebar.lib.duplicate')"
+        test-id="library-duplicate-selected"
+        @click="emit('duplicateDocs', selectedIds.slice())"
+      />
+      <SidebarIconButton
         name="folder-input"
         size="sm"
         :label="tip('sidebar.lib.move')"
@@ -355,9 +364,11 @@ function onConfirm(): void {
         @edit-folder="openEdit"
         @delete-folder="confirmDlg = { kind: 'delete-folder', folder: $event }"
         @move-folder="moveDlg = { kind: 'move-folder', folder: $event }"
+        @duplicate-folder="emit('duplicateFolder', $event)"
         @rename-doc="nameDlg = { kind: 'rename-doc', doc: $event }"
         @move-doc="moveDlg = { kind: 'move-doc', doc: $event }"
         @delete-doc="confirmDlg = { kind: 'delete-doc', doc: $event }"
+        @duplicate-doc="emit('duplicateDocs', [$event.id])"
       />
 
       <div
@@ -406,6 +417,14 @@ function onConfirm(): void {
             :label="tip('sidebar.lib.open')"
             test-id="library-doc-open"
             @click.stop="emit('openDoc', d.id)"
+          />
+          <SidebarIconButton
+            name="copy"
+            size="sm"
+            extra-class="act"
+            :label="tip('sidebar.lib.duplicate')"
+            test-id="library-doc-duplicate"
+            @click.stop="emit('duplicateDocs', [d.id])"
           />
           <SidebarIconButton
             name="pencil"

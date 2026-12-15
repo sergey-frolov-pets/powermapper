@@ -4,21 +4,25 @@
 import { computed, ref, type Ref } from "vue";
 import {
   buildFolderTree,
+  newFolderId,
   rootDocs,
   type LibraryFolder,
   type LibraryTreeNode,
 } from "@/core/library/folders";
 import { folderHasPassword, verifyFolderPassword } from "@/core/library/folder-password";
+import { cloneMapDoc, planFolderDuplicate } from "@/core/library/duplicate";
 import { isTitleTaken, normalizeTitle, uniqueTitle } from "@/core/library/titles";
-import type { PowerMapDoc } from "@/core/model/doc";
+import { newDocId, type PowerMapDoc } from "@/core/model/doc";
 import {
   createFolder,
   deleteDoc,
   deleteFolder as idbDeleteFolder,
   listDocs,
   listFolders,
+  loadDoc,
   moveDoc,
   moveFolder,
+  putFolders,
   saveDoc,
   updateFolder,
   type DocListItem,
@@ -45,6 +49,8 @@ export interface LibraryTreeApi {
   moveMaps: (docIds: string[], folderId: string | null) => Promise<void>;
   removeMap: (docId: string) => Promise<boolean>;
   removeMaps: (docIds: string[]) => Promise<string[]>;
+  duplicateMaps: (docIds: string[]) => Promise<void>;
+  duplicateFolder: (id: string) => Promise<void>;
   renameMap: (doc: PowerMapDoc, title: string) => Promise<PowerMapDoc | null>;
   lockFolder: (id: string) => void;
   unlockFolder: (id: string, password: string) => Promise<boolean>;
@@ -196,6 +202,54 @@ export function useLibraryTree(
     return deleted.includes(docId);
   }
 
+  async function duplicateMaps(docIds: string[]): Promise<void> {
+    const ids = [...new Set(docIds.filter(Boolean))];
+    if (!ids.length) return;
+    try {
+      const listed = await listDocs();
+      const titles = listed.map((item) => ({ id: item.id, title: item.title }));
+      let copied = 0;
+      for (const id of ids) {
+        const record = await loadDoc(id);
+        if (!record) continue;
+        const title = uniqueTitle(record.title, titles);
+        const copy = cloneMapDoc(record.doc, newDocId(), title);
+        const saved = await saveDoc(copy, { folderId: record.folderId });
+        titles.push({ id: saved.id, title: saved.title });
+        copied += 1;
+      }
+      await refresh();
+      options.say(copied === 1 ? "Карта скопирована" : `Скопировано карт: ${copied}`);
+    } catch {
+      options.say("Не удалось скопировать карты");
+      await refresh();
+    }
+  }
+
+  async function duplicateFolder(id: string): Promise<void> {
+    try {
+      const listed = await listDocs();
+      const plan = planFolderDuplicate(folders.value, listed, id, newFolderId);
+      if (!plan) {
+        options.say("Папка не найдена");
+        return;
+      }
+      await putFolders(plan.folders);
+      for (const item of plan.docs) {
+        const record = await loadDoc(item.sourceId);
+        if (!record) continue;
+        const copy = cloneMapDoc(record.doc, newDocId(), item.title);
+        await saveDoc(copy, { folderId: item.folderId });
+      }
+      await refresh();
+      const name = plan.folders[0]?.name ?? "";
+      options.say(name ? `Папка «${name}»` : "Папка скопирована");
+    } catch {
+      options.say("Не удалось скопировать папку");
+      await refresh();
+    }
+  }
+
   async function renameMap(doc: PowerMapDoc, title: string): Promise<PowerMapDoc | null> {
     const desired = normalizeTitle(title);
     if (!desired) {
@@ -258,6 +312,8 @@ export function useLibraryTree(
     moveMaps,
     removeMap,
     removeMaps,
+    duplicateMaps,
+    duplicateFolder,
     renameMap,
     lockFolder,
     unlockFolder,

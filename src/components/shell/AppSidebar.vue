@@ -94,6 +94,8 @@ const emit = defineEmits<{
   renameDoc: [docId: string, title: string];
   deleteDoc: [docId: string];
   deleteDocs: [docIds: string[]];
+  duplicateDocs: [docIds: string[]];
+  duplicateFolder: [id: string];
   lockFolder: [id: string];
   installPwa: [];
   dismissIosTip: [];
@@ -254,6 +256,8 @@ function ttT(key: string, vars?: Record<string, string | number>): string {
       @rename-doc="(docId, title) => emit('renameDoc', docId, title)"
       @delete-doc="emit('deleteDoc', $event)"
       @delete-docs="emit('deleteDocs', $event)"
+      @duplicate-docs="emit('duplicateDocs', $event)"
+      @duplicate-folder="emit('duplicateFolder', $event.id)"
       @lock-folder="emit('lockFolder', $event)"
     />
 

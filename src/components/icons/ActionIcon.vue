@@ -17,6 +17,7 @@ import {
   ClipboardCopy,
   Cloud,
   Contrast,
+  Copy,
   Download,
   Ellipsis,
   ExternalLink,
@@ -91,6 +92,7 @@ export type ActionIconName =
   | "share"
   | "check"
   | "clipboard-copy"
+  | "copy"
   | "trash"
   | "refresh"
   | "sun"
@@ -183,6 +185,7 @@ const ICON_MAP: Record<ActionIconName, Component> = {
   share: Share2,
   check: CircleCheck,
   "clipboard-copy": ClipboardCopy,
+  copy: Copy,
   trash: Trash2,
   refresh: RefreshCw,
   sun: Sun,
